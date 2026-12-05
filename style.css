@@ -47,6 +47,7 @@ code { font-size: 0.9em; background: rgba(255,255,255,.08); padding: 1px 5px; bo
   border-bottom: 1px solid var(--linea);
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand .marchio { flex: none; filter: drop-shadow(0 2px 6px rgba(0,0,0,.55)); }
 .brand-name { font-family: var(--serif); font-size: 20px; letter-spacing: .3px; white-space: nowrap; }
 .brand-name span { color: var(--oro); font-style: italic; }
 .brand-sub { font-size: 12px; color: var(--muto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -9,7 +9,7 @@ La mappa del mondo da grattare, con i posti visitati.
 - I paesi sono coperti d'oro: tocchi un paese e lo gratti con il dito o con il mouse.
 - La mappa del mondo mostra i paesi, colorati per numero di visite. Toccando un paese grattato si apre la sua mappa: le regioni d'argento da grattare (in Italia le 20 regioni, in Ungheria le contee e Budapest, negli Stati Uniti gli stati…), con i nomi e i segnaposto.
 - Dopo una grattata ti chiede che posto hai visitato, mette il segnaposto e ti fa grattare la sua regione.
-- Il metallo dice quante volte ci sei stato: 1 titanio, 2 acciaio, 3 argento, 4 oro bianco, da 5 in su platino (paese «masterato»). Dal primo anno senza visite il metallo vira al rame; dopo 5 anni è ossidato, verde come il verderame. Un viaggio nuovo lo fa tornare lucido.
+- Il metallo dice quante volte ci sei stato: 1 titanio, 2 acciaio, 3 argento, 4 oro bianco, da 5 in su platino (paese «masterato»). Ogni anno senza visite il metallo si ossida come l'argento vero: ingiallisce, si fa bruno, poi viola-bluastro; dopo 5 anni è annerito. Il platino non si ossida. Un viaggio nuovo lo fa tornare lucido.
 - Dopo ogni grattata (o dalla scheda di un paese o di una regione) crei un video verticale da condividere: la moneta che gratta l'oro, il paese che compare, la data e i posti.
 - Lo sfondo si sceglie nelle impostazioni: nero, blu notte o grafite.
 - All'apertura la mappa è centrata sui posti che hai visitato; ⤢ ti porta lì o a tutto il mondo.

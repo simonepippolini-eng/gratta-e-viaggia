@@ -17,9 +17,15 @@
   ];
   const VOLTE = METALLI.map((x) => x.st);
   const OFFSET_METALLO = [0, 0.42, 1];
-  // Il tempo senza visite ossida: prima verso il rame, poi verso il verderame
-  const OSSIDO_RAME = ['#b8693a', '#e0a172', '#6e3417'];
-  const OSSIDO_VERDE = ['#4f9c87', '#93d1bd', '#24584b'];
+  // Il tempo senza visite ossida come l'argento vero: ingiallisce, si fa bruno, poi viola-bluastro e infine annerisce.
+  // Una tappa per ogni anno: [base, riflesso, ombra] e quanto pesa sul metallo.
+  const OSSIDO = [
+    { st: ['#c9bc94', '#efe5c6', '#8f8566'], peso: 0.45 },
+    { st: ['#b49b6b', '#dcc79c', '#73603f'], peso: 0.7 },
+    { st: ['#8e6c55', '#bf9a81', '#553e30'], peso: 0.85 },
+    { st: ['#5d4c63', '#9184a6', '#30283a'], peso: 0.93 },
+    { st: ['#35353d', '#6a6f86', '#1a1a20'], peso: 1 },
+  ];
   const mescola = (a, b, t) => {
     const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const A = p(a), B = p(b);
@@ -27,9 +33,9 @@
   };
   function tinteDi(a) {
     const base = METALLI[a.liv].st;
-    const t = (a.oss || 0) / 5;
-    if (!t) return base;
-    return base.map((c, i) => (t <= 0.5 ? mescola(c, OSSIDO_RAME[i], t * 2) : mescola(OSSIDO_RAME[i], OSSIDO_VERDE[i], (t - 0.5) * 2)));
+    if (!a.oss) return base;
+    const o = OSSIDO[Math.min(5, a.oss) - 1];
+    return base.map((c, i) => mescola(c, o.st[i], o.peso));
   }
   const ETICHETTE_VOLTE = ['1', '2', '3', '4', '5+'];
   const ORO = [[0, '#7d5f28'], [0.1, '#d9b56a'], [0.2, '#f6e4b0'], [0.3, '#b88f40'], [0.42, '#e8cc85'], [0.55, '#8a6a2e'], [0.68, '#f0d89a'], [0.82, '#c39a4a'], [1, '#7d5f28']];
@@ -74,7 +80,7 @@
   const info = (k) => PAESI[k] || { n: String(k).replace(/^n:/, ''), a: '', c: 'EU', f: '🏳️' };
   const volteDi = (k) => Math.max(1, (dati.paesi[k] && dati.paesi[k].volte) || 1);
   const livelloDi = (k) => Math.min(volteDi(k), VOLTE.length) - 1;
-  // Ultima visita e ossidazione: dal primo anno senza visite il metallo vira al rame, dopo 5 anni è verderame
+  // Ultima visita e ossidazione: ogni anno senza visite il metallo si ossida come l'argento; dopo 5 anni è annerito (il platino no)
   // Sfondo scelto nelle impostazioni (vale per questo dispositivo)
   const SFONDI = { nero: { nome: 'Nero', meta: '#060607' }, blu: { nome: 'Blu notte', meta: '#0b1a2e' }, grafite: { nome: 'Grafite', meta: '#16181b' } };
   function applicaSfondo(nome) {
@@ -103,8 +109,9 @@
   const ultimaRegione = (r) => piuRecente(
     dati.regioni[r] && dati.regioni[r].data, dati.regioni[r] && dati.regioni[r].ultima,
     ...dati.posti.filter((p) => regioneDiPosto(p) === r).map((p) => p.data));
-  const aspettoPaese = (k) => ({ liv: livelloDi(k), oss: ossidoDa(ultimaPaese(k)) });
-  const aspettoRegione = (r) => ({ liv: livelloR(r), oss: ossidoDa(ultimaRegione(r)) });
+  const PLATINO = 4;
+  const aspettoPaese = (k) => { const liv = livelloDi(k); return { liv, oss: liv === PLATINO ? 0 : ossidoDa(ultimaPaese(k)) }; };
+  const aspettoRegione = (r) => { const liv = livelloR(r); return { liv, oss: liv === PLATINO ? 0 : ossidoDa(ultimaRegione(r)) }; };
   const idMetallo = (a) => `m-${a.liv}-${a.oss || 0}`;
   const riempiSvg = (a) => `url(#${idMetallo(a)})`;
   const comeAspetto = (a) => (typeof a === 'number' ? { liv: a, oss: 0 } : a);
@@ -112,7 +119,7 @@
   function descriviAspetto(a) {
     const m = METALLI[a.liv].nome + (a.liv === METALLI.length - 1 ? ' · masterato 👑' : '');
     if (!a.oss) return m;
-    return m + (a.oss >= 5 ? ' · ossidato: oltre 5 anni senza visite' : ` · si sta ossidando: ${a.oss} ${a.oss === 1 ? 'anno' : 'anni'} senza visite`);
+    return m + (a.oss >= 5 ? ' · annerito: oltre 5 anni senza visite' : ` · si sta ossidando: ${a.oss} ${a.oss === 1 ? 'anno' : 'anni'} senza visite`);
   }
   // Sfumatura su canvas lungo la diagonale del paese (o di un rettangolo)
   function sfumaturaCanvas(x, b, a) {
@@ -1855,6 +1862,8 @@
     return new File(pezzi, `${nome}.${mp4 ? 'mp4' : 'webm'}`, { type: mp4 ? 'video/mp4' : 'video/webm' });
   }
   // ---------- Video social della grattata (storie, reel, post) ----------
+  const imgMarchio = new Image();
+  imgMarchio.src = 'marchio.svg';
   function casuale(seme) { let a = seme >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function datiSocial(b) {
     const k = b.k;
@@ -1880,7 +1889,7 @@
       data: data ? dataLunga(data) : '',
       posti: (b.posto ? [b.posto] : []).concat(posti.filter((p) => !b.posto || p.id !== b.posto.id)).slice(0, 3),
       volte: n === 1 ? 'Prima volta' : `${n}ª volta`,
-      metallo: METALLI[a.liv].nome + (a.liv === METALLI.length - 1 ? ' · masterato 👑' : '') + (a.oss >= 5 ? ' · ossidato' : a.oss ? ' · si ossida' : ''),
+      metallo: METALLI[a.liv].nome + (a.liv === METALLI.length - 1 ? ' · masterato 👑' : '') + (a.oss >= 5 ? ' · annerito' : a.oss ? ' · si ossida' : ''),
       numeri,
     };
   }
@@ -1893,7 +1902,7 @@
     const TS = tinteSfondo();
     const S = Math.round(Math.min(w * 0.86, h * 0.44));
     const cx = w / 2;
-    const cy = h * 0.465;
+    const cy = h * 0.485;
     const ox = cx - S / 2, oy = cy - S / 2;
     // proiezione sulla forma da grattare
     const centro = GV.geoCentroid(D.f);
@@ -1966,9 +1975,13 @@
       const ingresso = facile(t / T1);
       // testata
       x.globalAlpha = Math.min(1, t / 0.5);
-      testo('G R A T T A   &   V I A G G I A', h * 0.06, `600 ${U * 2.3}px ${SANS}`, '#d9b56a');
-      testo(`${D.bandiera} ${D.nome}`, h * 0.135, `${U * 8.6}px ${SERIF}`, '#f6efe0');
-      testo(D.sopra, h * 0.135 + U * 5.2, `${U * 3}px ${SANS}`, '#a3a7ae');
+      if (imgMarchio.complete && imgMarchio.naturalWidth) {
+        const lm = U * 7.5;
+        x.drawImage(imgMarchio, cx - lm / 2, h * 0.085 - U * 3 - lm, lm, lm);
+      }
+      testo('G R A T T A   &   V I A G G I A', h * 0.085, `600 ${U * 2.3}px ${SANS}`, '#d9b56a');
+      testo(`${D.bandiera} ${D.nome}`, h * 0.158, `${U * 8.6}px ${SERIF}`, '#f6efe0');
+      testo(D.sopra, h * 0.158 + U * 5.2, `${U * 3}px ${SANS}`, '#a3a7ae');
       x.globalAlpha = 1;
       // la forma
       x.save();
@@ -2064,7 +2077,7 @@
       x.globalAlpha = 1;
       // le righe finali
       const riga = (i) => Math.max(0, Math.min(1, (t - T3 - 0.1 - i * 0.28) / 0.5));
-      const yb = h * 0.765;
+      const yb = h * 0.775;
       if (D.data) testo(D.data, yb, `${U * 6}px ${SERIF}`, '#f6e4b0', riga(0));
       if (D.posti.length) testo('📍 ' + D.posti.map((p) => p.nome).join(' · '), yb + U * 6.2, `${U * 3.3}px ${SANS}`, '#eef0f3', riga(1));
       // il distintivo del metallo

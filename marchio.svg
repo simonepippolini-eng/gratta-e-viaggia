@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="oro" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#8a6526"/>
+      <stop offset="0.18" stop-color="#f8e9bd"/>
+      <stop offset="0.4" stop-color="#cfa654"/>
+      <stop offset="0.58" stop-color="#f3dc9f"/>
+      <stop offset="0.8" stop-color="#a47b33"/>
+      <stop offset="1" stop-color="#5c4217"/>
+    </linearGradient>
+    <linearGradient id="platino" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.35" stop-color="#dfe4ea"/>
+      <stop offset="0.6" stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#8c96a3"/>
+    </linearGradient>
+    <radialGradient id="luce" cx="0.3" cy="0.22" r="0.8">
+      <stop offset="0" stop-color="#fff8e2" stop-opacity="0.5"/>
+      <stop offset="0.5" stop-color="#fff8e2" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="spazzolato" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(-32)">
+      <rect width="10" height="1.4" fill="#ffffff" fill-opacity="0.16"/>
+      <rect y="5" width="10" height="1" fill="#3a2a0c" fill-opacity="0.12"/>
+    </pattern>
+    <clipPath id="disco"><circle cx="256" cy="256" r="200"/></clipPath>
+    <clipPath id="spillo"><path id="pin" d="M256 408 C224 352 160 300 160 224 A96 96 0 1 1 352 224 C352 300 288 352 256 408 Z"/></clipPath>
+    <filter id="graffio" x="-15%" y="-15%" width="130%" height="130%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.11" numOctaves="2" seed="3" result="r"/>
+      <feDisplacementMap in="SourceGraphic" in2="r" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <!-- la moneta d'oro, spazzolata -->
+  <circle cx="256" cy="256" r="200" fill="url(#oro)"/>
+  <circle cx="256" cy="256" r="200" fill="url(#spazzolato)"/>
+  <g clip-path="url(#disco)" fill="none" stroke="#4a3510" stroke-opacity="0.16" stroke-width="4">
+    <ellipse cx="256" cy="256" rx="84" ry="200"/>
+    <ellipse cx="256" cy="256" rx="160" ry="200"/>
+    <line x1="40" y1="256" x2="472" y2="256"/>
+  </g>
+  <circle cx="256" cy="256" r="200" fill="url(#luce)"/>
+  <!-- il segnaposto, grattato via dall'oro: sotto c'è il platino -->
+  <g filter="url(#graffio)">
+    <path d="M256 408 C224 352 160 300 160 224 A96 96 0 1 1 352 224 C352 300 288 352 256 408 Z" fill="url(#platino)"/>
+    <g clip-path="url(#spillo)">
+      <path fill="#1a1205" fill-opacity="0.42" fill-rule="evenodd"
+        d="M0 0H512V512H0Z M263 418 C231 362 167 310 167 234 A96 96 0 1 1 359 234 C359 310 295 362 263 418 Z"/>
+    </g>
+    <circle cx="256" cy="222" r="37" fill="#0c0c0e"/>
+    <circle cx="256" cy="222" r="37" fill="none" stroke="#c9d0d9" stroke-opacity="0.5" stroke-width="2"/>
+  </g>
+  <!-- bordo della moneta -->
+  <circle cx="256" cy="256" r="200" fill="none" stroke="#3d2b0c" stroke-opacity="0.6" stroke-width="7"/>
+  <circle cx="256" cy="256" r="192" fill="none" stroke="#fdf1cd" stroke-opacity="0.5" stroke-width="2.5"/>
+  <!-- scaglie che volano via e la scintilla -->
+  <g fill="#f5e0a6">
+    <rect x="372" y="128" width="14" height="10" rx="2" transform="rotate(28 379 133)"/>
+    <rect x="398" y="164" width="9" height="7" rx="1.5" transform="rotate(-20 402 167)"/>
+    <rect x="360" y="98" width="8" height="6" rx="1.5" transform="rotate(45 364 101)"/>
+  </g>
+  <path fill="#ffffff" stroke="#a8823a" stroke-width="3" stroke-linejoin="round" d="M446 40 C450 74 457 82 490 86 C457 90 450 98 446 132 C442 98 435 90 402 86 C435 82 442 74 446 40 Z"/>
+</svg>
