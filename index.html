@@ -176,10 +176,12 @@
       </label>
       <label>Formato
         <select id="po-formato">
+          <option value="frameo">Cornice Frameo 10,1″ (16:10)</option>
+          <option value="frameov">Cornice Frameo verticale</option>
           <option value="a4">Stampa A4 orizzontale (300 dpi)</option>
           <option value="a3">Stampa A3 orizzontale (250 dpi)</option>
           <option value="a4v">Stampa A4 verticale (300 dpi)</option>
-          <option value="frame">Cornice digitale 16:9 (1920×1080)</option>
+          <option value="frame">Cornice 16:9 / Frameo 15,6″ (1920×1080)</option>
           <option value="frame4k">Cornice digitale 4K (3840×2160)</option>
           <option value="framev">Cornice verticale (1080×1920)</option>
           <option value="quadro">Quadrato (2160×2160)</option>
@@ -188,10 +190,11 @@
     </div>
     <div class="anteprima"><img id="po-anteprima" alt="Anteprima del poster"></div>
     <div class="riga-btn">
+      <button class="primario" id="po-condividi" hidden>Invia alla cornice…</button>
       <button class="primario" id="po-scarica">Scarica l'immagine</button>
       <button class="secondario" id="po-stampa">Stampa</button>
     </div>
-    <p class="piccolo muted">Per la cornice digitale: scarica il formato 16:9 o verticale e caricalo sulla cornice, oppure, se la cornice ha un browser, apri il sito con <code>#cornice</code> alla fine dell'indirizzo: la mappa si aggiorna da sola.</p>
+    <p class="piccolo muted"><b>Frameo:</b> dal telefono scegli «Cornice Frameo», premi «Invia alla cornice…» e tocca l'app Frameo; nell'app la mappa riempie già lo schermo. In alternativa scarica l'immagine e inviala dall'app Frameo come una foto. Se invece la cornice ha un browser, apri il sito con <code>#cornice</code> alla fine dell'indirizzo: la mappa si aggiorna da sola.</p>
   </div>
 </section>
 

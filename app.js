@@ -834,7 +834,7 @@
   $('btn-diario').addEventListener('click', () => { disegnaDiario(); apri('f-diario'); });
 
   // ---------- Poster ----------
-  const FORMATI = { a4: [3508, 2480], a3: [4134, 2923], a4v: [2480, 3508], frame: [1920, 1080], frame4k: [3840, 2160], framev: [1080, 1920], quadro: [2160, 2160] };
+  const FORMATI = { frameo: [2560, 1600], frameov: [1600, 2560], a4: [3508, 2480], a3: [4134, 2923], a4v: [2480, 3508], frame: [1920, 1080], frame4k: [3840, 2160], framev: [1080, 1920], quadro: [2160, 2160] };
   let tileCarta = null;
   function grana() {
     if (tileCarta) return tileCarta;
@@ -972,20 +972,57 @@
     const [fw, fh] = FORMATI[formato] || FORMATI.a4;
     return disegnaPoster(fw, fh, $('po-tema').value, $('po-titolo').value || titoloPredefinito());
   }
-  $('btn-poster').addEventListener('click', () => { $('po-titolo').value = titoloPredefinito(); apri('f-poster'); setTimeout(aggiornaAnteprima, 30); });
-  ['po-tema', 'po-formato'].forEach((id) => $(id).addEventListener('change', aggiornaAnteprima));
-  $('po-titolo').addEventListener('input', () => { clearTimeout(timerCerca); timerCerca = setTimeout(aggiornaAnteprima, 300); });
+  // Ricorda l'ultimo formato scelto
+  try { const f = localStorage.getItem('gev.formato'); if (f && FORMATI[f]) $('po-formato').value = f; } catch (e) {}
+  const nomeFile = (formato) => `gratta-e-viaggia-${formato}-${oggi()}.png`;
+  const chiavePoster = () => [$('po-formato').value, $('po-tema').value, $('po-titolo').value || titoloPredefinito(), dati.aggiornato || ''].join('|');
+  // Condivisione (telefono → app Frameo): il file va preparato prima del tocco,
+  // perché il foglio di condivisione si apre solo subito dopo il gesto.
+  const puoCondividere = (() => {
+    try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.png', { type: 'image/png' })] })); } catch (e) { return false; }
+  })();
+  $('po-condividi').hidden = !puoCondividere;
+  let pronto = null, timerPronto = 0;
+  function preparaFile() {
+    if (!puoCondividere) return;
+    clearTimeout(timerPronto);
+    timerPronto = setTimeout(() => {
+      const chiave = chiavePoster(), formato = $('po-formato').value;
+      posterPieno(formato).toBlob((b) => { if (b && chiave === chiavePoster()) pronto = { chiave, file: new File([b], nomeFile(formato), { type: 'image/png' }) }; }, 'image/png');
+    }, 400);
+  }
+  function aggiornaTutto() { aggiornaAnteprima(); pronto = null; preparaFile(); }
+  $('btn-poster').addEventListener('click', () => { $('po-titolo').value = titoloPredefinito(); apri('f-poster'); setTimeout(aggiornaTutto, 30); });
+  ['po-tema', 'po-formato'].forEach((id) => $(id).addEventListener('change', aggiornaTutto));
+  $('po-formato').addEventListener('change', () => { try { localStorage.setItem('gev.formato', $('po-formato').value); } catch (e) {} });
+  $('po-titolo').addEventListener('input', () => { clearTimeout(timerCerca); timerCerca = setTimeout(aggiornaTutto, 300); });
+  async function condividi(file) {
+    try {
+      await navigator.share({ files: [file], title: $('po-titolo').value || titoloPredefinito() });
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      toast('Non riesco ad aprire la condivisione: scarico l\'immagine.');
+      scarica(file);
+    }
+  }
+  function scarica(blob) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = blob.name || nomeFile($('po-formato').value);
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  $('po-condividi').addEventListener('click', () => {
+    if (pronto && pronto.chiave === chiavePoster()) { condividi(pronto.file); return; }
+    toast('Preparo l\'immagine…');
+    const formato = $('po-formato').value;
+    setTimeout(() => posterPieno(formato).toBlob((b) => condividi(new File([b], nomeFile(formato), { type: 'image/png' })), 'image/png'), 30);
+  });
   $('po-scarica').addEventListener('click', () => {
     const formato = $('po-formato').value;
     toast('Preparo l\'immagine…');
     setTimeout(() => {
-      posterPieno(formato).toBlob((b) => {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(b);
-        a.download = `gratta-e-viaggia-${formato}-${oggi()}.png`;
-        document.body.append(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      }, 'image/png');
+      posterPieno(formato).toBlob((b) => scarica(new File([b], nomeFile(formato), { type: 'image/png' })), 'image/png');
     }, 30);
   });
   $('po-stampa').addEventListener('click', () => {
