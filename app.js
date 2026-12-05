@@ -7,14 +7,30 @@
   const PAESI = window.GV_PAESI;
   const WORLD = window.GV_WORLD;
   const CONTINENTI = { EU: 'Europa', AS: 'Asia', AF: 'Africa', NA: 'Nord America', SA: 'Sud America', OC: 'Oceania', AN: 'Antartide' };
-  // Colori per numero di visite: ogni livello è una sfumatura (chiaro → scuro); da 5 in su, olografico.
-  const VOLTE = [
-    ['#ff8f7e', '#e5383b', '#9d0208'],
-    ['#9be8b0', '#2fb36d', '#11643d'],
-    ['#9fd8ff', '#3a86ff', '#1b3fa6'],
-    ['#dcc0ff', '#9d4edd', '#4c1489'],
-    ['#ff7eb3', '#ffd166', '#7cf29c', '#6ecbff', '#b388ff'],
+  // Metalli per numero di visite: più ci torni, più si avvicina al platino (5+ = paese «masterato»)
+  const METALLI = [
+    { nome: 'Titanio', st: ['#6f7f96', '#b9c6d6', '#3c4757'] },
+    { nome: 'Acciaio', st: ['#8c97a5', '#d3dae3', '#5a6370'] },
+    { nome: 'Argento', st: ['#b3bbc5', '#f0f3f7', '#848c97'] },
+    { nome: 'Oro bianco', st: ['#d7cebb', '#faf5ea', '#a59b86'] },
+    { nome: 'Platino', st: ['#c9d1db', '#fdfeff', '#97a2b0'] },
   ];
+  const VOLTE = METALLI.map((x) => x.st);
+  const OFFSET_METALLO = [0, 0.42, 1];
+  // Il tempo senza visite ossida: prima verso il rame, poi verso il verderame
+  const OSSIDO_RAME = ['#b8693a', '#e0a172', '#6e3417'];
+  const OSSIDO_VERDE = ['#4f9c87', '#93d1bd', '#24584b'];
+  const mescola = (a, b, t) => {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const A = p(a), B = p(b);
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('');
+  };
+  function tinteDi(a) {
+    const base = METALLI[a.liv].st;
+    const t = (a.oss || 0) / 5;
+    if (!t) return base;
+    return base.map((c, i) => (t <= 0.5 ? mescola(c, OSSIDO_RAME[i], t * 2) : mescola(OSSIDO_RAME[i], OSSIDO_VERDE[i], (t - 0.5) * 2)));
+  }
   const ETICHETTE_VOLTE = ['1', '2', '3', '4', '5+'];
   const ORO = [[0, '#7d5f28'], [0.1, '#d9b56a'], [0.2, '#f6e4b0'], [0.3, '#b88f40'], [0.42, '#e8cc85'], [0.55, '#8a6a2e'], [0.68, '#f0d89a'], [0.82, '#c39a4a'], [1, '#7d5f28']];
   const ARGENTO = [[0, '#6b727c'], [0.15, '#c9ced6'], [0.3, '#f2f4f7'], [0.45, '#9aa1ab'], [0.6, '#e4e8ec'], [0.78, '#868d97'], [1, '#d5d9df']];
@@ -58,16 +74,54 @@
   const info = (k) => PAESI[k] || { n: String(k).replace(/^n:/, ''), a: '', c: 'EU', f: '🏳️' };
   const volteDi = (k) => Math.max(1, (dati.paesi[k] && dati.paesi[k].volte) || 1);
   const livelloDi = (k) => Math.min(volteDi(k), VOLTE.length) - 1;
-  const coloreDi = (k) => VOLTE[livelloDi(k)][1];
+  // Ultima visita e ossidazione: dal primo anno senza visite il metallo vira al rame, dopo 5 anni è verderame
+  // Sfondo scelto nelle impostazioni (vale per questo dispositivo)
+  const SFONDI = { nero: { nome: 'Nero', meta: '#060607' }, blu: { nome: 'Blu notte', meta: '#0b1a2e' }, grafite: { nome: 'Grafite', meta: '#16181b' } };
+  function applicaSfondo(nome) {
+    if (!SFONDI[nome]) nome = 'nero';
+    document.documentElement.dataset.sfondo = nome;
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.content = SFONDI[nome].meta;
+    try { localStorage.setItem('gev.sfondo', nome); } catch (e) { /* niente */ }
+    return nome;
+  }
+  let sfondo = 'nero';
+  try { sfondo = localStorage.getItem('gev.sfondo') || 'nero'; } catch (e) { /* niente */ }
+  sfondo = applicaSfondo(sfondo);
+  const tinteSfondo = () => {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (n) => cs.getPropertyValue(n).trim();
+    return { s1: v('--notte-3'), s2: v('--notte'), o1: v('--oceano-1'), o2: v('--oceano-2'), pannello: (a) => `rgba(${v('--pannello')},${a})` };
+  };
+  const anniDa = (d) => (d ? (Date.now() - new Date(d + 'T12:00:00').getTime()) / (365.25 * 864e5) : 0);
+  const ossidoDa = (d) => (d ? Math.max(0, Math.min(5, Math.floor(anniDa(d)))) : 0);
+  const piuRecente = (...l) => l.filter(Boolean).sort().pop() || '';
+  const ultimaPaese = (k) => piuRecente(
+    dati.paesi[k] && dati.paesi[k].data, dati.paesi[k] && dati.paesi[k].ultima,
+    ...Object.values(dati.regioni).filter((x) => x.p === k).flatMap((x) => [x.data, x.ultima]),
+    ...dati.posti.filter((p) => p.paese === k).map((p) => p.data));
+  const ultimaRegione = (r) => piuRecente(
+    dati.regioni[r] && dati.regioni[r].data, dati.regioni[r] && dati.regioni[r].ultima,
+    ...dati.posti.filter((p) => regioneDiPosto(p) === r).map((p) => p.data));
+  const aspettoPaese = (k) => ({ liv: livelloDi(k), oss: ossidoDa(ultimaPaese(k)) });
+  const aspettoRegione = (r) => ({ liv: livelloR(r), oss: ossidoDa(ultimaRegione(r)) });
+  const idMetallo = (a) => `m-${a.liv}-${a.oss || 0}`;
+  const riempiSvg = (a) => `url(#${idMetallo(a)})`;
+  const comeAspetto = (a) => (typeof a === 'number' ? { liv: a, oss: 0 } : a);
+  const coloreDi = (k) => tinteDi(aspettoPaese(k))[1];
+  function descriviAspetto(a) {
+    const m = METALLI[a.liv].nome + (a.liv === METALLI.length - 1 ? ' · masterato 👑' : '');
+    if (!a.oss) return m;
+    return m + (a.oss >= 5 ? ' · ossidato: oltre 5 anni senza visite' : ` · si sta ossidando: ${a.oss} ${a.oss === 1 ? 'anno' : 'anni'} senza visite`);
+  }
   // Sfumatura su canvas lungo la diagonale del paese (o di un rettangolo)
-  function sfumaturaCanvas(x, b, liv) {
+  function sfumaturaCanvas(x, b, a) {
     const [[x0, y0], [x1, y1]] = b;
     const g = x.createLinearGradient(x0, y0, x1, y1);
-    const st = VOLTE[liv];
-    st.forEach((c, i) => g.addColorStop(i / (st.length - 1), c));
+    tinteDi(comeAspetto(a)).forEach((c, i) => g.addColorStop(OFFSET_METALLO[i], c));
     return g;
   }
-  const sfumaturaCss = (liv) => `linear-gradient(135deg, ${VOLTE[liv].join(', ')})`;
+  const sfumaturaCss = (a) => { const t = tinteDi(comeAspetto(a)); return `linear-gradient(135deg, ${t[0]} 0%, ${t[1]} 42%, ${t[2]} 100%)`; };
   const volteTesto = (n) => (n === 1 ? 'una volta' : n + ' volte');
   const paeseDi = (lon, lat) => { const f = features.find((g) => GV.geoContains(g, [lon, lat])); return f ? f.key : ''; };
 
@@ -131,6 +185,7 @@
         if (perChiave.has(k) && p) {
           v.paesi[k] = { data: String(p.data || ''), nota: String(p.nota || '').slice(0, 140) };
           if (+p.volte > 1) v.paesi[k].volte = Math.min(99, Math.floor(+p.volte));
+          if (/^\d{4}-\d{2}-\d{2}$/.test(p.ultima || '')) v.paesi[k].ultima = p.ultima;
         }
       }
     }
@@ -139,6 +194,7 @@
         if (!x || r.length > 60 || !perChiave.has(String(x.p))) continue;
         v.regioni[r] = { p: String(x.p), n: String(x.n || '').slice(0, 80), data: String(x.data || ''), nota: String(x.nota || '').slice(0, 140) };
         if (+x.volte > 1) v.regioni[r].volte = Math.min(99, Math.floor(+x.volte));
+        if (/^\d{4}-\d{2}-\d{2}$/.test(x.ultima || '')) v.regioni[r].ultima = x.ultima;
       }
     }
     if (Array.isArray(d.posti)) {
@@ -162,6 +218,8 @@
         if (!d.paesi[op.p]) d.paesi[op.p] = { data: op.data || '', nota: '' };
         break;
       case 'ricopri-r': delete d.regioni[op.r]; break;
+      case 'ultima': if (d.paesi[op.k]) { if (op.data) d.paesi[op.k].ultima = op.data; else delete d.paesi[op.k].ultima; } break;
+      case 'ultima-r': if (d.regioni[op.r]) { if (op.data) d.regioni[op.r].ultima = op.data; else delete d.regioni[op.r].ultima; } break;
       case 'volte-r': if (d.regioni[op.r]) { const n = Math.max(1, Math.min(99, Math.floor(+op.n) || 1)); if (n > 1) d.regioni[op.r].volte = n; else delete d.regioni[op.r].volte; } break;
       case 'volte': if (d.paesi[op.k]) { const n = Math.max(1, Math.min(99, Math.floor(+op.n) || 1)); if (n > 1) d.paesi[op.k].volte = n; else delete d.paesi[op.k].volte; } break;
       case 'posto': { const i = d.posti.findIndex((p) => p.id === op.p.id); if (i >= 0) d.posti[i] = op.p; else d.posti.push(op.p); break; }
@@ -175,6 +233,7 @@
           else {
             if ((v.volte || 1) > (d.paesi[k].volte || 1)) d.paesi[k].volte = v.volte;
             if (v.data && (!d.paesi[k].data || v.data < d.paesi[k].data)) d.paesi[k].data = v.data; // la prima volta vince
+            if (v.ultima && (!d.paesi[k].ultima || v.ultima > d.paesi[k].ultima)) d.paesi[k].ultima = v.ultima; // l'ultima volta pure
           }
         }
         for (const [r, x] of Object.entries(o.regioni)) {
@@ -182,6 +241,7 @@
           else {
             if ((x.volte || 1) > (d.regioni[r].volte || 1)) d.regioni[r].volte = x.volte;
             if (x.data && (!d.regioni[r].data || x.data < d.regioni[r].data)) d.regioni[r].data = x.data;
+            if (x.ultima && (!d.regioni[r].ultima || x.ultima > d.regioni[r].ultima)) d.regioni[r].ultima = x.ultima;
           }
         }
         for (const p of o.posti) if (!d.posti.some((q) => q.id === p.id)) d.posti.push(p);
@@ -234,6 +294,7 @@
     if (op.t === 'gratta-r') return 'Grattata: ' + (op.n || op.r) + ' (' + info(op.p).n + ')';
     if (op.t === 'ricopri-r') return 'Ricoperta una regione';
     if (op.t === 'volte' || op.t === 'volte-r') return 'Aggiorna le volte';
+    if (op.t === 'ultima' || op.t === 'ultima-r') return 'Aggiorna l\'ultima visita';
     if (op.t === 'posto') return 'Posto: ' + op.p.nome;
     if (op.t === 'togli') return 'Tolto un posto';
     return 'Aggiorna i viaggi';
@@ -285,6 +346,7 @@
       await scaricaRemoto();
       dati = vista();
       disegna();
+      if (!toccatoDaUtente && !SM.k && !CORNICE) vistaCasa(600);
       if (coda.length) await salva(); else statoSync('ok');
     } catch (e) {
       if (e.status === 401) statoSync('off', 'Chiave scaduta o non valida');
@@ -367,14 +429,25 @@
 
   const defs = svg.append('defs');
   const gradOceano = defs.append('radialGradient').attr('id', 'oceano').attr('cx', '50%').attr('cy', '40%').attr('r', '70%');
-  gradOceano.append('stop').attr('offset', '0%').attr('stop-color', '#143a5e');
-  gradOceano.append('stop').attr('offset', '100%').attr('stop-color', '#0a1a2e');
-  const gradFoil = defs.append('linearGradient').attr('id', 'foil').attr('gradientUnits', 'userSpaceOnUse');
+  gradOceano.append('stop').attr('offset', '0%').attr('style', 'stop-color: var(--oceano-1)');
+  gradOceano.append('stop').attr('offset', '100%').attr('style', 'stop-color: var(--oceano-2)');
+  const gradFoil = defs.append('linearGradient').attr('id', 'foil').attr('gradientUnits', 'userSpaceOnUse').attr('spreadMethod', 'reflect')
+    .attr('x1', 0).attr('y1', 0).attr('x2', 420).attr('y2', 300);
   ORO.forEach(([o, c]) => gradFoil.append('stop').attr('offset', o).attr('stop-color', c));
-  VOLTE.forEach((st, i) => {
-    const g = defs.append('linearGradient').attr('id', 'volte-' + (i + 1)).attr('x1', 0).attr('y1', 0).attr('x2', 1).attr('y2', i === VOLTE.length - 1 ? 0.6 : 1);
-    st.forEach((c, j) => g.append('stop').attr('offset', j / (st.length - 1)).attr('stop-color', c));
+  METALLI.forEach((_, liv) => {
+    for (let oss = 0; oss <= 5; oss++) {
+      const g = defs.append('linearGradient').attr('id', idMetallo({ liv, oss })).attr('x1', 0).attr('y1', 0).attr('x2', 1).attr('y2', 1);
+      tinteDi({ liv, oss }).forEach((c, j) => g.append('stop').attr('offset', OFFSET_METALLO[j]).attr('stop-color', c));
+      if (liv === METALLI.length - 1 && !oss) {
+        // il platino luccica
+        g.attr('spreadMethod', 'reflect');
+        g.append('animateTransform').attr('attributeName', 'gradientTransform').attr('type', 'translate')
+          .attr('values', '-0.4 -0.4; 0.4 0.4; -0.4 -0.4').attr('dur', '7s').attr('repeatCount', 'indefinite');
+      }
+    }
   });
+  const gradOroR = defs.append('linearGradient').attr('id', 'oro-r').attr('x1', 0).attr('y1', 0).attr('x2', 1).attr('y2', 1);
+  ORO.forEach(([o, c]) => gradOroR.append('stop').attr('offset', o).attr('stop-color', c));
   const gradArgento = defs.append('linearGradient').attr('id', 'argento').attr('x1', 0).attr('y1', 0).attr('x2', 1).attr('y2', 1);
   ARGENTO_MAPPA.forEach(([o, c]) => gradArgento.append('stop').attr('offset', o).attr('stop-color', c));
   const pattern = defs.append('pattern').attr('id', 'scaglie').attr('patternUnits', 'userSpaceOnUse').attr('width', 96).attr('height', 96);
@@ -396,9 +469,12 @@
   percorsiPaesi.append('title').text((f) => info(f.key).n);
 
   let kZoom = 1;
+  let toccatoDaUtente = false;
+  let inCasa = false;
   const comportamentoZoom = GV.zoom().scaleExtent([1, 200]).on('zoom', (ev) => {
     gZoom.attr('transform', ev.transform);
-    if (ev.transform.k !== kZoom) { kZoom = ev.transform.k; aggiornaSpilli(); pattern.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); }
+    if (ev.sourceEvent) { toccatoDaUtente = true; inCasa = false; }
+    if (ev.transform.k !== kZoom) { kZoom = ev.transform.k; aggiornaSpilli(); pattern.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); gradFoil.attr('gradientTransform', `scale(${(1 / kZoom).toFixed(4)})`); }
   });
   svg.call(comportamentoZoom).on('dblclick.zoom', null);
 
@@ -407,7 +483,7 @@
     const r = $('mappa').getBoundingClientRect();
     W = Math.max(200, r.width); H = Math.max(200, r.height);
     proiezione.fitExtent([[10, 10], [W - 10, H - 10]], { type: 'Sphere' });
-    gradFoil.attr('x1', 0).attr('y1', 0).attr('x2', W).attr('y2', H * 0.7);
+    gradFoil.attr('x1', 0).attr('y1', 0).attr('x2', 420).attr('y2', 300);
     pOceano.attr('d', percorso); pReticolo.attr('d', percorso); pBordo.attr('d', percorso);
     percorsiPaesi.attr('d', percorso);
     gLucido.selectAll('path').attr('d', percorso);
@@ -430,6 +506,22 @@
   const zoomSuRegione = (r, maxK = 16) => { const f = infoRegione(r); if (f) zoomSuLimiti(percorso.bounds(f), maxK); };
   const zoomSuPunto = (p, k = 7) => { const xy = proiezione([p.lon, p.lat]); if (xy) zoomSuLimiti([[xy[0] - 1, xy[1] - 1], [xy[0] + 1, xy[1] + 1]], k); };
   const zoomMondo = (durata = 800) => svg.transition().duration(durata).call(comportamentoZoom.transform, GV.zoomIdentity);
+  // Vista «casa»: al centro il baricentro dei posti visitati, con lo zoom che li comprende tutti
+  function vistaCasa(durata = 0) {
+    let pts = dati.posti.map((p) => proiezione([p.lon, p.lat])).filter(Boolean);
+    if (!pts.length) pts = Object.keys(dati.paesi).map((k) => principale(k)).filter(Boolean).map((f) => percorso.centroid(f));
+    if (!pts.length || !W) return false;
+    const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length;
+    const cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    const dx = Math.max(0.5, ...pts.map((p) => Math.abs(p[0] - cx)));
+    const dy = Math.max(0.5, ...pts.map((p) => Math.abs(p[1] - cy)));
+    const k = Math.max(1, Math.min(14, (W / 2 - Math.min(64, W * 0.12)) / dx, (H / 2 - Math.min(84, H * 0.14)) / dy));
+    const t = vincola(GV.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-cx, -cy));
+    if (durata) svg.transition().duration(durata).call(comportamentoZoom.transform, t);
+    else svg.call(comportamentoZoom.transform, t);
+    inCasa = true;
+    return true;
+  }
   function vistaIniziale() {
     if (W >= 760 || CORNICE) return;
     const [[x0, y0], [x1, y1]] = percorso.bounds({ type: 'MultiPoint', coordinates: [[-14, 35], [38, 35], [-14, 63], [38, 63]] });
@@ -451,7 +543,7 @@
   function disegna() {
     percorsiPaesi
       .attr('class', (f) => 'paese ' + (dati.paesi[f.key] ? 'visto' : 'foil'))
-      .attr('fill', (f) => (dati.paesi[f.key] ? `url(#volte-${livelloDi(f.key) + 1})` : null));
+      .attr('fill', (f) => (dati.paesi[f.key] ? riempiSvg(aspettoPaese(f.key)) : null));
     // regioni dei paesi grattati: d'argento finché non le gratti
     const regs = [];
     Object.keys(dati.paesi).forEach((k) => {
@@ -465,12 +557,12 @@
         pth.append('title').text((f) => `${f.nome} · ${info(f.ck).n}`);
         return pth;
       })
-      .attr('class', (f) => 'regione ' + (dati.regioni[f.key] ? 'vista' : 'argento'))
-      .attr('fill', (f) => (dati.regioni[f.key] ? `url(#volte-${livelloR(f.key) + 1})` : 'url(#argento)'))
+      .attr('class', (f) => 'regione ' + (dati.regioni[f.key] ? 'vista' : 'foil-r'))
+      .attr('fill', (f) => (dati.regioni[f.key] ? riempiSvg(aspettoRegione(f.key)) : 'url(#oro-r)'))
       .on('click', (ev, f) => { ev.stopPropagation(); nascondiHint(); apriRegione(f.key); });
     gLucidoR.selectAll('path')
       .data(regs.filter((f) => !dati.regioni[f.key]), (f) => f.key)
-      .join((entra) => entra.append('path').attr('class', 'lucido argento').attr('d', percorso));
+      .join((entra) => entra.append('path').attr('class', 'lucido').attr('d', percorso));
     gLucido.selectAll('path')
       .data(features.filter((f) => !dati.paesi[f.key]), (f) => f.idx)
       .join('path').attr('class', 'lucido').attr('d', percorso);
@@ -567,18 +659,18 @@
       .data(features.filter((f) => f.key !== k), (f) => f.idx)
       .join((e) => e.append('path').attr('d', pth))
       .attr('class', 'vicino')
-      .attr('fill', (f) => (dati.paesi[f.key] ? `url(#volte-${livelloDi(f.key) + 1})` : 'rgba(217,181,106,0.22)'))
+      .attr('fill', (f) => (dati.paesi[f.key] ? riempiSvg(aspettoPaese(f.key)) : 'rgba(217,181,106,0.22)'))
       .attr('fill-opacity', (f) => (dati.paesi[f.key] ? 0.45 : 1))
       .on('click', (ev, f) => { ev.stopPropagation(); chiudiSottomappa(); toccaPaese(f.key); });
     smRegioni.selectAll('path')
       .data(rs, (f) => f.key)
       .join((e) => { const q = e.append('path').attr('d', pth); q.append('title').text((f) => f.nome); return q; })
-      .attr('class', (f) => 'regione ' + (dati.regioni[f.key] ? 'vista' : 'argento'))
-      .attr('fill', (f) => (dati.regioni[f.key] ? `url(#volte-${livelloR(f.key) + 1})` : 'url(#argento)'))
+      .attr('class', (f) => 'regione ' + (dati.regioni[f.key] ? 'vista' : 'foil-r'))
+      .attr('fill', (f) => (dati.regioni[f.key] ? riempiSvg(aspettoRegione(f.key)) : 'url(#oro-r)'))
       .on('click', (ev, f) => { ev.stopPropagation(); apriRegione(f.key); });
     smLucido.selectAll('path')
       .data(rs.filter((f) => !dati.regioni[f.key]), (f) => f.key)
-      .join((e) => e.append('path').attr('class', 'lucido argento').attr('d', pth));
+      .join((e) => e.append('path').attr('class', 'lucido').attr('d', pth));
     smBordo.datum({ type: 'FeatureCollection', features: perChiave.get(k) || [] }).attr('d', pth);
     smEtichette.selectAll('text')
       .data(rs, (f) => f.key)
@@ -598,7 +690,8 @@
     $('sm-titolo').textContent = `${m.f} ${m.n}`;
     $('sm-sotto').textContent = `${fatte} su ${rs.length} regioni grattate · ${volteTesto(volteDi(k))}`;
     const conta = VOLTE.map(() => 0);
-    rs.forEach((f) => { if (dati.regioni[f.key]) conta[livelloR(f.key)]++; });
+    conta.ossidati = 0;
+    rs.forEach((f) => { if (dati.regioni[f.key]) { conta[livelloR(f.key)]++; if (aspettoRegione(f.key).oss >= 5) conta.ossidati++; } });
     riempiLegenda($('sm-legenda'), conta);
     smScala();
   }
@@ -632,7 +725,8 @@
     lg.hidden = !chiavi.length;
     if (!chiavi.length) return;
     const conta = VOLTE.map(() => 0);
-    chiavi.forEach((k) => conta[livelloDi(k)]++);
+    conta.ossidati = 0;
+    chiavi.forEach((k) => { conta[livelloDi(k)]++; if (aspettoPaese(k).oss >= 5) conta.ossidati++; });
     riempiLegenda(lg, conta);
   }
   function riempiLegenda(lg, conta) {
@@ -640,9 +734,15 @@
       const v = el('span', 'legenda-voce' + (conta[i] ? '' : ' spenta'));
       const c = el('i'); c.style.background = sfumaturaCss(i);
       v.append(c, document.createTextNode(ETICHETTE_VOLTE[i]));
-      v.title = String(conta[i]);
+      v.title = `${METALLI[i].nome}: ${conta[i]}`;
       return v;
-    }));
+    }), (() => {
+      const v = el('span', 'legenda-voce ossido' + (conta.ossidati ? '' : ' spenta'));
+      const c = el('i'); c.style.background = `linear-gradient(135deg, ${tinteDi({ liv: 0, oss: 2 })[1]}, ${tinteDi({ liv: 0, oss: 5 })[1]})`;
+      v.append(c, document.createTextNode('5 anni'));
+      v.title = 'Ossidati: oltre 5 anni senza visite';
+      return v;
+    })());
   }
 
   // ---------- Statistiche ----------
@@ -688,10 +788,16 @@
   function chiudi() {
     if (!aperto) return;
     if (aperto === 'f-benvenuto' && !cfg) return;
+    const era = aperto;
     $(aperto).hidden = true;
     if (aperto === 'f-gratta') gratta = null;
     aperto = null;
     $('velo').hidden = true;
+    if (era === 'f-social') {
+      const v = $('so-anteprima');
+      try { v.pause(); } catch (e) { /* niente */ }
+      if (dopoSocial) { const f = dopoSocial; dopoSocial = null; setTimeout(f, 300); }
+    }
   }
   $('velo').addEventListener('click', chiudi);
   document.querySelectorAll('[data-chiudi]').forEach((b) => b.addEventListener('click', chiudi));
@@ -726,10 +832,14 @@
     $('p-quando').textContent = (p.data ? 'Grattato il ' + dataLunga(p.data) : 'Grattato') + (p.nota ? ' · ' + p.nota : '');
     const mostraVolte = () => {
       const n = volteDi(k);
+      const a = aspettoPaese(k);
       $('p-volte').textContent = volteTesto(n);
-      $('p-campione').style.background = sfumaturaCss(livelloDi(k));
+      $('p-campione').style.background = sfumaturaCss(a);
       $('p-meno').disabled = n <= 1;
+      $('p-metallo').textContent = descriviAspetto(a);
+      $('p-ultima').value = ultimaPaese(k);
     };
+    $('p-ultima').onchange = () => { cambia({ t: 'ultima', k, data: $('p-ultima').value }); mostraVolte(); };
     mostraVolte();
     $('p-meno').onclick = () => { cambia({ t: 'volte', k, n: volteDi(k) - 1 }); mostraVolte(); };
     $('p-piu').onclick = () => { cambia({ t: 'volte', k, n: volteDi(k) + 1 }); mostraVolte(); evidenzia(k); };
@@ -752,7 +862,7 @@
       lista.replaceChildren();
       rs.forEach((f) => {
         const b = el('button', 'chip' + (dati.regioni[f.key] ? ' fatta' : ''), f.nome);
-        if (dati.regioni[f.key]) b.style.background = sfumaturaCss(livelloR(f.key));
+        if (dati.regioni[f.key]) b.style.background = sfumaturaCss(aspettoRegione(f.key));
         b.addEventListener('click', () => { chiudi(); apriSottomappa(k).then(() => { smZoomSuRegione(f.key); setTimeout(() => apriRegione(f.key), 650); }); });
         lista.append(b);
       });
@@ -774,10 +884,14 @@
     $('r-quando').textContent = (x.data ? 'Grattata il ' + dataLunga(x.data) : 'Grattata') + (x.nota ? ' · ' + x.nota : '');
     const mostra = () => {
       const n = volteR(r);
+      const a = aspettoRegione(r);
       $('r-volte').textContent = volteTesto(n);
-      $('r-campione').style.background = sfumaturaCss(livelloR(r));
+      $('r-campione').style.background = sfumaturaCss(a);
       $('r-meno').disabled = n <= 1;
+      $('r-metallo').textContent = descriviAspetto(a);
+      $('r-ultima').value = ultimaRegione(r);
     };
+    $('r-ultima').onchange = () => { cambia({ t: 'ultima-r', r, data: $('r-ultima').value }); mostra(); };
     mostra();
     $('r-meno').onclick = () => { cambia({ t: 'volte-r', r, n: volteR(r) - 1 }); mostra(); };
     $('r-piu').onclick = () => { cambia({ t: 'volte-r', r, n: volteR(r) + 1 }); mostra(); evidenziaR(r); };
@@ -826,7 +940,7 @@
 
   function preparaCarta({ tipo, k, r = null, f, seguito = null }) {
     const regione = tipo === 'regione';
-    const metallo = regione ? 'argento' : 'oro';
+    const metallo = 'oro';
     const box = $('g-carta').getBoundingClientRect();
     const w = box.width;
     const h = box.height;
@@ -854,14 +968,14 @@
         if (g.key === r) return;
         bc.beginPath(); bp(g);
         bc.globalAlpha = 0.35;
-        bc.fillStyle = dati.regioni[g.key] ? sfumaturaCanvas(bc, bp.bounds(g), livelloR(g.key)) : gradienteMetallo(bc, 0, 0, w, h, 'argento');
+        bc.fillStyle = dati.regioni[g.key] ? sfumaturaCanvas(bc, bp.bounds(g), aspettoRegione(g.key)) : gradienteMetallo(bc, 0, 0, w, h);
         bc.fill(); bc.globalAlpha = 1;
         bc.lineWidth = 0.6; bc.strokeStyle = 'rgba(255,255,255,0.25)'; bc.stroke();
       });
     }
     bc.save();
     bc.beginPath(); bp(f);
-    bc.fillStyle = sfumaturaCanvas(bc, bp.bounds(f), regione ? livelloR(r) : livelloDi(k)); bc.shadowColor = 'rgba(0,0,0,0.5)'; bc.shadowBlur = 20; bc.fill();
+    bc.fillStyle = sfumaturaCanvas(bc, bp.bounds(f), regione ? aspettoRegione(r) : aspettoPaese(k)); bc.shadowColor = 'rgba(0,0,0,0.5)'; bc.shadowBlur = 20; bc.fill();
     bc.restore();
     const lucentezza = bc.createLinearGradient(0, 0, w, h);
     lucentezza.addColorStop(0, 'rgba(255,255,255,0.28)'); lucentezza.addColorStop(0.5, 'rgba(255,255,255,0)'); lucentezza.addColorStop(1, 'rgba(0,0,0,0.18)');
@@ -883,8 +997,8 @@
     fc.lineWidth = Math.max(4, w * 0.008); fc.lineJoin = 'round';
     fc.strokeStyle = gradienteMetallo(fc, 0, 0, w, h * 0.8, metallo); fc.stroke(); // bordo spesso: anche le isole piccole si possono grattare
     fc.fillStyle = gradienteMetallo(fc, 0, 0, w, h * 0.8, metallo); fc.fill();
-    fc.globalAlpha = regione ? 0.35 : 0.75; fc.fillStyle = fc.createPattern(tileScaglie(), 'repeat'); fc.fill(); fc.globalAlpha = 1;
-    fc.lineWidth = 1; fc.strokeStyle = regione ? 'rgba(60,66,74,0.8)' : 'rgba(90,64,20,0.8)'; fc.stroke();
+    fc.globalAlpha = 0.75; fc.fillStyle = fc.createPattern(tileScaglie(), 'repeat'); fc.fill(); fc.globalAlpha = 1;
+    fc.lineWidth = 1; fc.strokeStyle = 'rgba(90,64,20,0.8)'; fc.stroke();
 
     gratta = { tipo, k, r, seguito, metallo, w, h, fc, fx: tele[2].getContext('2d'), totale: contaOpachi(tele[1]), ultimo: null, fatto: false, particelle: [], controllo: 0 };
   }
@@ -982,32 +1096,40 @@
     $('g-form').hidden = false;
   }
   $('g-tutto').addEventListener('click', rivela);
+  let videoDopoGrattata = false;
+  $('g-social').addEventListener('click', () => { videoDopoGrattata = true; $('g-form').requestSubmit(); });
   $('g-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!gratta) return;
     const { tipo, k, r, seguito } = gratta;
     const data = $('g-data').value;
     const nota = $('g-nota').value.trim();
+    const video = videoDopoGrattata;
+    videoDopoGrattata = false;
+    // cosa succede dopo: subito, oppure quando chiudi il video
+    const poi = (fn, ms) => { if (video) dopoSocial = fn; else setTimeout(fn, ms); };
     if (tipo === 'regione') {
       cambia({ t: 'gratta-r', r, p: k, n: nomeRegione(r), data, nota });
       chiudi();
       evidenziaR(r);
       toast(`${info(k).f} ${nomeRegione(r)} è sulla tua mappa!`);
-      if (seguito && seguito.posto) setTimeout(() => mostraDidascalia(seguito.posto), 700);
-      else setTimeout(() => chiediPosto(k, r, data), 1100);
+      if (video) setTimeout(() => apriSocial({ tipo: 'regione', k, r, posto: seguito && seguito.posto }), 350);
+      if (seguito && seguito.posto) poi(() => mostraDidascalia(seguito.posto), 700);
+      else poi(() => chiediPosto(k, r, data), 1100);
       return;
     }
     cambia({ t: 'gratta', k, data, nota });
     chiudi();
     evidenzia(k);
     toast(`${info(k).f} ${info(k).n} è sulla tua mappa!`);
+    if (video) setTimeout(() => apriSocial({ tipo: 'paese', k, posto: seguito && seguito.posto }), 350);
     const rs = await caricaRegioni(k);
     if (rs) {
-      toast(`${info(k).f} ${info(k).n}: ora gratta le sue regioni d'argento`, 3200);
+      if (!video) toast(`${info(k).f} ${info(k).n}: ora gratta le sue regioni`, 3200);
       setTimeout(() => apriSottomappa(k), 700);
     }
-    if (seguito && seguito.posto) setTimeout(() => dopoPosto(seguito.posto), rs ? 1500 : 400);
-    else setTimeout(() => chiediPosto(k, '', data), rs ? 1600 : 1200);
+    if (seguito && seguito.posto) poi(() => dopoPosto(seguito.posto), rs ? 1500 : 400);
+    else poi(() => chiediPosto(k, '', data), rs ? 1600 : 1200);
   });
   // Dopo una grattata: che posto hai visitato? (si può saltare)
   let domanda = null;
@@ -1296,7 +1418,9 @@
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const x = c.getContext('2d');
-    const T = tema === 'carta'
+    const T = tema === 'nero'
+      ? { s1: '#18181b', s2: '#040405', o1: '#1b1d21', o2: '#08090b', testo: '#f3efe6', muto: '#a3a7ae', accento: '#d9b56a', bordi: 'rgba(0,0,0,0.7)', reticolo: 'rgba(255,255,255,0.05)', visto: 'rgba(255,255,255,0.8)', spillo: '#050506' }
+      : tema === 'carta'
       ? { s1: '#f6eedd', s2: '#e6d7ba', o1: '#e9dcc1', o2: '#d6c3a0', testo: '#2b2418', muto: '#7a6a50', accento: '#9c5b2e', bordi: 'rgba(80,60,30,0.45)', reticolo: 'rgba(80,60,30,0.10)', visto: 'rgba(255,255,255,0.95)', spillo: '#2b2418' }
       : { s1: '#143456', s2: '#07111f', o1: '#12345a', o2: '#091a2e', testo: '#f3efe6', muto: '#a9b8cc', accento: '#d9b56a', bordi: 'rgba(4,10,20,0.65)', reticolo: 'rgba(255,255,255,0.06)', visto: 'rgba(255,255,255,0.8)', spillo: '#0b1a2e' };
     const u = Math.min(w, h) / 100;
@@ -1353,7 +1477,7 @@
     features.filter((f) => dati.paesi[f.key]).forEach((f) => {
       x.beginPath(); p(f);
       const b = p.bounds(f);
-      x.fillStyle = sfumaturaCanvas(x, b, livelloDi(f.key));
+      x.fillStyle = sfumaturaCanvas(x, b, aspettoPaese(f.key));
       x.fill();
     });
     x.beginPath(); p(GV.mesh(WORLD, WORLD.objects.countries, (a, b) => a !== b));
@@ -1395,7 +1519,7 @@
       x.fillText(`${info(k).f} ${info(k).n}`, tx, ty);
       let lw = x.measureText(`${info(k).f} ${info(k).n} `).width;
       if (anno) { x.fillStyle = T.muto; x.fillText(anno, tx + lw, ty); lw += x.measureText(anno + ' ').width; }
-      if (volteDi(k) > 1) { x.fillStyle = VOLTE[livelloDi(k)][1]; x.fillText('×' + volteDi(k), tx + lw, ty); lw += x.measureText('×' + volteDi(k) + ' ').width; }
+      if (volteDi(k) > 1) { x.fillStyle = tinteDi(aspettoPaese(k))[1]; x.fillText('×' + volteDi(k), tx + lw, ty); lw += x.measureText('×' + volteDi(k) + ' ').width; }
       const rs = regioniDi(k);
       if (rs) { x.fillStyle = T.muto; x.fillText(`· ${rs.filter((f) => dati.regioni[f.key]).length}/${rs.length}`, tx + lw, ty); }
     });
@@ -1525,21 +1649,22 @@
     const bordi = P2(GV.mesh(WORLD, WORLD.objects.countries, (a, b) => a !== b));
     const visti = features.filter((f) => dati.paesi[f.key]).map((f) => {
       const b = pg.bounds(f);
-      return { p: P2(f), fill: sfumaturaCanvas(x, b, livelloDi(f.key)) };
+      return { p: P2(f), fill: sfumaturaCanvas(x, b, aspettoPaese(f.key)) };
     });
     const reg = [];
     Object.keys(dati.paesi).forEach((k) => (regioniDi(k) || []).forEach((f) => {
       const b = pg.bounds(f);
-      reg.push({ p: P2(f), fill: dati.regioni[f.key] ? sfumaturaCanvas(x, b, livelloR(f.key)) : gradienteMetallo(x, b[0][0], b[0][1], b[1][0], b[1][1], 'argento-mappa') });
+      reg.push({ p: P2(f), fill: dati.regioni[f.key] ? sfumaturaCanvas(x, b, aspettoRegione(f.key)) : gradienteMetallo(x, b[0][0], b[0][1], b[1][0], b[1][1]) });
     }));
     const bordiReg = new Path2D();
     reg.forEach((r) => bordiReg.addPath(r.p));
     const oceano = x.createRadialGradient((sx0 + sx1) / 2, (sy0 + sy1) / 2, 0, (sx0 + sx1) / 2, (sy0 + sy1) / 2, (sx1 - sx0) * 0.55);
-    oceano.addColorStop(0, '#12345a'); oceano.addColorStop(1, '#091a2e');
+    const TS = tinteSfondo();
+    oceano.addColorStop(0, TS.o1); oceano.addColorStop(1, TS.o2);
     const metallo = gradienteMetallo(x, sx0, sy0, sx1, sy1 * 0.9);
     const scaglie = x.createPattern(tileScaglie(), 'repeat');
     const sfondo = x.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.45, Math.max(w, h) * 0.85);
-    sfondo.addColorStop(0, '#143456'); sfondo.addColorStop(1, '#07111f');
+    sfondo.addColorStop(0, TS.s1); sfondo.addColorStop(1, TS.s2);
     const spilli = dati.posti.map((q) => ({ q, xy: proj([q.lon, q.lat]) })).filter((s) => s.xy);
 
     // Le tappe: prima i posti, poi le regioni e i paesi senza posti; in ordine di data
@@ -1627,7 +1752,7 @@
         const pulsa = attivo ? 1 + 0.25 * Math.sin(tempo * 6) : 1;
         x.beginPath(); x.arc(px, py, u * 0.9 * pulsa, 0, Math.PI * 2); x.fillStyle = 'rgba(255,240,200,0.35)'; x.fill();
         x.beginPath(); x.arc(px, py, u * 0.38, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill();
-        x.lineWidth = u * 0.14; x.strokeStyle = '#0b1a2e'; x.stroke();
+        x.lineWidth = u * 0.14; x.strokeStyle = TS.s2; x.stroke();
       });
       // didascalia della tappa
       if (tappa) {
@@ -1640,7 +1765,7 @@
         const bw = Math.max(l1, l2) + u * 5;
         const bx = (w - bw) / 2, by = m;
         rettangolo(bx, by, bw, u * 11, u * 1.6);
-        x.fillStyle = 'rgba(11,26,46,0.9)'; x.fill();
+        x.fillStyle = TS.pannello(0.9); x.fill();
         x.lineWidth = u * 0.15; x.strokeStyle = 'rgba(217,181,106,0.45)'; x.stroke();
         x.textAlign = 'center';
         x.fillStyle = '#f3efe6'; x.font = `${u * 4.2}px ${SERIF}`; x.fillText(tappa.tit, w / 2, by + u * 5.4);
@@ -1655,7 +1780,7 @@
       const ls = x.measureText(stat).width;
       const pw = Math.max(lt, ls) + u * 4;
       rettangolo(m, h - m - u * 9, pw, u * 9, u * 1.4);
-      x.fillStyle = 'rgba(11,26,46,0.85)'; x.fill();
+      x.fillStyle = TS.pannello(0.85); x.fill();
       x.lineWidth = u * 0.12; x.strokeStyle = 'rgba(217,181,106,0.35)'; x.stroke();
       x.fillStyle = '#f6e4b0'; x.font = `${u * 3.2}px ${SERIF}`; x.fillText(titolo, m + u * 2, h - m - u * 4.6);
       x.fillStyle = '#a9b8cc'; x.font = `${u * 1.8}px ${SANS}`; x.fillText(stat, m + u * 2, h - m - u * 1.8);
@@ -1674,8 +1799,14 @@
   const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
   async function creaVideo(w, h, durata, avanzamento) {
     await regioniPronte();
-    const fps = 30;
     const giro = preparaGiro(w, h, durata);
+    return codificaVideo(giro, durata, avanzamento, `gratta-e-viaggia-video-${oggi()}`);
+  }
+  // Disegna i fotogrammi di «scena» (canvas + disegna(t)) e li salva come MP4 (H.264)
+  async function codificaVideo(giro, durata, avanzamento, nome, annulla = () => false) {
+    const fps = 30;
+    const w = giro.canvas.width;
+    const h = giro.canvas.height;
     const conf = await configurazioneH264(w, h, fps);
     if (conf) {
       const muxer = new GV.Muxer({ target: new GV.ArrayBufferTarget(), video: { codec: 'avc', width: w, height: h, frameRate: fps }, fastStart: 'in-memory' });
@@ -1685,6 +1816,7 @@
       const tot = Math.round(durata * fps);
       for (let i = 0; i < tot; i++) {
         if (errore) throw errore;
+        if (annulla()) { try { enc.close(); } catch (e) { /* già chiuso */ } throw new Error('annullato'); }
         giro.disegna(i / fps);
         const fr = new VideoFrame(giro.canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) });
         enc.encode(fr, { keyFrame: i % (fps * 2) === 0 });
@@ -1696,13 +1828,13 @@
       if (errore) throw errore;
       muxer.finalize();
       avanzamento(1);
-      return new File([muxer.target.buffer], `gratta-e-viaggia-video-${oggi()}.mp4`, { type: 'video/mp4' });
+      return new File([muxer.target.buffer], `${nome}.mp4`, { type: 'video/mp4' });
     }
     // Ripiego: registrazione in tempo reale (dura quanto il video)
     if (!window.MediaRecorder || !giro.canvas.captureStream) throw new Error('Questo browser non sa creare video');
     const tipo = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
     const flusso = giro.canvas.captureStream(fps);
-    const rec = new MediaRecorder(flusso, { mimeType: tipo, videoBitsPerSecond: Math.round(w * h * fps * 0.14) });
+    const rec = new MediaRecorder(flusso, { mimeType: tipo, videoBitsPerSecond: Math.round(w * h * 30 * 0.14) });
     const pezzi = [];
     rec.ondataavailable = (e) => { if (e.data.size) pezzi.push(e.data); };
     const fine = new Promise((ok) => { rec.onstop = ok; });
@@ -1720,8 +1852,290 @@
     rec.stop();
     await fine;
     const mp4 = tipo.startsWith('video/mp4');
-    return new File(pezzi, `gratta-e-viaggia-video-${oggi()}.${mp4 ? 'mp4' : 'webm'}`, { type: mp4 ? 'video/mp4' : 'video/webm' });
+    return new File(pezzi, `${nome}.${mp4 ? 'mp4' : 'webm'}`, { type: mp4 ? 'video/mp4' : 'video/webm' });
   }
+  // ---------- Video social della grattata (storie, reel, post) ----------
+  function casuale(seme) { let a = seme >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function datiSocial(b) {
+    const k = b.k;
+    const regione = b.tipo === 'regione';
+    const f = regione ? infoRegione(b.r) : corpoPaese(k);
+    const m = info(k);
+    const a = regione ? aspettoRegione(b.r) : aspettoPaese(k);
+    const n = regione ? volteR(b.r) : volteDi(k);
+    const x = regione ? dati.regioni[b.r] || {} : dati.paesi[k] || {};
+    const posti = dati.posti.filter((p) => p.paese === k && (!regione || regioneDiPosto(p) === b.r)).sort((p, q) => String(q.data).localeCompare(String(p.data)));
+    const data = (b.posto && b.posto.data) || (regione ? ultimaRegione(b.r) : ultimaPaese(k)) || x.data || '';
+    const st = statistiche();
+    let numeri;
+    if (regione) {
+      const rs = regioniDi(k) || [];
+      numeri = `${rs.filter((g) => dati.regioni[g.key]).length} regioni su ${rs.length} · ${m.n}`;
+    } else numeri = `Paese n° ${st.paesi} · ${percTesto(st.perc)} del mondo`;
+    return {
+      f, k, a, regione,
+      nome: regione ? nomeRegione(b.r) : m.n,
+      bandiera: m.f,
+      sopra: regione ? m.n : CONTINENTI[m.c] || '',
+      data: data ? dataLunga(data) : '',
+      posti: (b.posto ? [b.posto] : []).concat(posti.filter((p) => !b.posto || p.id !== b.posto.id)).slice(0, 3),
+      volte: n === 1 ? 'Prima volta' : `${n}ª volta`,
+      metallo: METALLI[a.liv].nome + (a.liv === METALLI.length - 1 ? ' · masterato 👑' : '') + (a.oss >= 5 ? ' · ossidato' : a.oss ? ' · si ossida' : ''),
+      numeri,
+    };
+  }
+  function preparaSocial(w, h, bersaglio) {
+    const D = datiSocial(bersaglio);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    const U = Math.min(w / 100, h / 178);
+    const TS = tinteSfondo();
+    const S = Math.round(Math.min(w * 0.86, h * 0.44));
+    const cx = w / 2;
+    const cy = h * 0.465;
+    const ox = cx - S / 2, oy = cy - S / 2;
+    // proiezione sulla forma da grattare
+    const centro = GV.geoCentroid(D.f);
+    const pr = GV.geoAzimuthalEqualArea().rotate([-centro[0], -centro[1]]).clipAngle(60).fitExtent([[S * 0.06, S * 0.06], [S * 0.94, S * 0.94]], D.f);
+    const pg = GV.geoPath(pr);
+    const P2 = (g) => new Path2D(pg(g) || '');
+    const forma = P2(D.f);
+    const [[bx0, by0], [bx1, by1]] = pg.bounds(D.f);
+    const vicini = new Path2D();
+    features.forEach((g) => { if (g.key !== D.k || D.regione) vicini.addPath(P2(g)); });
+    const altreReg = new Path2D();
+    if (D.regione) (regioniDi(D.k) || []).forEach((g) => { if (g.key !== bersaglio.r) altreReg.addPath(P2(g)); });
+    const tinte = tinteDi(D.a);
+    const riempi = sfumaturaCanvas(x, [[bx0, by0], [bx1, by1]], D.a);
+    // la lamina d'oro (si gratta via fotogramma dopo fotogramma)
+    const lam = document.createElement('canvas');
+    lam.width = S; lam.height = S;
+    const lx = lam.getContext('2d');
+    lx.lineJoin = 'round';
+    lx.lineWidth = Math.max(6, S * 0.012);
+    lx.strokeStyle = gradienteMetallo(lx, 0, 0, S, S * 0.8); lx.stroke(forma);
+    lx.fillStyle = gradienteMetallo(lx, 0, 0, S, S * 0.8); lx.fill(forma);
+    lx.globalAlpha = 0.75; lx.fillStyle = lx.createPattern(tileScaglie(), 'repeat'); lx.fill(forma); lx.globalAlpha = 1;
+    lx.lineWidth = 1.5; lx.strokeStyle = 'rgba(90,64,20,0.8)'; lx.stroke(forma);
+    lx.globalCompositeOperation = 'destination-out';
+    lx.lineCap = 'round';
+    // il percorso della moneta: zig-zag sulla forma
+    const righe = 6;
+    const punti = [];
+    for (let i = 0; i <= righe; i++) {
+      const yy = by0 + ((by1 - by0) * (i + 0.2)) / (righe + 0.4);
+      const a = i % 2 ? bx1 : bx0, b = i % 2 ? bx0 : bx1;
+      punti.push([a, yy], [b, yy + (by1 - by0) * 0.06]);
+    }
+    const lun = [0];
+    for (let i = 1; i < punti.length; i++) lun.push(lun[i - 1] + Math.hypot(punti[i][0] - punti[i - 1][0], punti[i][1] - punti[i - 1][1]));
+    const tot = lun[lun.length - 1];
+    const lungo = (dist) => {
+      let i = 1;
+      while (i < lun.length - 1 && lun[i] < dist) i++;
+      const t = (dist - lun[i - 1]) / Math.max(1, lun[i] - lun[i - 1]);
+      return [punti[i - 1][0] + (punti[i][0] - punti[i - 1][0]) * t, punti[i - 1][1] + (punti[i][1] - punti[i - 1][1]) * t];
+    };
+    const spilli = D.posti.map((p) => ({ p, xy: pr([p.lon, p.lat]) })).filter((q) => q.xy && q.xy[0] > 0 && q.xy[0] < S && q.xy[1] > 0 && q.xy[1] < S);
+    const rnd = casuale(7);
+    const scaglie = [];
+    let prima = null;
+    let tPrec = 0;
+    let scoppio = false;
+    const T1 = 0.7, T2 = 3.6, T3 = 4.3;
+    const facile = (v) => 1 - Math.pow(1 - Math.max(0, Math.min(1, v)), 3);
+    const molla = (v) => { v = Math.max(0, Math.min(1, v)); return 1 + 2.2 * Math.pow(v - 1, 3) + 1.2 * Math.pow(v - 1, 2); };
+    const sfondo = x.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.75);
+    sfondo.addColorStop(0, TS.s1); sfondo.addColorStop(1, TS.s2);
+    function testo(t, y, font, colore, alfa = 1, max = w * 0.9) {
+      x.save();
+      x.globalAlpha *= alfa;
+      x.font = font;
+      let fs = parseFloat(font);
+      while (x.measureText(t).width > max && fs > 10) { fs *= 0.92; x.font = font.replace(/[\d.]+px/, fs + 'px'); }
+      x.fillStyle = colore; x.textAlign = 'center'; x.fillText(t, cx, y);
+      x.restore();
+    }
+    function disegna(t) {
+      const dt = Math.max(0, t - tPrec);
+      tPrec = t;
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.globalAlpha = 1;
+      x.fillStyle = sfondo; x.fillRect(0, 0, w, h);
+      const ingresso = facile(t / T1);
+      // testata
+      x.globalAlpha = Math.min(1, t / 0.5);
+      testo('G R A T T A   &   V I A G G I A', h * 0.06, `600 ${U * 2.3}px ${SANS}`, '#d9b56a');
+      testo(`${D.bandiera} ${D.nome}`, h * 0.135, `${U * 8.6}px ${SERIF}`, '#f6efe0');
+      testo(D.sopra, h * 0.135 + U * 5.2, `${U * 3}px ${SANS}`, '#a3a7ae');
+      x.globalAlpha = 1;
+      // la forma
+      x.save();
+      const sc = 0.92 + 0.08 * ingresso;
+      x.translate(cx, cy); x.scale(sc, sc); x.translate(-S / 2, -S / 2);
+      x.globalAlpha = ingresso;
+      x.fillStyle = 'rgba(255,255,255,0.045)'; x.fill(vicini);
+      x.lineWidth = 1; x.strokeStyle = 'rgba(255,255,255,0.1)'; x.stroke(vicini);
+      if (D.regione) { x.fillStyle = 'rgba(217,181,106,0.12)'; x.fill(altreReg); x.stroke(altreReg); }
+      const dopo = facile((t - T3) / 0.8);
+      x.save();
+      x.shadowColor = tinte[1]; x.shadowBlur = S * (0.02 + 0.05 * dopo * (0.75 + 0.25 * Math.sin(t * 3)));
+      x.fillStyle = riempi; x.fill(forma);
+      x.restore();
+      x.lineWidth = Math.max(1.5, S * 0.003); x.strokeStyle = 'rgba(255,255,255,0.75)'; x.stroke(forma);
+      // riflesso che attraversa il metallo
+      if (t > T3) {
+        const pos = ((t - T3 - 0.4) % 3.2) / 3.2;
+        x.save(); x.clip(forma);
+        const gx = bx0 + (bx1 - bx0 + S * 0.6) * pos - S * 0.3;
+        const lg = x.createLinearGradient(gx - S * 0.15, by0, gx + S * 0.15, by1);
+        lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(0.5, 'rgba(255,255,255,0.38)'); lg.addColorStop(1, 'rgba(255,255,255,0)');
+        x.fillStyle = lg; x.fillRect(0, 0, S, S);
+        x.restore();
+      }
+      // grattata: la moneta toglie l'oro
+      if (t >= T1 && t <= T2 + 0.05) {
+        const v = Math.min(1, (t - T1) / (T2 - T1));
+        const ora = lungo(tot * v);
+        lx.lineWidth = S * 0.14;
+        lx.beginPath();
+        lx.moveTo(...(prima || ora)); lx.lineTo(...ora); lx.stroke();
+        prima = ora;
+        for (let i = 0; i < 7; i++) scaglie.push({ x: ora[0], y: ora[1], vx: (rnd() - 0.5) * S * 0.9, vy: -rnd() * S * 0.7, vita: 0.7 + rnd() * 0.7, s: S * (0.004 + rnd() * 0.008), col: rnd() < 0.5 ? '#f6e4b0' : '#c39a4a' });
+      }
+      const alfaLamina = t < T2 ? 1 : 1 - facile((t - T2) / (T3 - T2));
+      if (alfaLamina > 0.01) { x.globalAlpha = ingresso * alfaLamina; x.drawImage(lam, 0, 0); x.globalAlpha = 1; }
+      if (t >= T2 && !scoppio) {
+        scoppio = true;
+        const mx = (bx0 + bx1) / 2, my = (by0 + by1) / 2;
+        for (let i = 0; i < 170; i++) {
+          const ang = rnd() * Math.PI * 2, vel = S * (0.4 + rnd() * 1.3);
+          scaglie.push({ x: mx, y: my, vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel - S * 0.2, vita: 1 + rnd() * 0.8, s: S * (0.005 + rnd() * 0.012), col: ['#f6e4b0', '#d9b56a', '#ffffff', tinte[1]][i % 4] });
+        }
+      }
+      // lampo dello scoppio
+      if (t > T2 && t < T2 + 0.6) {
+        const v = (t - T2) / 0.6;
+        x.beginPath(); x.arc((bx0 + bx1) / 2, (by0 + by1) / 2, S * (0.1 + v * 0.7), 0, Math.PI * 2);
+        x.lineWidth = S * 0.02 * (1 - v); x.strokeStyle = `rgba(246,228,176,${0.8 * (1 - v)})`; x.stroke();
+      }
+      // segnaposto (nome solo dove c'è spazio)
+      const etichettati = [];
+      spilli.forEach((q, i) => {
+        const v = (t - T3 - 0.3 - i * 0.18) / 0.45;
+        if (v <= 0) return;
+        const k = molla(v);
+        x.beginPath(); x.arc(q.xy[0], q.xy[1], S * 0.022 * k, 0, Math.PI * 2); x.fillStyle = 'rgba(255,240,200,0.35)'; x.fill();
+        x.beginPath(); x.arc(q.xy[0], q.xy[1], S * 0.009 * k, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill();
+        x.lineWidth = S * 0.003; x.strokeStyle = TS.s2; x.stroke();
+        if (etichettati.some((e) => Math.hypot(e[0] - q.xy[0], e[1] - q.xy[1]) < U * 14)) return;
+        etichettati.push(q.xy);
+        x.save();
+        x.globalAlpha = Math.min(1, v);
+        x.font = `600 ${U * 2.5}px ${SANS}`; x.textAlign = 'left'; x.lineJoin = 'round';
+        x.lineWidth = U * 0.7; x.strokeStyle = 'rgba(0,0,0,0.75)'; x.strokeText(q.p.nome, q.xy[0] + S * 0.025, q.xy[1] + U * 0.8);
+        x.fillStyle = '#fff'; x.fillText(q.p.nome, q.xy[0] + S * 0.025, q.xy[1] + U * 0.8);
+        x.restore();
+      });
+      x.restore();
+      // la moneta
+      if (t >= T1 - 0.2 && t <= T2 + 0.15) {
+        const v = Math.min(1, Math.max(0, (t - T1) / (T2 - T1)));
+        const [mx, my] = lungo(tot * v);
+        const px = ox + mx, py = oy + my;
+        const R = S * 0.06;
+        x.save();
+        x.globalAlpha = Math.min(1, (t - T1 + 0.2) / 0.2, (T2 + 0.15 - t) / 0.15);
+        x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = R * 0.6; x.shadowOffsetY = R * 0.2;
+        const mg = x.createRadialGradient(px - R * 0.35, py - R * 0.35, R * 0.1, px, py, R);
+        mg.addColorStop(0, '#fff6d8'); mg.addColorStop(0.45, '#e7c77e'); mg.addColorStop(1, '#8a6a2e');
+        x.beginPath(); x.arc(px, py, R, 0, Math.PI * 2); x.fillStyle = mg; x.fill();
+        x.shadowColor = 'transparent';
+        x.lineWidth = R * 0.12; x.strokeStyle = '#b8913f'; x.stroke();
+        x.fillStyle = 'rgba(90,64,20,0.85)'; x.font = `${R * 0.9}px ${SERIF}`; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillText('✦', px, py + R * 0.04);
+        x.restore();
+      }
+      // scaglie d'oro
+      scaglie.forEach((p) => { p.vy += S * 1.6 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vita -= dt; });
+      for (let i = scaglie.length - 1; i >= 0; i--) if (scaglie[i].vita <= 0) scaglie.splice(i, 1);
+      scaglie.forEach((p) => { x.globalAlpha = Math.max(0, Math.min(1, p.vita)); x.fillStyle = p.col; x.fillRect(ox + p.x, oy + p.y, p.s, p.s); });
+      x.globalAlpha = 1;
+      // le righe finali
+      const riga = (i) => Math.max(0, Math.min(1, (t - T3 - 0.1 - i * 0.28) / 0.5));
+      const yb = h * 0.765;
+      if (D.data) testo(D.data, yb, `${U * 6}px ${SERIF}`, '#f6e4b0', riga(0));
+      if (D.posti.length) testo('📍 ' + D.posti.map((p) => p.nome).join(' · '), yb + U * 6.2, `${U * 3.3}px ${SANS}`, '#eef0f3', riga(1));
+      // il distintivo del metallo
+      if (riga(2) > 0) {
+        x.save();
+        x.globalAlpha = riga(2);
+        const etichetta = `${D.volte} · ${D.metallo}`;
+        x.font = `600 ${U * 2.9}px ${SANS}`;
+        const lw = x.measureText(etichetta).width + U * 9;
+        const bxp = cx - lw / 2, byp = yb + U * 10, bh = U * 6;
+        x.beginPath(); if (x.roundRect) x.roundRect(bxp, byp, lw, bh, bh / 2); else x.rect(bxp, byp, lw, bh);
+        x.fillStyle = TS.pannello(0.85); x.fill();
+        x.lineWidth = U * 0.25; x.strokeStyle = 'rgba(217,181,106,0.55)'; x.stroke();
+        x.beginPath(); x.arc(bxp + U * 3.4, byp + bh / 2, U * 1.6, 0, Math.PI * 2);
+        x.fillStyle = sfumaturaCanvas(x, [[bxp + U * 1.8, byp + bh / 2 - U * 1.6], [bxp + U * 5, byp + bh / 2 + U * 1.6]], D.a); x.fill();
+        x.fillStyle = '#f3efe6'; x.textAlign = 'left'; x.textBaseline = 'middle';
+        x.fillText(etichetta, bxp + U * 6, byp + bh / 2 + U * 0.15);
+        x.restore();
+      }
+      testo(D.numeri, yb + U * 21, `${U * 2.5}px ${SANS}`, '#a3a7ae', riga(3));
+    }
+    return { canvas: c, disegna };
+  }
+
+  let bersaglioSocial = null;
+  let socialPronto = null;
+  let dopoSocial = null;
+  let generazioneSocial = 0;
+  function apriSocial(b) {
+    bersaglioSocial = b;
+    const m = info(b.k);
+    $('so-occhiello').textContent = `${m.f} ${b.tipo === 'regione' ? nomeRegione(b.r) : m.n}`;
+    apri('f-social');
+    generaSocial();
+  }
+  async function generaSocial() {
+    const mio = ++generazioneSocial;
+    const [w, h] = $('so-formato').value.split('x').map(Number);
+    $('so-condividi').hidden = true; $('so-scarica').hidden = true; $('so-anteprima').hidden = true;
+    $('so-barra').style.width = '0';
+    $('so-stato').textContent = 'Preparo il video…';
+    try {
+      await caricaRegioni(bersaglioSocial.k);
+      const scena = preparaSocial(w, h, bersaglioSocial);
+      const nome = `gratta-e-viaggia-${String(bersaglioSocial.tipo === 'regione' ? nomeRegione(bersaglioSocial.r) : info(bersaglioSocial.k).n).toLowerCase().replace(/[^a-z0-9]+/gi, '-')}-${oggi()}`;
+      socialPronto = await codificaVideo(scena, 8.5, (p) => {
+        if (mio !== generazioneSocial) return;
+        $('so-barra').style.width = Math.round(p * 100) + '%';
+        $('so-stato').textContent = `Creo il video… ${Math.round(p * 100)}%`;
+      }, nome, () => mio !== generazioneSocial || aperto !== 'f-social');
+      if (mio !== generazioneSocial) return;
+      const v = $('so-anteprima');
+      if (v.src) URL.revokeObjectURL(v.src);
+      v.src = URL.createObjectURL(socialPronto);
+      v.hidden = false;
+      $('so-stato').textContent = 'Pronto: condividilo nelle storie, nei reel o dove vuoi.';
+      $('so-scarica').hidden = false;
+      $('so-condividi').hidden = !(navigator.canShare && navigator.canShare({ files: [socialPronto] }));
+    } catch (e) {
+      if (mio === generazioneSocial && !(e && e.message === 'annullato')) $('so-stato').textContent = 'Non sono riuscito a creare il video: ' + (e && e.message ? e.message : e);
+    }
+  }
+  $('so-formato').addEventListener('change', () => { if (bersaglioSocial && aperto === 'f-social') generaSocial(); });
+  $('so-scarica').addEventListener('click', () => { if (socialPronto) scarica(socialPronto); });
+  $('so-condividi').addEventListener('click', async () => {
+    if (!socialPronto) return;
+    try { await navigator.share({ files: [socialPronto] }); } catch (e) { if (!(e && e.name === 'AbortError')) scarica(socialPronto); }
+  });
+  $('p-social').addEventListener('click', () => { if (paeseAperto) apriSocial({ tipo: 'paese', k: paeseAperto }); });
+  $('r-social').addEventListener('click', () => { const f = infoRegione(regioneAperta); if (f) apriSocial({ tipo: 'regione', k: f.ck, r: regioneAperta }); });
+
   let videoPronto = null;
   $('vi-crea').addEventListener('click', async () => {
     const [w, h] = $('vi-formato').value.split('x').map(Number);
@@ -1759,9 +2173,11 @@
     righe.push(['Stato', $('sync-stato').textContent], ['Modifiche in attesa', String(coda.length)], ['Ultima modifica', dati.aggiornato ? new Date(dati.aggiornato).toLocaleString('it-IT') : '—']);
     righe.forEach(([a, b]) => dl.append(el('dt', null, a), el('dd', null, b)));
     $('a-nome').value = dati.nome || '';
+    $('a-sfondo').value = sfondo;
     $('a-sincronizza').hidden = !cfg || cfg.modo !== 'github';
   }
   $('btn-impostazioni').addEventListener('click', () => { riempiAltro(); apri('f-altro'); });
+  $('a-sfondo').addEventListener('change', () => { sfondo = applicaSfondo($('a-sfondo').value); });
   $('a-nome').addEventListener('change', () => { const n = $('a-nome').value.trim().slice(0, 30); if (n !== dati.nome) cambia({ t: 'nome', nome: n }); });
   $('a-sincronizza').addEventListener('click', () => sincronizza());
   $('a-cornice').addEventListener('click', () => { location.hash = 'cornice'; location.reload(); });
@@ -1836,7 +2252,8 @@
   // ---------- Zoom ----------
   $('zoom-piu').addEventListener('click', () => svg.transition().duration(300).call(comportamentoZoom.scaleBy, 1.7));
   $('zoom-meno').addEventListener('click', () => svg.transition().duration(300).call(comportamentoZoom.scaleBy, 1 / 1.7));
-  $('zoom-reset').addEventListener('click', () => zoomMondo());
+  // ⤢: i tuoi viaggi; se sei già lì, tutto il mondo
+  $('zoom-reset').addEventListener('click', () => { if (inCasa || !vistaCasa(700)) { zoomMondo(); inCasa = false; } });
 
   // ---------- Modalità cornice ----------
   let piedeCornice = null;
@@ -1894,7 +2311,7 @@
 
   ridimensiona();
   disegna();
-  vistaIniziale();
+  if (CORNICE || !vistaCasa()) vistaIniziale();
   setTimeout(nascondiHint, 9000);
   if (!cfg) { statoSync('off'); apri('f-benvenuto'); }
   else if (cfg.modo === 'github') sincronizza();
@@ -1902,5 +2319,5 @@
   if (CORNICE) avviaCornice();
 
   // Per i test automatici
-  window.__gev = { stato: () => ({ cfg: cfg && { modo: cfg.modo }, dati, coda: coda.length }), disegnaPoster, rivela: () => rivela(), apriGratta, apriPaese, apriRegione, apriGrattaRegione, caricaRegioni, regioneDi, apriSottomappa, toccaPaese, importa: (d) => cambia({ t: 'unisci', dati: d }), creaVideo, preparaGiro, video: () => videoPronto };
+  window.__gev = { stato: () => ({ cfg: cfg && { modo: cfg.modo }, dati, coda: coda.length }), disegnaPoster, rivela: () => rivela(), apriGratta, apriPaese, apriRegione, apriGrattaRegione, caricaRegioni, regioneDi, apriSottomappa, toccaPaese, importa: (d) => cambia({ t: 'unisci', dati: d }), creaVideo, preparaGiro, video: () => videoPronto, apriSocial, social: () => socialPronto, preparaSocial };
 })();

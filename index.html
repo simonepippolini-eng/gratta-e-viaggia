@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://nominatim.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0b1a2e">
+<meta name="theme-color" content="#060607">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Gratta &amp; Viaggia</title>
@@ -39,7 +39,7 @@
   <div class="zoom-btns">
     <button class="tondo" id="zoom-piu" aria-label="Ingrandisci">+</button>
     <button class="tondo" id="zoom-meno" aria-label="Rimpicciolisci">−</button>
-    <button class="tondo" id="zoom-reset" aria-label="Mostra tutto il mondo">⤢</button>
+    <button class="tondo" id="zoom-reset" aria-label="I miei viaggi o tutto il mondo">⤢</button>
   </div>
   <div class="didascalia" id="didascalia" hidden></div>
   <div class="legenda" id="legenda" hidden aria-label="Colori per numero di visite"></div>
@@ -111,9 +111,12 @@
       <b id="r-volte">una volta</b>
       <button class="tondo" id="r-piu" aria-label="Una volta in più">+</button>
     </div>
+    <p class="metallo-riga" id="r-metallo"></p>
+    <label class="ultima-riga">Ultima visita <input type="date" id="r-ultima"></label>
     <ul class="lista" id="r-posti"></ul>
     <div class="riga-btn">
       <button class="primario" id="r-aggiungi">Aggiungi un posto qui</button>
+      <button class="secondario" id="r-social">✦ Video da condividere</button>
       <button class="secondario" id="r-scheda-paese">Tutto sul paese</button>
       <button class="link pericolo" id="r-ricopri">Ricopri la regione</button>
     </div>
@@ -137,7 +140,10 @@
     <form class="campi" id="g-form" hidden autocomplete="off">
       <label>Quando ci sei stato<input type="date" id="g-data" required></label>
       <label>Una nota (facoltativa)<input id="g-nota" maxlength="140" placeholder="Es. ponte dell'Immacolata"></label>
-      <button class="primario" type="submit">Salva sulla mappa</button>
+      <div class="riga-btn">
+        <button class="primario" type="button" id="g-social">Salva e crea il video ✦</button>
+        <button class="secondario" type="submit">Salva e basta</button>
+      </div>
     </form>
   </div>
 </section>
@@ -155,6 +161,8 @@
       <b id="p-volte">una volta</b>
       <button class="tondo" id="p-piu" aria-label="Una volta in più">+</button>
     </div>
+    <p class="metallo-riga" id="p-metallo"></p>
+    <label class="ultima-riga">Ultima visita <input type="date" id="p-ultima"></label>
     <div class="regioni-box" id="p-regioni" hidden>
       <div class="regioni-testa"><span id="p-reg-conto"></span><div class="progresso"><div id="p-reg-barra"></div></div></div>
       <div class="chips" id="p-reg-lista"></div>
@@ -162,6 +170,7 @@
     <ul class="lista" id="p-posti"></ul>
     <div class="riga-btn">
       <button class="primario" id="p-aggiungi">Aggiungi un posto qui</button>
+      <button class="secondario" id="p-social">✦ Video da condividere</button>
       <button class="link pericolo" id="p-ricopri">Ricopri il paese</button>
     </div>
   </div>
@@ -220,6 +229,7 @@
       <label>Titolo<input id="po-titolo" maxlength="40"></label>
       <label>Stile
         <select id="po-tema">
+          <option value="nero">Nero e oro</option>
           <option value="notte">Notte e oro</option>
           <option value="carta">Carta e rame</option>
         </select>
@@ -277,6 +287,29 @@
   </div>
 </section>
 
+<section class="foglio" id="f-social" hidden aria-labelledby="t-social">
+  <div class="foglio-in">
+    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
+    <p class="occhiello" id="so-occhiello"></p>
+    <h2 id="t-social">Video da condividere</h2>
+    <div class="campi">
+      <label>Formato
+        <select id="so-formato">
+          <option value="1080x1920">Storia o reel (9:16)</option>
+          <option value="1080x1350">Post (4:5)</option>
+          <option value="1080x1080">Quadrato (1:1)</option>
+        </select>
+      </label>
+    </div>
+    <div class="progresso"><div id="so-barra"></div></div>
+    <p class="piccolo muted" id="so-stato"></p>
+    <video id="so-anteprima" hidden muted loop autoplay playsinline controls></video>
+    <div class="riga-btn">
+      <button class="primario" id="so-condividi" hidden>Condividi…</button>
+      <button class="secondario" id="so-scarica" hidden>Scarica il video</button>
+    </div>
+  </div>
+</section>
 <section class="foglio" id="f-altro" hidden aria-labelledby="t-altro">
   <div class="foglio-in">
     <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
@@ -284,6 +317,13 @@
     <dl class="info" id="a-info"></dl>
     <div class="campi">
       <label>Il tuo nome (per il poster)<input id="a-nome" maxlength="30"></label>
+      <label>Sfondo
+        <select id="a-sfondo">
+          <option value="nero">Nero</option>
+          <option value="blu">Blu notte</option>
+          <option value="grafite">Grafite</option>
+        </select>
+      </label>
     </div>
     <div class="colonna-btn">
       <button class="secondario" id="a-sincronizza">Sincronizza adesso</button>
