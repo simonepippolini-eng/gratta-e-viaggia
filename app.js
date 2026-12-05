@@ -635,7 +635,7 @@
     }
     // fiumi
     const fiumi = lv.fiumi50 >= 0 ? DET.m.fiumi.filter((f) => f.properties.r <= lv.fiumi50) : tutti('fiumi').filter((f) => f.properties.r <= lv.fiumi10);
-    [[0, 2, 0.16], [3, 4, 0.12], [5, 6, 0.09], [7, 99, 0.07]].forEach(([a, b, l]) => linee(fiumi.filter((f) => f.properties.r >= a && f.properties.r <= b), u * l, T.o2, 0.85));
+    [[0, 2, 0.16], [3, 4, 0.12], [5, 6, 0.09], [7, 99, 0.07]].forEach(([a, b, l]) => linee(fiumi.filter((f) => f.properties.r >= a && f.properties.r <= b), u * l, T.fiume || T.o2, 0.9));
     // strade
     if (lv.strade1 >= 0) {
       const s1 = tutti('strade').filter((f) => f.properties.t === 1 && f.properties.r <= lv.strade1);
@@ -668,7 +668,7 @@
         const s = 1 / scala;
         const vista = [area.x0, area.y0, area.x1, area.y1];
         const scelte = scegliScritte(scritteDettagli(proj, {}), p, s, vista, { proj });
-        const colore = { oceano: T.accento, mare: T.accento, fuso: T.muto, paese: 'rgba(45,28,6,0.58)', regione: 'rgba(45,28,6,0.62)', citta: 'rgba(30,18,4,0.9)', capitale: 'rgba(30,18,4,0.95)', catena: 'rgba(52,32,6,0.72)', vetta: 'rgba(52,32,6,0.82)', fiume: T.o2 };
+        const colore = { oceano: T.accento, mare: T.accento, fuso: T.muto, paese: 'rgba(45,28,6,0.58)', regione: 'rgba(45,28,6,0.62)', citta: 'rgba(30,18,4,0.9)', capitale: 'rgba(30,18,4,0.95)', catena: 'rgba(52,32,6,0.72)', vetta: 'rgba(52,32,6,0.82)', fiume: T.fiume || T.o2 };
         const alfa = { oceano: 0.75, mare: 0.78, fuso: 0.55, fiume: 0.92 };
         const suTerraEt = (t) => !/oceano|mare|fuso/.test(t);
         // città: prima i punti
@@ -1063,6 +1063,10 @@
   const gLucidoR = gZoom.append('g');
   const gSopraDet = gZoom.append('g');
   const dettMappa = creaDettagliSvg(gSottoDet, gSopraDet, { spilli: () => dati.posti.map((q) => proiezione([q.lon, q.lat])).filter(Boolean) });
+  // confini tra gli stati: linea scura con un tratto-punto chiaro dentro, così non si confondono con i fiumi
+  const MESH_STATI = GV.mesh(WORLD, WORLD.objects.countries, (a, b) => a !== b);
+  const pConfOmbra = gZoom.append('path').datum(MESH_STATI).attr('class', 'confine-stato dettagli');
+  const pConfLuce = gZoom.append('path').datum(MESH_STATI).attr('class', 'confine-stato-luce dettagli');
   const pBordo = gZoom.append('path').datum({ type: 'Sphere' }).attr('class', 'bordo-mondo');
   const gSpilli = gZoom.append('g');
 
@@ -1077,7 +1081,7 @@
   const comportamentoZoom = GV.zoom().scaleExtent([1, 200]).on('zoom', (ev) => {
     gZoom.attr('transform', ev.transform);
     if (ev.sourceEvent) { toccatoDaUtente = true; inCasa = false; }
-    if (ev.transform.k !== kZoom) { kZoom = ev.transform.k; aggiornaSpilli(); pattern.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); gradFoil.attr('gradientTransform', `scale(${(1 / kZoom).toFixed(4)})`); patina.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); dettMappa.zoom(kZoom); }
+    if (ev.transform.k !== kZoom) { kZoom = ev.transform.k; aggiornaSpilli(); pattern.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); gradFoil.attr('gradientTransform', `scale(${(1 / kZoom).toFixed(4)})`); patina.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); dettMappa.zoom(kZoom); pConfOmbra.classed('lontano', kZoom < 2); pConfLuce.classed('lontano', kZoom < 2); }
   }).on('end.dettagli', () => fineDettagli());
   function fineDettagli() {
     if (!W) return;
@@ -1094,6 +1098,7 @@
     proiezione.fitExtent([[10, 10], [W - 10, H - 10]], { type: 'Sphere' });
     gradFoil.attr('x1', 0).attr('y1', 0).attr('x2', 420).attr('y2', 300);
     pOceano.attr('d', percorso); pBordo.attr('d', percorso);
+    pConfOmbra.attr('d', percorso); pConfLuce.attr('d', percorso);
     dettMappa.imposta(percorso, proiezione);
     percorsiPaesi.attr('d', percorso);
     gLucido.selectAll('path').attr('d', percorso);
@@ -1239,6 +1244,8 @@
     },
   };
   const dettSm = creaDettagliSvg(smG.insert('g', () => smVicini.node()), smG.insert('g', () => smBordo.node()), opzSm);
+  const smConfOmbra = smG.insert('path', () => smBordo.node()).attr('class', 'confine-stato dettagli');
+  const smConfLuce = smG.insert('path', () => smBordo.node()).attr('class', 'confine-stato-luce dettagli');
   function fineSm() {
     if (!SM.k || !SM.w) return;
     const t = GV.zoomTransform(smSvg.node());
@@ -1317,6 +1324,7 @@
       .data(rs.filter((f) => !dati.regioni[f.key]), (f) => f.key)
       .join((e) => e.append('path').attr('class', 'lucido').attr('d', pth));
     smBordo.datum({ type: 'FeatureCollection', features: perChiave.get(k) || [] }).attr('d', pth);
+    if (nuova || !smConfOmbra.attr('d')) { const dm = pth(MESH_STATI); smConfOmbra.attr('d', dm); smConfLuce.attr('d', dm); }
     smEtichette.selectAll('text')
       .data(rs, (f) => f.key)
       .join((e) => e.append('text').attr('class', 'etichetta').each(function (f) {
@@ -2079,6 +2087,7 @@
       : tema === 'carta'
       ? { s1: '#f6eedd', s2: '#e6d7ba', o1: '#e9dcc1', o2: '#d6c3a0', testo: '#2b2418', muto: '#7a6a50', accento: '#9c5b2e', bordi: 'rgba(80,60,30,0.45)', reticolo: 'rgba(80,60,30,0.10)', visto: 'rgba(255,255,255,0.95)', spillo: '#2b2418' }
       : { s1: '#143456', s2: '#07111f', o1: '#12345a', o2: '#091a2e', testo: '#f3efe6', muto: '#a9b8cc', accento: '#d9b56a', bordi: 'rgba(4,10,20,0.65)', reticolo: 'rgba(255,255,255,0.06)', visto: 'rgba(255,255,255,0.8)', spillo: '#0b1a2e' };
+    T.fiume = tema === 'carta' ? '#f3e7cb' : tema === 'nero' ? '#2d4f72' : '#133a64';
     const u = Math.min(w, h) / 100;
     const verticale = h > w * 1.05;
     const quadrato = !verticale && h > w * 0.9;
@@ -2146,9 +2155,14 @@
       x.fillStyle = sfumaturaCanvas(x, b, aspettoPaese(f.key));
       x.fill();
     });
-    x.beginPath(); p(GV.mesh(WORLD, WORLD.objects.countries, (a, b) => a !== b));
-    x.lineWidth = u * 0.05; x.strokeStyle = T.bordi; x.stroke();
     const det = disegnaDettagliTela(x, proj, u, T, area);
+    // confini tra gli stati: scuri, con un tratto-punto chiaro dentro (diversi dai fiumi)
+    x.beginPath(); p(GV.mesh(WORLD, WORLD.objects.countries, (a, b) => a !== b));
+    x.lineJoin = 'round';
+    x.lineWidth = u * 0.22; x.strokeStyle = tema === 'carta' ? 'rgba(40,24,8,0.78)' : 'rgba(20,12,2,0.74)'; x.stroke();
+    x.setLineDash([u * 0.5, u * 0.16, u * 0.12, u * 0.16]);
+    x.lineWidth = u * 0.05; x.strokeStyle = 'rgba(255,238,200,0.5)'; x.stroke();
+    x.setLineDash([]);
     x.beginPath(); features.filter((f) => dati.paesi[f.key]).forEach((f) => p(f));
     x.lineWidth = u * 0.08; x.strokeStyle = T.visto; x.stroke();
     if (!casa) { x.beginPath(); p({ type: 'Sphere' }); x.lineWidth = u * 0.12; x.strokeStyle = T.accento; x.globalAlpha = 0.6; x.stroke(); x.globalAlpha = 1; }
