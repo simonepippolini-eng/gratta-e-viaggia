@@ -348,10 +348,10 @@ body.cornice .didascalia b { font-size: 3vh; }
 .et-citta { font-family: var(--sans); fill: rgba(30,18,4,.9); text-anchor: start; }
 .et-capitale { font-family: var(--sans); font-weight: 600; fill: rgba(30,18,4,.95); text-anchor: start; }
 .et-fiume { font-family: var(--serif); font-style: italic; letter-spacing: .03em; fill: var(--fiume); }
-.confine-stato { fill: none; stroke: rgba(20,12,2,.72); stroke-width: 1.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.confine-stato-luce { fill: none; stroke: rgba(255,238,200,.5); stroke-width: .4; stroke-dasharray: 6 2 1.5 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.confine-stato.lontano { stroke-width: .9; stroke: rgba(20,12,2,.6); }
-.confine-stato-luce.lontano { display: none; }
+.confine-stato { fill: none; stroke: rgba(20,12,2,.7); stroke-width: 1.1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.confine-stato-luce { fill: none; stroke: rgba(255,238,200,.45); stroke-width: .35; stroke-dasharray: 5 2 1.2 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.lontano .confine-stato { stroke-width: .7; stroke: rgba(20,12,2,.6); }
+.lontano .confine-stato-luce { display: none; }
 .punto-citta { fill: rgba(30,18,4,.85); }
 .punto-capitale { fill: rgba(255,246,222,.95); }
 .confine-regione { fill: none; stroke: rgba(45,28,6,.38); stroke-width: .55; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
@@ -360,3 +360,6 @@ body.cornice .didascalia b { font-size: 3vh; }
 .et-catena { font-family: var(--sans); font-weight: 600; letter-spacing: .3em; fill: rgba(52,32,6,.62); }
 .et-vetta { font-family: var(--sans); fill: rgba(52,32,6,.78); }
 .et-fuso { font-family: var(--sans); letter-spacing: .12em; fill: rgba(217,181,106,.42); }
+
+/* mentre trascini o zoomi: niente tratteggi (si disegnano più in fretta) */
+.muove .confine-stato-luce, .muove .confine-regione, .muove .fusi, .muove .paralleli-notevoli { display: none; }

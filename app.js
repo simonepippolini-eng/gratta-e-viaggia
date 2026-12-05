@@ -168,6 +168,19 @@
   const OCEANI = [['Oceano Atlantico', -40, 31], ['Oceano Atlantico', -17, -24], ['Oceano Pacifico', -148, 16], ['Oceano Pacifico', -122, -30], ['Oceano Indiano', 80, -22], ['Mar Glaciale Artico', 150, 80]];
   const CORREZIONI_NOMI = { 'Appennino ligure': 'Appennini', 'Cordillera Blanca': 'Cordigliera Centrale', 'Monte Libano': 'Monti del Libano' };
   const PARALLELI_NOTEVOLI = [0, 23.44, -23.44, 66.56, -66.56];
+  // divide le linee in «celle» di 15°: il browser disegna solo quelle sullo schermo
+  function lineeACelle(geom) {
+    const linee = geom.type === 'LineString' ? [geom.coordinates] : geom.coordinates;
+    const m = new Map();
+    for (const c of linee) {
+      let sx = 0, sy = 0;
+      for (const [x, y] of c) { sx += x; sy += y; }
+      const k = Math.floor((sx / c.length + 180) / 15) + ':' + Math.floor((sy / c.length + 90) / 15);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(c);
+    }
+    return [...m.values()].map((coordinates) => ({ type: 'MultiLineString', coordinates }));
+  }
   const conCella = (feats) => feats.map((f) => {
     const [[x0, y0], [x1, y1]] = GV.geoBounds(f);
     const cx = x1 < x0 ? x0 : (x0 + x1) / 2;
@@ -255,17 +268,42 @@
   };
   const fontEt = (t, fs, serif, sans) => { const s = STILE_ET[t]; return `${s.it ? 'italic ' : ''}${s.b ? '600 ' : ''}${fs}px ${s.serif ? serif : sans}`; };
   let misuratore = null;
+  const memoLarghezze = new Map();
   function larghezzaEt(n, t) {
+    const ch = t + '|' + n;
+    if (memoLarghezze.has(ch)) return memoLarghezze.get(ch);
+    const w = misuraEt(n, t);
+    memoLarghezze.set(ch, w);
+    return w;
+  }
+  function misuraEt(n, t) {
     if (!misuratore) misuratore = document.createElement('canvas').getContext('2d');
     const s = STILE_ET[t];
     misuratore.font = fontEt(t, s.fs, SERIF, SANS);
     return misuratore.measureText(n).width + s.sp * s.fs * Math.max(0, [...n].length - 1);
   }
   // Tutte le scritte possibili, già proiettate; ognuna compare solo in una «finestra» di densità
-  function scritteDettagli(proj, opz) {
+  const memoGeo = new WeakMap();
+  const memoLimiti = new Map();
+  const memoLimitiFeat = new WeakMap();
+  const limitiFeat = (f) => { if (!memoLimitiFeat.has(f)) memoLimitiFeat.set(f, GV.geoBounds(f)); return memoLimitiFeat.get(f); };
+  const limitiGeo = (ch, f) => { if (!memoLimiti.has(ch)) memoLimiti.set(ch, GV.geoBounds(f)); return memoLimiti.get(ch); };
+  // vista: riquadro geografico [lon0, lat0, lon1, lat1] (facoltativo) per saltare ciò che è lontano
+  const dentroVista = (b, v) => {
+    if (!v) return true;
+    const [[x0, y0], [x1, y1]] = b;
+    if (y1 < v[1] || y0 > v[3]) return false;
+    return x0 > x1 || !(x1 < v[0] || x0 > v[2]);
+  };
+  function scritteDettagli(proj, opz, pMax = Infinity, vistaGeo = null) {
     const m = DET.m;
     const l = [];
     const pth = GV.geoPath(proj);
+    if (!memoGeo.has(proj)) memoGeo.set(proj, new Map());
+    const geo = memoGeo.get(proj);
+    // riquadro di un oggetto proiettato, calcolato una volta sola per proiezione
+    const riquadro = (ch, f) => { if (!geo.has(ch)) { const b = pth.bounds(f); geo.set(ch, { b, c: ch[0] === 'r' ? pth.centroid(f) : null }); } return geo.get(ch); };
+    const serve = (fin) => fin[0] <= pMax;
     const add = (e) => {
       const xy = e.xy || proj(e.ll);
       if (!xy || !isFinite(xy[0]) || !isFinite(xy[1])) return;
@@ -276,25 +314,31 @@
       l.push(e);
     };
     if (opz.oceani !== false) OCEANI.forEach(([n, lon, lat], i) => add({ id: 'o' + i, t: 'oceano', n: n.toUpperCase(), ll: [lon, lat], f: [0, 9] }));
-    if (opz.mari !== false) m.mari.forEach((f, i) => add({ id: 'm' + i, t: 'mare', n: f.properties.n, ll: f.geometry.coordinates, f: finestraMare(f.properties.r), peso: 1.5 + f.properties.r * 0.3 }));
+    if (opz.mari !== false) m.mari.forEach((f, i) => serve(finestraMare(f.properties.r)) && add({ id: 'm' + i, t: 'mare', n: f.properties.n, ll: f.geometry.coordinates, f: finestraMare(f.properties.r), peso: 1.5 + f.properties.r * 0.3 }));
     if (opz.catene !== false) m.catene.forEach((f, i) => add({ id: 'k' + i, t: 'catena', n: f.properties.n.toUpperCase(), ll: f.geometry.coordinates, f: finestraCatena(f.properties.r), peso: 2.5 + f.properties.r * 0.3 }));
-    m.vette.forEach((f, i) => add({ id: 'v' + i, t: 'vetta', n: f.properties.n, ll: f.geometry.coordinates, f: finestraVetta(f.properties.r), peso: 6 + f.properties.r * 0.2, sopra: 1 }));
+    m.vette.forEach((f, i) => serve(finestraVetta(f.properties.r)) && add({ id: 'v' + i, t: 'vetta', n: f.properties.n, ll: f.geometry.coordinates, f: finestraVetta(f.properties.r), peso: 6 + f.properties.r * 0.2, sopra: 1 }));
     if (opz.fusi !== false) for (let z = -11; z <= 11; z++) add({ id: 'z' + z, t: 'fuso', n: testoFuso(z), ll: [z * 15, -58], f: [0, 7] });
-    if (opz.paesi !== false) {
+    if (opz.paesi !== false && pMax >= 4.5) {
       perChiave.forEach((_, k) => {
         if (opz.tranne === k) return;
         const corpo = corpoPaese(k);
-        if (!corpo) return;
-        const [[x0, y0], [x1, y1]] = pth.bounds(corpo);
+        if (!corpo || !dentroVista(limitiGeo('p' + k, corpo), vistaGeo)) return;
+        const [[x0, y0], [x1, y1]] = riquadro('p' + k, corpo).b;
         if (!isFinite(x0)) return;
         add({ id: 'p' + k, t: 'paese', n: info(k).n.toUpperCase(), ll: m.paesiP[k] || GV.geoCentroid(corpo), f: [4.5, 1e9], bw: x1 - x0, bh: y1 - y0 });
       });
     }
-    const nelPaese = opz.soloPaese ? (ll) => (perChiave.get(opz.soloPaese) || []).some((f) => GV.geoContains(f, ll)) : () => true;
-    if (opz.citta !== false) m.citta.forEach(([lon, lat, n, lv, cap], i) => nelPaese([lon, lat]) && add({ id: 'c' + i, t: cap === 2 ? 'capitale' : 'citta', n, ll: [lon, lat], f: finestraCitta(lv, cap), punto: cap === 2 ? 2 : 1, peso: (cap === 2 ? 2 : 3) + lv * 0.25 - (cap === 1 ? 0.3 : 0) }));
+    let nelPaese = () => true;
+    if (opz.soloPaese) {
+      const fs = perChiave.get(opz.soloPaese) || [];
+      const bb = fs.map((f) => GV.geoBounds(f));
+      nelPaese = (ll) => fs.some((f, i) => { const [[a, b], [c, d]] = bb[i]; return ll[1] >= b && ll[1] <= d && (a <= c ? ll[0] >= a && ll[0] <= c : ll[0] >= a || ll[0] <= c) && GV.geoContains(f, ll); });
+    }
+    if (opz.citta !== false) m.citta.forEach(([lon, lat, n, lv, cap], i) => serve(finestraCitta(lv, cap)) && nelPaese([lon, lat]) && add({ id: 'c' + i, t: cap === 2 ? 'capitale' : 'citta', n, ll: [lon, lat], f: finestraCitta(lv, cap), punto: cap === 2 ? 2 : 1, peso: (cap === 2 ? 2 : 3) + lv * 0.25 - (cap === 1 ? 0.3 : 0) }));
     if (opz.fiumi !== false) {
       const lista = m.fiumiEt.concat(...Object.values(DET.dati).map((d) => d.fiumiEt || []));
       lista.forEach(([lon, lat, dx, dy, n, r]) => {
+        if (!serve(finestraFiume(r))) return;
         const a = proj([lon, lat]), b = proj([lon + dx, lat + dy]);
         if (!a || !b) return;
         let ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
@@ -303,12 +347,13 @@
         add({ id: 'f' + n + lon, t: 'fiume', n, xy: a, f: finestraFiume(r), ang, peso: 4 + r * 0.15 });
       });
     }
-    if (opz.regioni !== false) {
+    if (opz.regioni !== false && pMax >= 12) {
       REG.perChiave.forEach((f, key) => {
-        if ((REG.perPaese.get(f.ck) || []).length < 2) return;
-        const [[x0, y0], [x1, y1]] = pth.bounds(f);
+        if ((REG.perPaese.get(f.ck) || []).length < 2 || !dentroVista(limitiGeo('r' + key, f), vistaGeo)) return;
+        const g = riquadro('r' + key, f);
+        const [[x0, y0], [x1, y1]] = g.b;
         if (!isFinite(x0)) return;
-        add({ id: 'r' + key, t: 'regione', n: f.nome.toUpperCase(), xy: pth.centroid(f), f: [12, 1e9], bw: x1 - x0, bh: y1 - y0 });
+        add({ id: 'r' + key, t: 'regione', n: f.nome.toUpperCase(), xy: g.c, f: [12, 1e9], bw: x1 - x0, bh: y1 - y0 });
       });
     }
     return l;
@@ -364,17 +409,25 @@
     return scelte;
   }
   // una scritta di mare non deve finire sopra la terra (oro su oro non si leggerebbe)
-  let limitiPaesi = null;
+  // maschera delle terre emerse disegnata una volta (2048 px di larghezza): risposta immediata
+  let maschera = null;
   function suTerra(ll) {
     if (!ll || !isFinite(ll[0]) || !isFinite(ll[1])) return false;
-    if (!limitiPaesi) limitiPaesi = features.map((f) => ({ f, b: GV.geoBounds(f) }));
-    const [lon, lat] = ll;
-    for (const { f, b: [[x0, y0], [x1, y1]] } of limitiPaesi) {
-      if (lat < y0 || lat > y1) continue;
-      if (x0 <= x1 ? lon < x0 || lon > x1 : lon < x0 && lon > x1) continue;
-      if (GV.geoContains(f, ll)) return true;
+    if (!maschera) {
+      const L = 2048, A = 1068;
+      const pj = GV.geoNaturalEarth1().fitExtent([[0, 0], [L, A]], { type: 'Sphere' });
+      const c = document.createElement('canvas'); c.width = L; c.height = A;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.beginPath(); features.forEach((f) => GV.geoPath(pj, x)(f)); x.fillStyle = '#000'; x.fill();
+      const d = x.getImageData(0, 0, L, A).data;
+      const a = new Uint8Array(L * A);
+      for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] > 127 ? 1 : 0;
+      maschera = { pj, a, L, A };
     }
-    return false;
+    const xy = maschera.pj(ll);
+    if (!xy) return false;
+    const px = Math.round(xy[0]), py = Math.round(xy[1]);
+    return px >= 0 && py >= 0 && px < maschera.L && py < maschera.A && maschera.a[py * maschera.L + px] === 1;
   }
   const mareSopraTerra = (proj, r) => [0, 0.2, 0.4, 0.6, 0.8, 1].some((t) => suTerra(proj.invert([r[0] + (r[2] - r[0]) * t, (r[1] + r[3]) / 2])));
   // contorni proiettati di un poligono (gestisce l'antimeridiano)
@@ -443,7 +496,7 @@
     const S = { path: null, proj: null, k: 1, poli: null, firma: '', elementi: [], tutte: [], scelte: [], spilli: [], cont: new Set(), confini: new Set(), nReg: -1, vista: null };
     const gRet = sotto.append('g').attr('class', 'dettagli');
     const pNotevoli = sotto.append('path').attr('class', 'paralleli-notevoli dettagli');
-    const pFusi = opz.fusi === false ? null : sotto.append('path').attr('class', 'fusi dettagli');
+    const gFusi = opz.fusi === false ? null : sotto.append('g').attr('class', 'dettagli');
     const gLaghi = sopra.append('g').attr('class', 'dettagli');
     const gConfini = sopra.append('g').attr('class', 'dettagli');
     const pOmbra = sopra.append('path').attr('class', 'monte-ombra dettagli');
@@ -461,6 +514,8 @@
       return m;
     }
     function aggiungiLinee(g, feats, tipo, src, cls) {
+      // nella mappa di un paese servono solo i dintorni
+      if (opz.limiti) feats = feats.filter((f) => dentroVista(limitiFeat(f), opz.limiti));
       gruppi(feats, cls).forEach((lista, c) => {
         const [classe] = c.split('|');
         const el = g.append('path').attr('class', classe).attr('d', S.path({ type: 'FeatureCollection', features: lista })).node();
@@ -490,7 +545,7 @@
     function ricalcolaScritte() {
       if (!S.proj || !DET.m) return;
       S.nReg = REG.perChiave.size;
-      S.tutte = scritteDettagli(S.proj, opz);
+      S.tutte = scritteDettagli(S.proj, opz, Infinity, opz.limiti || null);
     }
     // posizione e grandezza delle scritte scelte (a ogni passo dello zoom)
     function posizionaScritte() {
@@ -524,14 +579,12 @@
     function imposta(path, proj) {
       S.path = path; S.proj = proj;
       if (!DET.m) return;
-      gRet.selectAll('path').remove(); gLaghi.selectAll('path').remove(); gFiumi.selectAll('path').remove(); gStrade.selectAll('path').remove(); gConfini.selectAll('path').remove(); gEt.selectAll('text').remove();
+      gRet.selectAll('path').remove(); if (gFusi) gFusi.selectAll('path').remove(); gLaghi.selectAll('path').remove(); gFiumi.selectAll('path').remove(); gStrade.selectAll('path').remove(); gConfini.selectAll('path').remove(); gEt.selectAll('text').remove();
       S.elementi = []; S.cont = new Set(); S.confini = new Set(); S.firma = ''; S.scelte = [];
-      [30, 10, 5, 2].forEach((p) => {
-        const el = gRet.append('path').attr('class', 'reticolo').attr('d', path(GV.geoGraticule().step([p, p]).extentMinor([[-180, -80 - 1e-6], [180, 80 + 1e-6]])())).node();
-        S.elementi.push({ el, tipo: 'reticolo', passo: p });
-      });
+      S.pRet = gRet.append('path').attr('class', 'reticolo');
+      S.firmaRet = '';
       pNotevoli.attr('d', path({ type: 'MultiLineString', coordinates: PARALLELI_NOTEVOLI.map((lat) => Array.from({ length: 181 }, (_, i) => [-180 + i * 2, lat])) }));
-      if (pFusi) pFusi.attr('d', path(DET.m.fusi));
+      if (gFusi) lineeACelle(DET.m.fusi).forEach((g) => { const el = gFusi.append('path').attr('class', 'fusi').attr('d', path(g)).node(); S.elementi.push({ el, tipo: 'fusi' }); });
       aggiungiLinee(gLaghi, DET.m.laghi, 'laghi', '50', () => 'lago');
       aggiungiLinee(gFiumi, DET.m.fiumi, 'fiumi', '50', (f) => 'fiume r' + Math.min(9, f.properties.r));
       Object.keys(DET.dati).forEach(costruisciCont);
@@ -552,7 +605,7 @@
         S.firma = firma;
         for (const e of S.elementi) {
           let vis;
-          if (e.tipo === 'reticolo') vis = e.passo === lv.reticolo;
+          if (e.tipo === 'fusi') vis = p < 10;
           else if (e.tipo === 'fiumi') vis = e.r <= (e.src === '50' ? lv.fiumi50 : lv.fiumi10);
           else if (e.tipo === 'laghi') vis = e.r <= (e.src === '50' ? lv.laghi50 : lv.laghi10);
           else if (e.tipo === 'confini') vis = p >= 14;
@@ -573,6 +626,18 @@
       const sim = mr < 0 ? [] : simboliMonti(S.poli, mr, [x0 - 10 / S.k, y0 - 10 / S.k, x1 + 10 / S.k, y1 + 10 / S.k], 11 / kq, 3.1 / kq);
       const { linea, ombra } = pathMonti(sim);
       pLinea.attr('d', linea || null); pOmbra.attr('d', ombra || null);
+      // reticolo solo per la zona visibile
+      const geo = riquadroGeo(S.proj, x0, y0, x1, y1);
+      if (S.pRet) {
+        const passo = LIV.reticolo(p);
+        const est = geo ? [[Math.max(-180, Math.floor(geo[0] / passo) * passo - passo), Math.max(-90, Math.floor(geo[1] / passo) * passo - passo)], [Math.min(180, Math.ceil(geo[2] / passo) * passo + passo), Math.min(90, Math.ceil(geo[3] / passo) * passo + passo)]] : [[-180, -90], [180, 90]];
+        const firma = passo + ':' + est.flat().join(',');
+        if (firma !== S.firmaRet) {
+          S.firmaRet = firma;
+          const lat0 = Math.max(est[0][1], -80 - 1e-6), lat1 = Math.min(est[1][1], 80 + 1e-6);
+          S.pRet.attr('d', S.path(GV.geoGraticule().step([passo, passo]).extentMajor(est).extentMinor([[est[0][0], lat0], [est[1][0], lat1]])()));
+        }
+      }
       const vr = LIV.vette(p);
       let tri = '';
       if (vr >= 0) {
@@ -667,7 +732,7 @@
         const scala = u / 8;
         const s = 1 / scala;
         const vista = [area.x0, area.y0, area.x1, area.y1];
-        const scelte = scegliScritte(scritteDettagli(proj, {}), p, s, vista, { proj });
+        const scelte = scegliScritte(scritteDettagli(proj, {}, p, riquadroGeo(proj, area.x0, area.y0, area.x1, area.y1)), p, s, vista, { proj });
         const colore = { oceano: T.accento, mare: T.accento, fuso: T.muto, paese: 'rgba(45,28,6,0.58)', regione: 'rgba(45,28,6,0.62)', citta: 'rgba(30,18,4,0.9)', capitale: 'rgba(30,18,4,0.95)', catena: 'rgba(52,32,6,0.72)', vetta: 'rgba(52,32,6,0.82)', fiume: T.fiume || T.o2 };
         const alfa = { oceano: 0.75, mare: 0.78, fuso: 0.55, fiume: 0.92 };
         const suTerraEt = (t) => !/oceano|mare|fuso/.test(t);
@@ -1065,8 +1130,12 @@
   const dettMappa = creaDettagliSvg(gSottoDet, gSopraDet, { spilli: () => dati.posti.map((q) => proiezione([q.lon, q.lat])).filter(Boolean) });
   // confini tra gli stati: linea scura con un tratto-punto chiaro dentro, così non si confondono con i fiumi
   const MESH_STATI = GV.mesh(WORLD, WORLD.objects.countries, (a, b) => a !== b);
-  const pConfOmbra = gZoom.append('path').datum(MESH_STATI).attr('class', 'confine-stato dettagli');
-  const pConfLuce = gZoom.append('path').datum(MESH_STATI).attr('class', 'confine-stato-luce dettagli');
+  const CELLE_STATI = lineeACelle(MESH_STATI);
+  const gConfOmbra = gZoom.append('g').attr('class', 'dettagli');
+  const gConfLuce = gZoom.append('g').attr('class', 'dettagli');
+  const pConfOmbra = gConfOmbra.selectAll('path').data(CELLE_STATI).join('path').attr('class', 'confine-stato');
+  const pConfLuce = gConfLuce.selectAll('path').data(CELLE_STATI).join('path').attr('class', 'confine-stato-luce');
+  let confLontano = null;
   const pBordo = gZoom.append('path').datum({ type: 'Sphere' }).attr('class', 'bordo-mondo');
   const gSpilli = gZoom.append('g');
 
@@ -1081,8 +1150,9 @@
   const comportamentoZoom = GV.zoom().scaleExtent([1, 200]).on('zoom', (ev) => {
     gZoom.attr('transform', ev.transform);
     if (ev.sourceEvent) { toccatoDaUtente = true; inCasa = false; }
-    if (ev.transform.k !== kZoom) { kZoom = ev.transform.k; aggiornaSpilli(); pattern.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); gradFoil.attr('gradientTransform', `scale(${(1 / kZoom).toFixed(4)})`); patina.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); dettMappa.zoom(kZoom); pConfOmbra.classed('lontano', kZoom < 2); pConfLuce.classed('lontano', kZoom < 2); }
-  }).on('end.dettagli', () => fineDettagli());
+    if (ev.transform.k !== kZoom) { kZoom = ev.transform.k; aggiornaSpilli(); pattern.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); gradFoil.attr('gradientTransform', `scale(${(1 / kZoom).toFixed(4)})`); patina.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); dettMappa.zoom(kZoom); const lont = kZoom < 2; if (lont !== confLontano) { confLontano = lont; gConfOmbra.classed('lontano', lont); gConfLuce.classed('lontano', lont); } }
+  }).on('start.movimento', (ev) => { if (ev.sourceEvent) svg.classed('muove', true); })
+    .on('end.dettagli', () => { svg.classed('muove', false); fineDettagli(); });
   function fineDettagli() {
     if (!W) return;
     const t = GV.zoomTransform(svg.node());
@@ -1260,7 +1330,13 @@
   }).on('end.dettagli', () => fineSm());
   smSvg.call(smZoom).on('dblclick.zoom', null);
   // la parte principale del paese (senza territori lontani, come la Guyana per la Francia)
+  const memoCorpo = new Map();
   function corpoPaese(k, stretto) {
+    const chiave = k + (stretto ? '|s' : '');
+    if (!memoCorpo.has(chiave)) memoCorpo.set(chiave, calcolaCorpo(k, stretto));
+    return memoCorpo.get(chiave);
+  }
+  function calcolaCorpo(k, stretto) {
     const parti = (perChiave.get(k) || []).flatMap((f) => (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates]));
     if (!parti.length) return null;
     const poli = parti.map((c) => { const g = { type: 'Polygon', coordinates: c }; return { c, a: GV.geoArea(g), m: GV.geoCentroid(g) }; });
@@ -1300,6 +1376,8 @@
       smZoom.extent([[0, 0], [w, h]]).translateExtent([[-w, -h], [2 * w, 2 * h]]);
       smSvg.call(smZoom.transform, GV.zoomIdentity);
       smVicini.selectAll('path').remove(); smRegioni.selectAll('path').remove(); smLucido.selectAll('path').remove(); smPatina.selectAll('path').remove(); smEtichette.selectAll('text').remove();
+      const [[la0, lb0], [la1, lb1]] = GV.geoBounds(corpo);
+      opzSm.limiti = la0 <= la1 ? [la0 - 12, lb0 - 10, la1 + 12, lb1 + 10] : null;
       caricaDettagli().then((m) => { if (m && SM.k === k) { opzSm.tranne = k; opzSm.soloPaese = k; dettSm.imposta(SM.path, SM.proj); dettSm.zoom(SM.kz); fineSm(); } });
     }
     const pth = SM.path;
@@ -2138,8 +2216,11 @@
     disegnaReticoloTela(x, proj, u, T);
 
     const [[bx0, by0], [bx1, by1]] = p.bounds({ type: 'Sphere' });
+    // nell'inquadratura «dove sono stato» si disegna solo ciò che entra nel riquadro
+    const vg = casa ? riquadroGeo(proj, area.x0, area.y0, area.x1, area.y1) : null;
+    const visibile = (f) => !vg || dentroVista(limitiGeo('f' + f.idx, f), vg);
     x.beginPath();
-    features.filter((f) => !dati.paesi[f.key]).forEach((f) => p(f));
+    features.filter((f) => !dati.paesi[f.key] && visibile(f)).forEach((f) => p(f));
     x.fillStyle = gradienteMetallo(x, bx0, by0, bx1, by1 * 0.9, tema); x.fill();
     if (!vett) {
       x.save();
@@ -2157,11 +2238,11 @@
     });
     const det = disegnaDettagliTela(x, proj, u, T, area);
     // confini tra gli stati: scuri, con un tratto-punto chiaro dentro (diversi dai fiumi)
-    x.beginPath(); p(GV.mesh(WORLD, WORLD.objects.countries, (a, b) => a !== b));
+    x.beginPath(); CELLE_STATI.forEach((g, i) => { if (!vg || dentroVista(limitiGeo('m' + i, g), vg)) p(g); });
     x.lineJoin = 'round';
-    x.lineWidth = u * 0.15; x.strokeStyle = tema === 'carta' ? 'rgba(40,24,8,0.78)' : 'rgba(20,12,2,0.74)'; x.stroke();
+    x.lineWidth = u * 0.11; x.strokeStyle = tema === 'carta' ? 'rgba(40,24,8,0.78)' : 'rgba(20,12,2,0.74)'; x.stroke();
     x.setLineDash([u * 0.5, u * 0.16, u * 0.12, u * 0.16]);
-    x.lineWidth = u * 0.04; x.strokeStyle = 'rgba(255,238,200,0.5)'; x.stroke();
+    x.lineWidth = u * 0.03; x.strokeStyle = 'rgba(255,238,200,0.45)'; x.stroke();
     x.setLineDash([]);
     x.beginPath(); features.filter((f) => dati.paesi[f.key]).forEach((f) => p(f));
     x.lineWidth = u * 0.08; x.strokeStyle = T.visto; x.stroke();
@@ -2546,7 +2627,7 @@
     const reticolo = P2(GV.geoGraticule10());
     const oro = new Path2D();
     features.filter((f) => !dati.paesi[f.key]).forEach((f) => oro.addPath(P2(f)));
-    const bordi = P2(GV.mesh(WORLD, WORLD.objects.countries, (a, b) => a !== b));
+    const bordi = P2(MESH_STATI);
     const visti = features.filter((f) => dati.paesi[f.key]).map((f) => {
       const b = pg.bounds(f);
       return { p: P2(f), fill: sfumaturaCanvas(x, b, aspettoPaese(f.key)) };
