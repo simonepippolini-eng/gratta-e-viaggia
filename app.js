@@ -135,11 +135,12 @@
   const paeseDi = (lon, lat) => { const f = features.find((g) => GV.geoContains(g, [lon, lat])); return f ? f.key : ''; };
 
   // ---------- Regioni (un file per continente, caricato quando serve) ----------
-  const REG = { perPaese: new Map(), perChiave: new Map(), caricati: new Map() };
+  const REG = { perPaese: new Map(), perChiave: new Map(), caricati: new Map(), topo: new Map() };
   function caricaContinente(c) {
     if (!REG.caricati.has(c)) {
       const pr = fetch(`regioni-${c}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))).then((t) => {
         const ogg = t.objects[c] || t.objects[Object.keys(t.objects)[0]];
+        REG.topo.set(c, { t, ogg });
         GV.feature(t, ogg).features.forEach((f) => {
           const ck = String(f.properties.ck);
           f.key = String(f.properties.rk); f.ck = ck; f.nome = String(f.properties.rn || f.key); f.nome = f.nome.charAt(0).toUpperCase() + f.nome.slice(1);
@@ -183,8 +184,9 @@
           vette: fe('vette').filter((f) => f.properties.n),
           fusi: { type: 'MultiLineString', coordinates: fusi.flatMap((f) => (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates)) },
           mari: fe('mari_p').filter((f) => f.properties.n && !f.properties.o),
-          catene: fe('monti_p').filter((f) => f.properties.n && f.properties.r <= 3).map((f) => { f.properties.n = CORREZIONI_NOMI[f.properties.n] || f.properties.n; return f; }),
+          catene: fe('monti_p').filter((f) => f.properties.n && f.properties.r <= 5).map((f) => { f.properties.n = CORREZIONI_NOMI[f.properties.n] || f.properties.n; return f; }),
           continenti: t.continenti || {},
+          citta: t.citta || [], fiumiEt: t.fiumi_et || [], paesiP: t.paesi_p || {},
         };
         return DET.m;
       }).catch(() => { DET.pronto = null; return null; });
@@ -195,7 +197,7 @@
     if (!DET.cont.has(c)) {
       const pr = fetch(`dettagli-${c}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))).then((t) => {
         const fe = (n) => (t.objects[n] ? conCella(GV.feature(t, t.objects[n]).features.filter((f) => f.geometry)) : []);
-        DET.dati[c] = { strade: fe('strade'), fiumi: fe('fiumi'), laghi: fe('laghi') };
+        DET.dati[c] = { strade: fe('strade'), fiumi: fe('fiumi'), laghi: fe('laghi'), fiumiEt: t.fiumi_et || [] };
         return c;
       }).catch(() => { DET.cont.delete(c); return null; });
       DET.cont.set(c, pr);
@@ -232,22 +234,135 @@
     strade2: (p) => (p < 45 ? -1 : p < 90 ? 6 : 12),
   };
   const finestraMare = (r) => [[6, 60], [10, 90], [16, 160], [26, 300], [42, 600]][Math.min(5, Math.max(1, r)) - 1];
-  const finestraCatena = (r) => [[7, 40], [12, 60], [20, 90]][Math.min(3, Math.max(1, r)) - 1];
-  const finestraVetta = (r) => (r <= 2 ? [32, 1e9] : [64, 1e9]);
+  const finestraCatena = (r) => [[7, 40], [12, 60], [20, 90], [30, 160], [45, 220]][Math.min(5, Math.max(1, r)) - 1];
+  const finestraVetta = (r) => (r <= 2 ? [20, 1e9] : r <= 3 ? [30, 1e9] : [50, 1e9]);
+  const CITTA_P = [7, 10, 13, 18, 26, 38, 55, 80];
+  const finestraCitta = (lv, cap) => [cap === 2 ? Math.min(CITTA_P[lv], lv <= 2 ? 6 : 9) : cap === 1 ? CITTA_P[lv] * 0.8 : CITTA_P[lv], 1e9];
+  const finestraFiume = (r) => [r <= 2 ? 10 : r <= 4 ? 16 : r <= 6 ? 26 : r <= 8 ? 45 : 70, 1e9];
   const testoFuso = (z) => (z === 0 ? 'UTC' : (z > 0 ? '+' : '−') + Math.abs(z));
-  // tutte le scritte, con dove e quando compaiono
-  function etichetteDettagli(opz) {
+  // Stile delle scritte: grandezza, spaziatura, importanza (prima le più importanti)
+  const STILE_ET = {
+    oceano: { fs: 11, sp: 0.24, peso: 0, serif: 1, it: 1 },
+    paese: { fs: 10, sp: 0.16, peso: 1, b: 1 },
+    mare: { fs: 10.5, sp: 0.04, peso: 1.5, serif: 1, it: 1 },
+    capitale: { fs: 10, sp: 0, peso: 2, b: 1 },
+    catena: { fs: 8, sp: 0.3, peso: 2.5, b: 1 },
+    citta: { fs: 9.5, sp: 0, peso: 3 },
+    regione: { fs: 8.5, sp: 0.14, peso: 3.5 },
+    fiume: { fs: 9, sp: 0.03, peso: 4, serif: 1, it: 1 },
+    vetta: { fs: 8.5, sp: 0, peso: 6 },
+    fuso: { fs: 8, sp: 0.12, peso: 9 },
+  };
+  const fontEt = (t, fs, serif, sans) => { const s = STILE_ET[t]; return `${s.it ? 'italic ' : ''}${s.b ? '600 ' : ''}${fs}px ${s.serif ? serif : sans}`; };
+  let misuratore = null;
+  function larghezzaEt(n, t) {
+    if (!misuratore) misuratore = document.createElement('canvas').getContext('2d');
+    const s = STILE_ET[t];
+    misuratore.font = fontEt(t, s.fs, SERIF, SANS);
+    return misuratore.measureText(n).width + s.sp * s.fs * Math.max(0, [...n].length - 1);
+  }
+  // Tutte le scritte possibili, già proiettate; ognuna compare solo in una «finestra» di densità
+  function scritteDettagli(proj, opz) {
     const m = DET.m;
     const l = [];
-    if (opz.oceani !== false) OCEANI.forEach(([n, lon, lat]) => l.push({ t: 'oceano', n: n.toUpperCase(), ll: [lon, lat], f: [0, 9], peso: 0 }));
-    if (opz.mari !== false) m.mari.forEach((f) => l.push({ t: 'mare', n: f.properties.n, ll: f.geometry.coordinates, f: finestraMare(f.properties.r), peso: f.properties.r }));
-    if (opz.catene !== false) m.catene.forEach((f) => l.push({ t: 'catena', n: f.properties.n.toUpperCase(), ll: f.geometry.coordinates, f: finestraCatena(f.properties.r), peso: 2 + f.properties.r }));
-    m.vette.forEach((f) => l.push({ t: 'vetta', n: f.properties.n, ll: f.geometry.coordinates, f: finestraVetta(f.properties.r), peso: 6 + f.properties.r, dy: 1 }));
-    if (opz.fusi !== false) for (let z = -11; z <= 11; z++) l.push({ t: 'fuso', n: testoFuso(z), ll: [z * 15, -58], f: [0, 7], peso: 9 });
+    const pth = GV.geoPath(proj);
+    const add = (e) => {
+      const xy = e.xy || proj(e.ll);
+      if (!xy || !isFinite(xy[0]) || !isFinite(xy[1])) return;
+      e.xy = xy;
+      e.fs = STILE_ET[e.t].fs;
+      e.w = larghezzaEt(e.n, e.t);
+      if (e.peso == null) e.peso = STILE_ET[e.t].peso;
+      l.push(e);
+    };
+    if (opz.oceani !== false) OCEANI.forEach(([n, lon, lat], i) => add({ id: 'o' + i, t: 'oceano', n: n.toUpperCase(), ll: [lon, lat], f: [0, 9] }));
+    if (opz.mari !== false) m.mari.forEach((f, i) => add({ id: 'm' + i, t: 'mare', n: f.properties.n, ll: f.geometry.coordinates, f: finestraMare(f.properties.r), peso: 1.5 + f.properties.r * 0.3 }));
+    if (opz.catene !== false) m.catene.forEach((f, i) => add({ id: 'k' + i, t: 'catena', n: f.properties.n.toUpperCase(), ll: f.geometry.coordinates, f: finestraCatena(f.properties.r), peso: 2.5 + f.properties.r * 0.3 }));
+    m.vette.forEach((f, i) => add({ id: 'v' + i, t: 'vetta', n: f.properties.n, ll: f.geometry.coordinates, f: finestraVetta(f.properties.r), peso: 6 + f.properties.r * 0.2, sopra: 1 }));
+    if (opz.fusi !== false) for (let z = -11; z <= 11; z++) add({ id: 'z' + z, t: 'fuso', n: testoFuso(z), ll: [z * 15, -58], f: [0, 7] });
+    if (opz.paesi !== false) {
+      perChiave.forEach((_, k) => {
+        if (opz.tranne === k) return;
+        const corpo = corpoPaese(k);
+        if (!corpo) return;
+        const [[x0, y0], [x1, y1]] = pth.bounds(corpo);
+        if (!isFinite(x0)) return;
+        add({ id: 'p' + k, t: 'paese', n: info(k).n.toUpperCase(), ll: m.paesiP[k] || GV.geoCentroid(corpo), f: [4.5, 1e9], bw: x1 - x0, bh: y1 - y0 });
+      });
+    }
+    const nelPaese = opz.soloPaese ? (ll) => (perChiave.get(opz.soloPaese) || []).some((f) => GV.geoContains(f, ll)) : () => true;
+    if (opz.citta !== false) m.citta.forEach(([lon, lat, n, lv, cap], i) => nelPaese([lon, lat]) && add({ id: 'c' + i, t: cap === 2 ? 'capitale' : 'citta', n, ll: [lon, lat], f: finestraCitta(lv, cap), punto: cap === 2 ? 2 : 1, peso: (cap === 2 ? 2 : 3) + lv * 0.25 - (cap === 1 ? 0.3 : 0) }));
+    if (opz.fiumi !== false) {
+      const lista = m.fiumiEt.concat(...Object.values(DET.dati).map((d) => d.fiumiEt || []));
+      lista.forEach(([lon, lat, dx, dy, n, r]) => {
+        const a = proj([lon, lat]), b = proj([lon + dx, lat + dy]);
+        if (!a || !b) return;
+        let ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+        if (ang > 90) ang -= 180;
+        if (ang < -90) ang += 180;
+        add({ id: 'f' + n + lon, t: 'fiume', n, xy: a, f: finestraFiume(r), ang, peso: 4 + r * 0.15 });
+      });
+    }
+    if (opz.regioni !== false) {
+      REG.perChiave.forEach((f, key) => {
+        if ((REG.perPaese.get(f.ck) || []).length < 2) return;
+        const [[x0, y0], [x1, y1]] = pth.bounds(f);
+        if (!isFinite(x0)) return;
+        add({ id: 'r' + key, t: 'regione', n: f.nome.toUpperCase(), xy: pth.centroid(f), f: [12, 1e9], bw: x1 - x0, bh: y1 - y0 });
+      });
+    }
     return l;
   }
-  const DIM_ETICHETTA = { oceano: 11, mare: 10.5, catena: 8, vetta: 8.5, fuso: 8 };
-  const SPAZIATURA = { oceano: 0.24, mare: 0.04, catena: 0.3, vetta: 0, fuso: 0.12 };
+  // il nome del fiume sta poco sopra la linea
+  const scostamentoFiume = (e) => { const a = (e.ang * Math.PI) / 180; return [Math.sin(a) * e.fs * 0.75, -Math.cos(a) * e.fs * 0.75]; };
+  // spazio occupato da una scritta, in pixel sullo schermo (s = pixel per unità della proiezione)
+  function rettangoloEt(e, s) {
+    const X = e.xy[0] * s, Y = e.xy[1] * s, w = e.w, h = e.fs, m = 2;
+    if (e.punto) return e.sinistra ? [X - 5 - w - m, Y - h * 0.6 - m, X + 3 + m, Y + h * 0.6 + m] : [X - 3 - m, Y - h * 0.6 - m, X + 5 + w + m, Y + h * 0.6 + m];
+    if (e.sopra) return [X - w / 2 - m, Y - h * 1.5 - m, X + w / 2 + m, Y + h * 0.5 + m];
+    if (e.ang != null) {
+      const a = (e.ang * Math.PI) / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+      const hw = (w / 2) * c + h * 0.6 * sn, hh = (w / 2) * sn + h * 0.6 * c;
+      const [ox, oy] = scostamentoFiume(e);
+      return [X + ox - hw - m, Y + oy - hh - m, X + ox + hw + m, Y + oy + hh + m];
+    }
+    return [X - w / 2 - m, Y - h * 0.55 - m, X + w / 2 + m, Y + h * 0.55 + m];
+  }
+  // Sceglie cosa scrivere: le più importanti per prime, niente sovrapposizioni,
+  // e al massimo una scritta ogni ~11.000 pixel quadrati, così resta leggibile
+  function scegliScritte(tutte, p, s, vista, o = {}) {
+    const max = Math.max(6, Math.round(((vista[2] - vista[0]) * s * (vista[3] - vista[1]) * s) / 12500));
+    const occupati = (o.ostacoli || []).slice();
+    const scelte = [];
+    const cand = tutte.filter((e) => p >= e.f[0] && p < e.f[1]
+      && e.xy[0] >= vista[0] && e.xy[0] <= vista[2] && e.xy[1] >= vista[1] && e.xy[1] <= vista[3]
+      && (!e.bw || (e.bw * s >= e.w * 1.15 && e.bh * s >= e.fs * 1.5)));
+    cand.sort((a, b) => a.peso - b.peso || (b.bw || 0) * (b.bh || 0) - (a.bw || 0) * (a.bh || 0));
+    // quanta parte della scritta sta sulla terra (0…1)
+    const quotaTerra = (r) => [0.1, 0.3, 0.5, 0.7, 0.9].filter((t) => suTerra(o.proj.invert([(r[0] + (r[2] - r[0]) * t) / s, (r[1] + r[3]) / 2 / s]))).length / 5;
+    for (const e of cand) {
+      if (scelte.length >= max) break;
+      let r = rettangoloEt(e, s);
+      // il nome di una città sul mare: prova a sinistra, se no scrivilo chiaro
+      if (e.punto && o.proj) {
+        e.sinistra = false; e.chiaro = false;
+        const qd = quotaTerra(r);
+        if (qd < 0.99) {
+          e.sinistra = true;
+          const r2 = rettangoloEt(e, s);
+          const qs = quotaTerra(r2);
+          if (qs > qd) r = r2; else e.sinistra = false;
+          if (Math.max(qs, qd) < 0.99) e.chiaro = true;
+        }
+      }
+      if (r[0] < vista[0] * s || r[2] > vista[2] * s || r[1] < vista[1] * s || r[3] > vista[3] * s) continue;
+      if (occupati.some((q) => !(r[2] < q[0] || r[0] > q[2] || r[3] < q[1] || r[1] > q[3]))) continue;
+      if (o.proj && (e.t === 'mare' || e.t === 'oceano') && mareSopraTerra(o.proj, [r[0] / s, r[1] / s, r[2] / s, r[3] / s])) continue;
+      occupati.push(r);
+      scelte.push(e);
+    }
+    return scelte;
+  }
   // una scritta di mare non deve finire sopra la terra (oro su oro non si leggerebbe)
   let limitiPaesi = null;
   function suTerra(ll) {
@@ -312,7 +427,8 @@
     }
     return out;
   }
-  const numero = (v) => Math.round(v * 100) / 100;
+  const numero = (v) => Math.round(v * 1000) / 1000;
+  const cerchio = ([x, y], r) => `M${numero(x - r)},${numero(y)}a${numero(r)},${numero(r)} 0 1,0 ${numero(2 * r)},0a${numero(r)},${numero(r)} 0 1,0 ${numero(-2 * r)},0`;
   function pathMonti(simboli) {
     let linea = '', ombra = '';
     for (const [x, y, a] of simboli) {
@@ -324,16 +440,19 @@
   }
   // Insieme di livelli SVG con i dettagli, per la mappa del mondo e per quella del paese
   function creaDettagliSvg(sotto, sopra, opz = {}) {
-    const S = { path: null, proj: null, k: 1, poli: null, firma: '', elementi: [], et: null, cont: new Set(), vista: null };
+    const S = { path: null, proj: null, k: 1, poli: null, firma: '', elementi: [], tutte: [], scelte: [], spilli: [], cont: new Set(), confini: new Set(), nReg: -1, vista: null };
     const gRet = sotto.append('g').attr('class', 'dettagli');
     const pNotevoli = sotto.append('path').attr('class', 'paralleli-notevoli dettagli');
     const pFusi = opz.fusi === false ? null : sotto.append('path').attr('class', 'fusi dettagli');
     const gLaghi = sopra.append('g').attr('class', 'dettagli');
+    const gConfini = sopra.append('g').attr('class', 'dettagli');
     const pOmbra = sopra.append('path').attr('class', 'monte-ombra dettagli');
     const pLinea = sopra.append('path').attr('class', 'monte-linea dettagli');
     const gFiumi = sopra.append('g').attr('class', 'dettagli');
     const gStrade = sopra.append('g').attr('class', 'dettagli');
     const pVette = sopra.append('path').attr('class', 'vetta dettagli');
+    const pPunti = sopra.append('path').attr('class', 'punto-citta dettagli');
+    const pPuntiLuce = sopra.append('path').attr('class', 'punto-capitale dettagli');
     const gEt = sopra.append('g').attr('class', 'dettagli');
     const densita = () => (S.proj ? (S.proj.scale() * S.k * Math.PI) / 180 : 0);
     function gruppi(feats, chiave) {
@@ -357,11 +476,56 @@
       aggiungiLinee(gStrade, d.strade.filter((f) => f.properties.t === 1), 'strade', '1', (f) => 'strada-casing r' + Math.min(9, f.properties.r));
       aggiungiLinee(gStrade, d.strade, 'strade', 'x', (f) => (f.properties.t === 1 ? 'strada r' : 'strada2 r') + Math.min(9, f.properties.r));
     }
+    // confini delle regioni (solo dentro lo stesso paese), quando ci si avvicina
+    function costruisciConfini() {
+      if (opz.confini === false || !S.path) return;
+      REG.topo.forEach(({ t, ogg }, c) => {
+        if (S.confini.has(c)) return;
+        S.confini.add(c);
+        const el = gConfini.append('path').attr('class', 'confine-regione')
+          .attr('d', S.path(GV.mesh(t, ogg, (a, b) => a !== b && String(a.properties.ck) === String(b.properties.ck)))).node();
+        S.elementi.push({ el, tipo: 'confini' });
+      });
+    }
+    function ricalcolaScritte() {
+      if (!S.proj || !DET.m) return;
+      S.nReg = REG.perChiave.size;
+      S.tutte = scritteDettagli(S.proj, opz);
+    }
+    // posizione e grandezza delle scritte scelte (a ogni passo dello zoom)
+    function posizionaScritte() {
+      const k = S.k;
+      gEt.selectAll('text').each(function (e) {
+        const fs = e.fs / k;
+        this.setAttribute('font-size', fs);
+        this.setAttribute('stroke-width', 1.8 / k);
+        if (e.ang != null) {
+          const [ox, oy] = scostamentoFiume(e);
+          this.setAttribute('transform', `translate(${e.xy[0] + ox / k},${e.xy[1] + oy / k}) rotate(${numero(e.ang)})`);
+          this.setAttribute('x', 0); this.setAttribute('y', fs * 0.35);
+        } else if (e.punto) {
+          this.setAttribute('x', e.xy[0] + (e.sinistra ? -5 : 5) / k); this.setAttribute('y', e.xy[1] + fs * 0.36);
+          this.style.textAnchor = e.sinistra ? 'end' : 'start';
+          this.classList.toggle('chiaro', !!e.chiaro);
+        }
+        else if (e.sopra) { this.setAttribute('x', e.xy[0]); this.setAttribute('y', e.xy[1] - fs * 0.8); }
+        else { this.setAttribute('x', e.xy[0]); this.setAttribute('y', e.xy[1] + fs * 0.36); }
+      });
+      let d = '', dl = '';
+      const vicinoASpillo = (e) => S.spilli.some((q) => Math.abs(q[0] - e.xy[0]) * k < 6 && Math.abs(q[1] - e.xy[1]) * k < 6);
+      S.scelte.forEach((e) => { if (!e.punto || vicinoASpillo(e)) return; d += cerchio(e.xy, (e.punto === 2 ? 2.7 : 1.9) / k); if (e.punto === 2) dl += cerchio(e.xy, 1.05 / k); });
+      pPunti.attr('d', d || null); pPuntiLuce.attr('d', dl || null);
+    }
+    function disegnaScritte() {
+      gEt.selectAll('text').data(S.scelte, (e) => e.id)
+        .join((en) => en.append('text').attr('class', (e) => 'et-' + e.t).text((e) => e.n));
+      posizionaScritte();
+    }
     function imposta(path, proj) {
       S.path = path; S.proj = proj;
       if (!DET.m) return;
-      gRet.selectAll('path').remove(); gLaghi.selectAll('path').remove(); gFiumi.selectAll('path').remove(); gStrade.selectAll('path').remove(); gEt.selectAll('text').remove();
-      S.elementi = []; S.cont = new Set(); S.firma = '';
+      gRet.selectAll('path').remove(); gLaghi.selectAll('path').remove(); gFiumi.selectAll('path').remove(); gStrade.selectAll('path').remove(); gConfini.selectAll('path').remove(); gEt.selectAll('text').remove();
+      S.elementi = []; S.cont = new Set(); S.confini = new Set(); S.firma = ''; S.scelte = [];
       [30, 10, 5, 2].forEach((p) => {
         const el = gRet.append('path').attr('class', 'reticolo').attr('d', path(GV.geoGraticule().step([p, p]).extentMinor([[-180, -80 - 1e-6], [180, 80 + 1e-6]])())).node();
         S.elementi.push({ el, tipo: 'reticolo', passo: p });
@@ -371,14 +535,9 @@
       aggiungiLinee(gLaghi, DET.m.laghi, 'laghi', '50', () => 'lago');
       aggiungiLinee(gFiumi, DET.m.fiumi, 'fiumi', '50', (f) => 'fiume r' + Math.min(9, f.properties.r));
       Object.keys(DET.dati).forEach(costruisciCont);
+      costruisciConfini();
       S.poli = poligoniMonti(proj);
-      S.et = etichetteDettagli(opz).map((e) => ({ ...e, xy: proj(e.ll) })).filter((e) => e.xy);
-      gEt.selectAll('text').data(S.et).join('text')
-        .attr('class', (e) => 'et-' + e.t)
-        .attr('x', (e) => e.xy[0]).attr('y', (e) => e.xy[1])
-        .attr('display', 'none')
-        .text((e) => e.n);
-      S.et.forEach((e, i) => { e.el = gEt.node().children[i]; });
+      ricalcolaScritte();
       S.firma = '';
       zoom(S.k);
     }
@@ -396,20 +555,12 @@
           if (e.tipo === 'reticolo') vis = e.passo === lv.reticolo;
           else if (e.tipo === 'fiumi') vis = e.r <= (e.src === '50' ? lv.fiumi50 : lv.fiumi10);
           else if (e.tipo === 'laghi') vis = e.r <= (e.src === '50' ? lv.laghi50 : lv.laghi10);
+          else if (e.tipo === 'confini') vis = p >= 14;
           else vis = e.t === 2 ? e.r <= lv.strade2 : e.r <= lv.strade1;
           e.el.style.display = vis ? '' : 'none';
         }
       }
-      if (S.et) {
-        for (const e of S.et) {
-          const vis = p >= e.f[0] && p < e.f[1] && !e.nascosta;
-          if (!vis) { if (e.mostra !== false) { e.el.setAttribute('display', 'none'); e.mostra = false; } continue; }
-          if (e.mostra !== true) { e.el.removeAttribute('display'); e.mostra = true; }
-          const fs = DIM_ETICHETTA[e.t] / k;
-          e.el.setAttribute('font-size', fs);
-          if (e.dy) e.el.setAttribute('y', e.xy[1] - fs * 0.9);
-        }
-      }
+      posizionaScritte();
     }
     // a zoom finito: simboli dei monti per la zona visibile, strade e fiumi del continente, scritte che non si accavallano
     function fine(vista) {
@@ -436,24 +587,20 @@
       pVette.attr('d', tri || null);
       if (LIV.fiumi10(p) >= 0 || LIV.strade1(p) >= 0) {
         continentiIn(riquadroGeo(S.proj, x0, y0, x1, y1)).forEach((c) => {
-          if (!DET.dati[c]) caricaDettagliCont(c).then((ok) => { if (ok && S.path) { costruisciCont(c); S.firma = ''; zoom(S.k); } });
+          if (!DET.dati[c]) caricaDettagliCont(c).then((ok) => { if (ok && S.path) { costruisciCont(c); ricalcolaScritte(); S.firma = ''; fine(S.vista); } });
         });
       }
+      // regioni: confini e nomi quando ci si avvicina
+      if (opz.regioni !== false && p >= 12) {
+        continentiIn(riquadroGeo(S.proj, x0, y0, x1, y1)).forEach((c) => {
+          if (!REG.caricati.has(c)) caricaContinente(c).then((ok) => { if (ok && S.path) fine(S.vista); });
+        });
+      }
+      if (REG.perChiave.size !== S.nReg) { costruisciConfini(); ricalcolaScritte(); S.firma = ''; }
       // scritte: le più importanti per prime, le altre solo se c'è spazio
-      if (S.et) {
-        const occupati = [];
-        S.et.forEach((e) => { e.nascosta = false; });
-        S.et.filter((e) => p >= e.f[0] && p < e.f[1]).sort((a, b) => a.peso - b.peso).forEach((e) => {
-          const fs = DIM_ETICHETTA[e.t];
-          const w = (e.n.length * fs * (0.56 + SPAZIATURA[e.t])) / S.k, h = (fs * 1.3) / S.k;
-          const yc = e.dy ? e.xy[1] - (fs * 0.9) / S.k : e.xy[1];
-          const r = [e.xy[0] - w / 2, yc - h, e.xy[0] + w / 2, yc + h * 0.3];
-          if (r[2] < x0 || r[0] > x1 || r[3] < y0 || r[1] > y1) return;
-          if ((e.t === 'mare' || e.t === 'oceano') && mareSopraTerra(S.proj, r)) { e.nascosta = true; return; }
-          if (occupati.some((o) => !(r[2] < o[0] || r[0] > o[2] || r[3] < o[1] || r[1] > o[3]))) { e.nascosta = true; return; }
-          occupati.push(r);
-        });
-      }
+      S.spilli = opz.spilli ? opz.spilli() : [];
+      S.scelte = scegliScritte(S.tutte, p, S.k, vista, { ostacoli: opz.ostacoli ? opz.ostacoli() : [], proj: S.proj });
+      disegnaScritte();
       zoom(S.k);
     }
     return { imposta, zoom, fine, S };
@@ -509,33 +656,52 @@
       });
       x.fillStyle = 'rgba(48,30,6,0.7)'; x.fill();
     }
+    // confini delle regioni, se si è vicini
+    if (p >= 14) {
+      x.beginPath(); REG.topo.forEach(({ t, ogg }) => pth(GV.mesh(t, ogg, (a, b) => a !== b && String(a.properties.ck) === String(b.properties.ck))));
+      x.setLineDash([u * 0.12, u * 0.12]); x.lineWidth = u * 0.04; x.strokeStyle = 'rgba(45,28,6,0.4)'; x.stroke(); x.setLineDash([]);
+    }
     // le scritte si disegnano alla fine, sopra a tutto
     return {
-      etichette(SERIF_P, SANS_P) {
-        const occupati = [];
+      etichette(SERIF_P, SANS_P, vett) {
         const scala = u / 8;
-        etichetteDettagli({}).filter((e) => p >= e.f[0] && p < e.f[1]).sort((a, b) => a.peso - b.peso).forEach((e) => {
-          const xy = proj(e.ll);
-          if (!xy) return;
-          const fs = DIM_ETICHETTA[e.t] * scala;
-          const sp = SPAZIATURA[e.t] * fs;
-          x.font = e.t === 'oceano' || e.t === 'mare' ? `italic ${fs}px ${SERIF_P}` : e.t === 'catena' ? `600 ${fs}px ${SANS_P}` : `${fs}px ${SANS_P}`;
+        const s = 1 / scala;
+        const vista = [area.x0, area.y0, area.x1, area.y1];
+        const scelte = scegliScritte(scritteDettagli(proj, {}), p, s, vista, { proj });
+        const colore = { oceano: T.accento, mare: T.accento, fuso: T.muto, paese: 'rgba(45,28,6,0.58)', regione: 'rgba(45,28,6,0.62)', citta: 'rgba(30,18,4,0.9)', capitale: 'rgba(30,18,4,0.95)', catena: 'rgba(52,32,6,0.72)', vetta: 'rgba(52,32,6,0.82)', fiume: T.o2 };
+        const alfa = { oceano: 0.75, mare: 0.78, fuso: 0.55, fiume: 0.92 };
+        const suTerraEt = (t) => !/oceano|mare|fuso/.test(t);
+        // città: prima i punti
+        scelte.forEach((e) => {
+          if (!e.punto) return;
+          x.beginPath(); x.arc(e.xy[0], e.xy[1], (e.punto === 2 ? 2.7 : 1.9) * scala, 0, Math.PI * 2); x.fillStyle = 'rgba(30,18,4,0.85)'; x.fill();
+          if (e.punto === 2) { x.beginPath(); x.arc(e.xy[0], e.xy[1], 1.05 * scala, 0, Math.PI * 2); x.fillStyle = 'rgba(255,246,222,0.95)'; x.fill(); }
+        });
+        scelte.forEach((e) => {
+          const fs = e.fs * scala;
+          const st = STILE_ET[e.t];
+          x.font = fontEt(e.t, fs, SERIF_P, SANS_P);
+          const sp = st.sp * fs;
           const lettere = [...e.n];
-          const larghezze = lettere.map((c) => x.measureText(c).width);
-          const tot = larghezze.reduce((a, b) => a + b, 0) + sp * (lettere.length - 1);
-          const y = e.dy ? xy[1] - fs * 0.9 : xy[1] + fs * 0.35;
-          const r = [xy[0] - tot / 2, y - fs, xy[0] + tot / 2, y + fs * 0.3];
-          if (r[0] < area.x0 || r[2] > area.x1 || r[1] < area.y0 || r[3] > area.y1) return;
-          if ((e.t === 'mare' || e.t === 'oceano') && mareSopraTerra(proj, r)) return;
-          if (occupati.some((o) => !(r[2] < o[0] || r[0] > o[2] || r[3] < o[1] || r[1] > o[3]))) return;
-          occupati.push(r);
-          x.fillStyle = e.t === 'catena' || e.t === 'vetta' ? 'rgba(52,32,6,0.72)' : e.t === 'fuso' ? T.muto : T.accento;
-          x.globalAlpha = e.t === 'fuso' ? 0.55 : e.t === 'mare' || e.t === 'oceano' ? 0.75 : 1;
-          let cx = xy[0] - tot / 2;
+          const larg = lettere.map((c) => x.measureText(c).width);
+          const tot = larg.reduce((a, b) => a + b, 0) + sp * (lettere.length - 1);
+          let X = e.xy[0], Y = e.xy[1] + fs * 0.36, inizio = X - tot / 2;
+          if (e.punto) inizio = e.sinistra ? X - 5 * scala - tot : X + 5 * scala;
+          if (e.sopra) Y = e.xy[1] - fs * 0.8;
+          x.save();
+          if (e.ang != null) {
+            const [ox, oy] = scostamentoFiume(e);
+            x.translate(X + ox * scala, e.xy[1] + oy * scala); x.rotate((e.ang * Math.PI) / 180);
+            inizio = -tot / 2; Y = fs * 0.36; X = 0;
+          }
           x.textAlign = 'left';
-          if (sp < 0.01) x.fillText(e.n, cx, y);
-          else lettere.forEach((c, i) => { x.fillText(c, cx, y); cx += larghezze[i] + sp; });
+          const scrivi = (fn) => { if (sp < 0.01) fn(e.n, inizio, Y); else { let cx = inizio; lettere.forEach((c, i) => { fn(c, cx, Y); cx += larg[i] + sp; }); } };
+          if (!vett && suTerraEt(e.t)) { x.lineWidth = fs * (e.chiaro ? 0.3 : 0.2); x.lineJoin = 'round'; x.strokeStyle = e.chiaro ? 'rgba(10,8,4,0.6)' : 'rgba(255,246,222,0.3)'; scrivi((t, a, b) => x.strokeText(t, a, b)); }
+          x.globalAlpha = alfa[e.t] || 1;
+          x.fillStyle = e.chiaro ? 'rgba(246,228,176,0.85)' : colore[e.t];
+          scrivi((t, a, b) => x.fillText(t, a, b));
           x.globalAlpha = 1;
+          x.restore();
         });
       },
     };
@@ -896,7 +1062,7 @@
   const gLucido = gZoom.append('g');
   const gLucidoR = gZoom.append('g');
   const gSopraDet = gZoom.append('g');
-  const dettMappa = creaDettagliSvg(gSottoDet, gSopraDet);
+  const dettMappa = creaDettagliSvg(gSottoDet, gSopraDet, { spilli: () => dati.posti.map((q) => proiezione([q.lon, q.lat])).filter(Boolean) });
   const pBordo = gZoom.append('path').datum({ type: 'Sphere' }).attr('class', 'bordo-mondo');
   const gSpilli = gZoom.append('g');
 
@@ -1057,7 +1223,22 @@
   const smBordo = smG.append('path').attr('class', 'bordo-paese');
   const smEtichette = smG.append('g');
   const smSpilli = smG.append('g');
-  const dettSm = creaDettagliSvg(smG.insert('g', () => smVicini.node()), smG.insert('g', () => smBordo.node()), { oceani: false, fusi: false, catene: false });
+  // nella mappa del paese: niente oceani, fusi e confini (ci sono già le regioni), e le scritte evitano i nomi delle regioni
+  const opzSm = {
+    oceani: false, fusi: false, catene: false, regioni: false, confini: false, tranne: null, soloPaese: null,
+    spilli: () => dati.posti.map((q) => SM.proj && SM.proj([q.lon, q.lat])).filter(Boolean),
+    ostacoli: () => {
+      const k = SM.kz || 1;
+      const out = [];
+      smEtichette.selectAll('text').each(function (f) {
+        if (this.getAttribute('display') === 'none' || !f || !f._lab) return;
+        const w = f.nome.length * 6.4;
+        out.push([f._lab.cx * k - w / 2 - 2, f._lab.cy * k - 10, f._lab.cx * k + w / 2 + 2, f._lab.cy * k + 6]);
+      });
+      return out;
+    },
+  };
+  const dettSm = creaDettagliSvg(smG.insert('g', () => smVicini.node()), smG.insert('g', () => smBordo.node()), opzSm);
   function fineSm() {
     if (!SM.k || !SM.w) return;
     const t = GV.zoomTransform(smSvg.node());
@@ -1112,7 +1293,7 @@
       smZoom.extent([[0, 0], [w, h]]).translateExtent([[-w, -h], [2 * w, 2 * h]]);
       smSvg.call(smZoom.transform, GV.zoomIdentity);
       smVicini.selectAll('path').remove(); smRegioni.selectAll('path').remove(); smLucido.selectAll('path').remove(); smPatina.selectAll('path').remove(); smEtichette.selectAll('text').remove();
-      caricaDettagli().then((m) => { if (m && SM.k === k) { dettSm.imposta(SM.path, SM.proj); dettSm.zoom(SM.kz); fineSm(); } });
+      caricaDettagli().then((m) => { if (m && SM.k === k) { opzSm.tranne = k; opzSm.soloPaese = k; dettSm.imposta(SM.path, SM.proj); dettSm.zoom(SM.kz); fineSm(); } });
     }
     const pth = SM.path;
     smVicini.selectAll('path')
@@ -1979,7 +2160,7 @@
       x.beginPath(); x.arc(xy[0], xy[1], u * 0.24, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill();
       x.lineWidth = u * 0.08; x.strokeStyle = T.spillo; x.stroke();
     });
-    det.etichette(SERIF_P, SANS_P);
+    det.etichette(SERIF_P, SANS_P, vett);
     if (casa) {
       x.restore();
       x.beginPath(); x.rect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
@@ -2132,7 +2313,7 @@
     constructor(w, h) {
       this.w = w; this.h = h;
       this.parti = []; this.defs = []; this.n = 0; this.d = ''; this.pila = [];
-      Object.assign(this, { fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, font: '10px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', lineJoin: 'miter', clipId: null, trattini: null });
+      Object.assign(this, { fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, font: '10px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', lineJoin: 'miter', clipId: null, trattini: null, tx: 0, ty: 0, rot: 0 });
       this.misura = document.createElement('canvas').getContext('2d');
     }
     static f(v) { return Math.round(v * 100) / 100; }
@@ -2143,7 +2324,9 @@
       const v = m[1].split(',').map((t) => parseFloat(t));
       return { c: `rgb(${v[0]},${v[1]},${v[2]})`, a: v.length > 3 ? v[3] : 1 };
     }
-    save() { this.pila.push({ fillStyle: this.fillStyle, strokeStyle: this.strokeStyle, lineWidth: this.lineWidth, globalAlpha: this.globalAlpha, font: this.font, textAlign: this.textAlign, textBaseline: this.textBaseline, lineJoin: this.lineJoin, clipId: this.clipId, trattini: this.trattini }); }
+    save() { this.pila.push({ fillStyle: this.fillStyle, strokeStyle: this.strokeStyle, lineWidth: this.lineWidth, globalAlpha: this.globalAlpha, font: this.font, textAlign: this.textAlign, textBaseline: this.textBaseline, lineJoin: this.lineJoin, clipId: this.clipId, trattini: this.trattini, tx: this.tx, ty: this.ty, rot: this.rot }); }
+    translate(x, y) { this.tx += x; this.ty += y; }
+    rotate(a) { this.rot += (a * 180) / Math.PI; }
     setLineDash(a) { this.trattini = a && a.length ? a.map(TelaSvg.f).join(' ') : null; }
     restore() { const s = this.pila.pop(); if (s) Object.assign(this, s); }
     beginPath() { this.d = ''; }
@@ -2201,7 +2384,8 @@
       const v = this.vernice(this.fillStyle);
       const anc = this.textAlign === 'center' ? 'middle' : this.textAlign === 'right' || this.textAlign === 'end' ? 'end' : 'start';
       const fam = TelaSvg.esc(m[4] || 'sans-serif');
-      this.parti.push(`<text x="${TelaSvg.f(x)}" y="${TelaSvg.f(y)}" font-family="${fam}" font-size="${TelaSvg.f(parseFloat(m[3] || 10))}"${m[2] && (m[2] === 'bold' || +m[2] >= 600) ? ' font-weight="bold"' : ''}${m[1] ? ' font-style="italic"' : ''} text-anchor="${anc}" fill="${v.attr}"${v.a < 1 ? ` fill-opacity="${v.a}"` : ''}${this.comuni()}>${TelaSvg.esc(t)}</text>`);
+      const trasf = this.tx || this.ty || this.rot ? ` transform="translate(${TelaSvg.f(this.tx)},${TelaSvg.f(this.ty)}) rotate(${TelaSvg.f(this.rot)})"` : '';
+      this.parti.push(`<text x="${TelaSvg.f(x)}" y="${TelaSvg.f(y)}"${trasf} font-family="${fam}" font-size="${TelaSvg.f(parseFloat(m[3] || 10))}"${m[2] && (m[2] === 'bold' || +m[2] >= 600) ? ' font-weight="bold"' : ''}${m[1] ? ' font-style="italic"' : ''} text-anchor="${anc}" fill="${v.attr}"${v.a < 1 ? ` fill-opacity="${v.a}"` : ''}${this.comuni()}>${TelaSvg.esc(t)}</text>`);
     }
     setTransform() {}
     drawImage(img, dx, dy, dw, dh) {

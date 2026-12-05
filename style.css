@@ -338,7 +338,18 @@ body.cornice .didascalia b { font-size: 3vh; }
 .monte-ombra { fill: rgba(40,25,5,.22); }
 .monte-linea { fill: none; stroke: rgba(58,36,8,.55); stroke-width: .75; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .vetta { fill: rgba(48,30,6,.7); }
-.et-oceano, .et-mare, .et-catena, .et-vetta, .et-fuso { text-anchor: middle; }
+.et-oceano, .et-mare, .et-catena, .et-vetta, .et-fuso, .et-paese, .et-regione, .et-fiume { text-anchor: middle; }
+.et-paese, .et-regione, .et-citta, .et-capitale, .et-catena, .et-vetta, .et-fiume { paint-order: stroke; stroke: rgba(255,246,222,.28); stroke-linejoin: round; }
+#mappa-paese .et-paese { fill: rgba(246,228,176,.42); stroke: none; }
+.et-citta.chiaro, .et-capitale.chiaro { fill: rgba(250,238,205,.95); stroke: rgba(10,8,4,.6); }
+.et-paese { font-family: var(--sans); font-weight: 600; letter-spacing: .16em; fill: rgba(45,28,6,.58); }
+.et-regione { font-family: var(--sans); letter-spacing: .14em; fill: rgba(45,28,6,.62); }
+.et-citta { font-family: var(--sans); fill: rgba(30,18,4,.9); text-anchor: start; }
+.et-capitale { font-family: var(--sans); font-weight: 600; fill: rgba(30,18,4,.95); text-anchor: start; }
+.et-fiume { font-family: var(--serif); font-style: italic; letter-spacing: .03em; fill: var(--oceano-2); fill-opacity: .92; }
+.punto-citta { fill: rgba(30,18,4,.85); }
+.punto-capitale { fill: rgba(255,246,222,.95); }
+.confine-regione { fill: none; stroke: rgba(45,28,6,.38); stroke-width: .55; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
 .et-oceano { font-family: var(--serif); font-style: italic; letter-spacing: .24em; fill: rgba(217,181,106,.5); }
 .et-mare { font-family: var(--serif); font-style: italic; letter-spacing: .04em; fill: rgba(217,181,106,.62); }
 .et-catena { font-family: var(--sans); font-weight: 600; letter-spacing: .3em; fill: rgba(52,32,6,.62); }
