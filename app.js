@@ -2159,9 +2159,9 @@
     // confini tra gli stati: scuri, con un tratto-punto chiaro dentro (diversi dai fiumi)
     x.beginPath(); p(GV.mesh(WORLD, WORLD.objects.countries, (a, b) => a !== b));
     x.lineJoin = 'round';
-    x.lineWidth = u * 0.22; x.strokeStyle = tema === 'carta' ? 'rgba(40,24,8,0.78)' : 'rgba(20,12,2,0.74)'; x.stroke();
+    x.lineWidth = u * 0.15; x.strokeStyle = tema === 'carta' ? 'rgba(40,24,8,0.78)' : 'rgba(20,12,2,0.74)'; x.stroke();
     x.setLineDash([u * 0.5, u * 0.16, u * 0.12, u * 0.16]);
-    x.lineWidth = u * 0.05; x.strokeStyle = 'rgba(255,238,200,0.5)'; x.stroke();
+    x.lineWidth = u * 0.04; x.strokeStyle = 'rgba(255,238,200,0.5)'; x.stroke();
     x.setLineDash([]);
     x.beginPath(); features.filter((f) => dati.paesi[f.key]).forEach((f) => p(f));
     x.lineWidth = u * 0.08; x.strokeStyle = T.visto; x.stroke();
