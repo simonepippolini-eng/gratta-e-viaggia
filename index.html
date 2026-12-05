@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://nominatim.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://nominatim.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0b1a2e">
@@ -82,6 +82,27 @@
   </div>
 </section>
 
+<section class="foglio" id="f-regione" hidden aria-labelledby="t-regione">
+  <div class="foglio-in">
+    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
+    <p class="occhiello" id="r-paese"></p>
+    <h2 id="t-regione"><span id="r-nome"></span></h2>
+    <p class="muted" id="r-quando"></p>
+    <div class="volte-riga">
+      <i class="campione" id="r-campione"></i>
+      <span>Ci sei stato</span>
+      <button class="tondo" id="r-meno" aria-label="Una volta in meno">−</button>
+      <b id="r-volte">una volta</b>
+      <button class="tondo" id="r-piu" aria-label="Una volta in più">+</button>
+    </div>
+    <ul class="lista" id="r-posti"></ul>
+    <div class="riga-btn">
+      <button class="primario" id="r-aggiungi">Aggiungi un posto qui</button>
+      <button class="secondario" id="r-scheda-paese">Tutto sul paese</button>
+      <button class="link pericolo" id="r-ricopri">Ricopri la regione</button>
+    </div>
+  </div>
+</section>
 <section class="foglio" id="f-gratta" hidden aria-labelledby="t-gratta">
   <div class="foglio-in">
     <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
@@ -118,6 +139,10 @@
       <b id="p-volte">una volta</b>
       <button class="tondo" id="p-piu" aria-label="Una volta in più">+</button>
     </div>
+    <div class="regioni-box" id="p-regioni" hidden>
+      <div class="regioni-testa"><span id="p-reg-conto"></span><div class="progresso"><div id="p-reg-barra"></div></div></div>
+      <div class="chips" id="p-reg-lista"></div>
+    </div>
     <ul class="lista" id="p-posti"></ul>
     <div class="riga-btn">
       <button class="primario" id="p-aggiungi">Aggiungi un posto qui</button>
@@ -144,6 +169,7 @@
       <button class="secondario" id="ps-qui" title="Usa la mia posizione">📍 Qui</button>
     </div>
     <ul class="lista scorre" id="ps-risultati"></ul>
+    <button class="link" id="ps-salta" hidden>Salta, lo aggiungo dopo</button>
     <form class="campi" id="ps-form" hidden autocomplete="off">
       <div class="scelto" id="ps-scelto"></div>
       <label>Nome<input id="ps-nome" maxlength="80" required></label>
@@ -201,6 +227,35 @@
       <button class="primario" id="po-condividi" hidden>Invia alla cornice…</button>
       <button class="primario" id="po-scarica">Scarica l'immagine</button>
       <button class="secondario" id="po-stampa">Stampa</button>
+    </div>
+    <div class="video-box">
+      <h3>Video per la cornice</h3>
+      <p class="piccolo muted">Il giro della modalità cornice, salvato come video MP4 da mandare a Frameo.</p>
+      <div class="campi due">
+        <label>Durata
+          <select id="vi-durata">
+            <option value="15">15 secondi (Frameo gratis)</option>
+            <option value="30">30 secondi</option>
+            <option value="60">1 minuto</option>
+            <option value="120">2 minuti (Frameo+)</option>
+          </select>
+        </label>
+        <label>Formato
+          <select id="vi-formato">
+            <option value="1280x800">Frameo 10,1″ (1280×800)</option>
+            <option value="1920x1080">16:9 Full HD (1920×1080)</option>
+            <option value="800x1280">Verticale (800×1280)</option>
+          </select>
+        </label>
+      </div>
+      <div class="progresso"><div id="vi-barra"></div></div>
+      <p class="piccolo muted" id="vi-stato"></p>
+      <video id="vi-anteprima" hidden muted loop autoplay playsinline controls></video>
+      <div class="riga-btn">
+        <button class="secondario" id="vi-crea">Crea il video</button>
+        <button class="primario" id="vi-invia" hidden>Invia alla cornice…</button>
+        <button class="secondario" id="vi-scarica" hidden>Scarica il video</button>
+      </div>
     </div>
     <p class="piccolo muted"><b>Frameo:</b> dal telefono scegli «Cornice Frameo», premi «Invia alla cornice…» e tocca l'app Frameo; nell'app la mappa riempie già lo schermo. In alternativa scarica l'immagine e inviala dall'app Frameo come una foto. Se invece la cornice ha un browser, apri il sito con <code>#cornice</code> alla fine dell'indirizzo: la mappa si aggiorna da sola.</p>
   </div>

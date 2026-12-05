@@ -7,10 +7,14 @@ La mappa del mondo da grattare, con i posti visitati.
 ## Come funziona
 
 - I paesi sono coperti d'oro: tocchi un paese e lo gratti con il dito o con il mouse.
-- Con «Posto» cerchi una città o un monumento, oppure usi la tua posizione. Se il paese è nuovo, ti chiede di grattarlo.
+- Un paese grattato diventa d'argento e si divide in regioni (in Italia le 20 regioni, in Ungheria le contee e Budapest, negli Stati Uniti gli stati…): ogni regione si gratta a sua volta.
+- Dopo una grattata ti chiede che posto hai visitato, mette il segnaposto e ti fa grattare la sua regione.
+- I colori dicono quante volte ci sei stato: 1 rosso, 2 verde, 3 blu, 4 viola, da 5 in su olografico. Un viaggio nuovo nello stesso posto aggiunge una volta da solo; puoi correggere con − e +.
+- Con «Posto» cerchi una città o un monumento, oppure usi la tua posizione.
 - Nel diario trovi i viaggi, i posti e i paesi grattati, con le date e le note.
-- Con «Poster» scarichi un'immagine da stampare (A4 o A3) o per una cornice digitale (16:9, 4K, verticale).
-- Se la cornice digitale ha un browser, apri il sito con `#cornice` alla fine dell'indirizzo: mostra la mappa a schermo intero, gira da sola tra i posti visitati e si aggiorna ogni mezz'ora.
+- Con «Poster» scarichi un'immagine da stampare (A4 o A3) o per una cornice digitale (Frameo 16:10, 16:9, 4K, verticale) e, dal telefono, la mandi direttamente all'app Frameo.
+- Sempre da «Poster» crei un video MP4 del giro sulla mappa (15 secondi per Frameo gratis, fino a 2 minuti con Frameo+).
+- Se la cornice ha un browser, apri il sito con `#cornice` alla fine dell'indirizzo: mappa a schermo intero che gira da sola e si aggiorna ogni mezz'ora. Tocca lo schermo per uscire.
 - Si può installare come app: dal telefono «Aggiungi a schermata Home», dal computer l'icona di installazione nella barra degli indirizzi. Funziona anche offline e salva appena torna la rete.
 
 ## Privacy
@@ -30,5 +34,8 @@ I tuoi paesi e i tuoi posti stanno nel file `viaggi.json` del repository **priva
 Se perdi un dispositivo, cancella la chiave da GitHub (Settings → Developer settings → Personal access tokens) e creane una nuova.
 
 ## Crediti
+
+Confini delle regioni: Natural Earth (dominio pubblico), semplificati con mapshaper. Video: mp4-muxer (MIT).
+
 
 Mappa: Natural Earth (pubblico dominio) via world-atlas. Librerie: d3 e topojson-client (ISC). Nomi dei paesi: i18n-iso-countries e countries-list (MIT). Ricerca dei posti: OpenStreetMap Nominatim.
