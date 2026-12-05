@@ -1448,7 +1448,11 @@
   $('btn-diario').addEventListener('click', () => { disegnaDiario(); apri('f-diario'); });
 
   // ---------- Poster ----------
-  const FORMATI = { frameo: [2560, 1600], frameov: [1600, 2560], a4: [3508, 2480], a3: [4134, 2923], a4v: [2480, 3508], frame: [1920, 1080], frame4k: [3840, 2160], framev: [1080, 1920], quadro: [2160, 2160] };
+  const FORMATI = { frameo: [2560, 1600], frameov: [1600, 2560], a4: [3508, 2480], a3: [4134, 2923], a4v: [2480, 3508], frame: [1920, 1080], frame4k: [3840, 2160], framev: [1080, 1920], quadro: [2160, 2160],
+    a2: [3508, 2480], a1: [3973, 2806], a1v: [2806, 3973], a0: [4681, 3311], q5070: [4134, 2953], q70100: [3937, 2756], q70100v: [2756, 3937] };
+  // misure vere in millimetri, per i file vettoriali
+  const MM = { a4: [297, 210], a4v: [210, 297], a3: [420, 297], a2: [594, 420], a1: [841, 594], a1v: [594, 841], a0: [1189, 841], q5070: [700, 500], q70100: [1000, 700], q70100v: [700, 1000] };
+  const mmDi = (f) => MM[f] || FORMATI[f].map((v) => Math.round((v * 25.4) / 96));
   let tileCarta = null;
   function grana() {
     if (tileCarta) return tileCarta;
@@ -1460,10 +1464,16 @@
     return c;
   }
 
-  function disegnaPoster(w, h, tema, titolo) {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    const x = c.getContext('2d');
+  // opz.ctx: un contesto «vettoriale» (canvas2svg) al posto della tela; opz.inquadratura: 'mondo' o 'casa'
+  function disegnaPoster(w, h, tema, titolo, opz = {}) {
+    const vett = !!opz.ctx;
+    let c = null;
+    let x = opz.ctx;
+    if (!x) { c = document.createElement('canvas'); c.width = w; c.height = h; x = c.getContext('2d'); }
+    // nei file vettoriali: caratteri che ogni tipografia ha, e niente emoji
+    const SERIF_P = vett ? '"Times New Roman", Times, serif' : SERIF;
+    const SANS_P = vett ? 'Helvetica, Arial, sans-serif' : SANS;
+    const pulito = (t) => (vett ? t.replace(/\p{Regional_Indicator}{2}\s*/gu, '').replace(/\p{Extended_Pictographic}\uFE0F?\s*/gu, '').trim() : t);
     const T = tema === 'nero'
       ? { s1: '#18181b', s2: '#040405', o1: '#1b1d21', o2: '#08090b', testo: '#f3efe6', muto: '#a3a7ae', accento: '#d9b56a', bordi: 'rgba(0,0,0,0.7)', reticolo: 'rgba(255,255,255,0.05)', visto: 'rgba(255,255,255,0.8)', spillo: '#050506' }
       : tema === 'carta'
@@ -1478,18 +1488,18 @@
     const sfondo = x.createRadialGradient(w / 2, h * 0.3, 0, w / 2, h * 0.45, Math.max(w, h) * 0.85);
     sfondo.addColorStop(0, T.s1); sfondo.addColorStop(1, T.s2);
     x.fillStyle = sfondo; x.fillRect(0, 0, w, h);
-    if (tema === 'carta') { x.fillStyle = x.createPattern(grana(), 'repeat'); x.fillRect(0, 0, w, h); }
+    if (tema === 'carta' && !vett) { x.fillStyle = x.createPattern(grana(), 'repeat'); x.fillRect(0, 0, w, h); }
 
     // Intestazione
     x.textBaseline = 'alphabetic';
     x.fillStyle = T.accento;
-    x.font = `600 ${u * 1.5}px ${SANS}`;
+    x.font = `600 ${u * 1.5}px ${SANS_P}`;
     x.fillText('GRATTA & VIAGGIA', m, m + u * 1.5);
     x.fillStyle = T.testo;
-    x.font = `${u * (verticale ? 5.6 : 6)}px ${SERIF}`;
-    x.fillText(titolo, m, m + u * 8.2);
+    x.font = `${u * (verticale ? 5.6 : 6)}px ${SERIF_P}`;
+    x.fillText(pulito(titolo), m, m + u * 8.2);
     x.fillStyle = T.muto;
-    x.font = `${u * 2}px ${SANS}`;
+    x.font = `${u * 2}px ${SANS_P}`;
     x.fillText(testoStatistiche(s), m, m + u * 11.4);
 
     // Area della mappa e dell'elenco: di lato nei formati orizzontali, sotto negli altri
@@ -1499,6 +1509,8 @@
     const elencoH = laterale ? 0 : verticale ? h * 0.3 : h * 0.22;
     const bottom = laterale ? h - m - u * 3 : h - m - elencoH - u * 2;
     const proj = GV.geoNaturalEarth1().fitExtent([[m, top], [w - m - colonnaW, bottom]], { type: 'Sphere' });
+    const area = { x0: m, y0: top, x1: w - m - colonnaW, y1: bottom };
+    const casa = opz.inquadratura === 'casa' && centraSuiViaggi(proj, area, u);
     const p = GV.geoPath(proj, x);
     const L = laterale
       ? { x: w - m - colonnaW + u * 3, y: top + u * 2, w: colonnaW - u * 3, h: bottom - top - u * 7 }
@@ -1507,6 +1519,12 @@
     const cx = (m + w - m - colonnaW) / 2;
     const oc = x.createRadialGradient(cx, (top + bottom) / 2, 0, cx, (top + bottom) / 2, w * 0.55);
     oc.addColorStop(0, T.o1); oc.addColorStop(1, T.o2);
+    if (casa) {
+      // come la home: solo la zona dei viaggi, dentro una cornice
+      x.save();
+      x.beginPath(); x.rect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0); x.clip();
+      x.fillStyle = oc; x.fillRect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
+    }
     x.beginPath(); p({ type: 'Sphere' }); x.fillStyle = oc; x.fill();
     x.beginPath(); p(GV.geoGraticule10()); x.lineWidth = u * 0.05; x.strokeStyle = T.reticolo; x.stroke();
 
@@ -1514,11 +1532,13 @@
     x.beginPath();
     features.filter((f) => !dati.paesi[f.key]).forEach((f) => p(f));
     x.fillStyle = gradienteMetallo(x, bx0, by0, bx1, by1 * 0.9, tema); x.fill();
-    x.save();
-    const pat = x.createPattern(tileScaglie(), 'repeat');
-    if (pat.setTransform) pat.setTransform(new DOMMatrix().scale(u / 8));
-    x.globalAlpha = 0.6; x.fillStyle = pat; x.fill();
-    x.restore();
+    if (!vett) {
+      x.save();
+      const pat = x.createPattern(tileScaglie(), 'repeat');
+      if (pat.setTransform) pat.setTransform(new DOMMatrix().scale(u / 8));
+      x.globalAlpha = 0.6; x.fillStyle = pat; x.fill();
+      x.restore();
+    }
 
     features.filter((f) => dati.paesi[f.key]).forEach((f) => {
       x.beginPath(); p(f);
@@ -1530,7 +1550,7 @@
     x.lineWidth = u * 0.05; x.strokeStyle = T.bordi; x.stroke();
     x.beginPath(); features.filter((f) => dati.paesi[f.key]).forEach((f) => p(f));
     x.lineWidth = u * 0.08; x.strokeStyle = T.visto; x.stroke();
-    x.beginPath(); p({ type: 'Sphere' }); x.lineWidth = u * 0.12; x.strokeStyle = T.accento; x.globalAlpha = 0.6; x.stroke(); x.globalAlpha = 1;
+    if (!casa) { x.beginPath(); p({ type: 'Sphere' }); x.lineWidth = u * 0.12; x.strokeStyle = T.accento; x.globalAlpha = 0.6; x.stroke(); x.globalAlpha = 1; }
 
     dati.posti.forEach((q) => {
       const xy = proj([q.lon, q.lat]);
@@ -1539,11 +1559,16 @@
       x.beginPath(); x.arc(xy[0], xy[1], u * 0.24, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill();
       x.lineWidth = u * 0.08; x.strokeStyle = T.spillo; x.stroke();
     });
+    if (casa) {
+      x.restore();
+      x.beginPath(); x.rect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
+      x.lineWidth = u * 0.12; x.strokeStyle = T.accento; x.globalAlpha = 0.6; x.stroke(); x.globalAlpha = 1;
+    }
 
     // Elenco dei paesi grattati
     const chiavi = Object.keys(dati.paesi).sort((a, b) => String(dati.paesi[a].data).localeCompare(String(dati.paesi[b].data)) || info(a).n.localeCompare(info(b).n, 'it'));
     x.fillStyle = T.accento;
-    x.font = `600 ${u * 1.4}px ${SANS}`;
+    x.font = `600 ${u * 1.4}px ${SANS_P}`;
     x.fillText(chiavi.length ? 'PAESI GRATTATI' : 'PRONTO DA GRATTARE', L.x, L.y);
     let fs = u * (laterale ? 2.1 : 1.9);
     let colonne;
@@ -1555,17 +1580,18 @@
       if (colonne * righe >= chiavi.length || fs < u * 1.1) break;
       fs *= 0.92;
     }
-    x.font = `${fs}px ${SANS}`;
+    x.font = `${fs}px ${SANS_P}`;
     const capienza = colonne * righe;
     const posizione = (i) => [L.x + Math.floor(i / righe) * larghezzaColonna(), L.y + u * 2.8 + (i % righe) * fs * 1.55];
     chiavi.slice(0, chiavi.length > capienza ? capienza - 1 : capienza).forEach((k, i) => {
       const [tx, ty] = posizione(i);
       const anno = (dati.paesi[k].data || '').slice(0, 4);
       x.fillStyle = T.testo;
-      x.fillText(`${info(k).f} ${info(k).n}`, tx, ty);
-      let lw = x.measureText(`${info(k).f} ${info(k).n} `).width;
+      const voce = pulito(`${info(k).f} ${info(k).n}`);
+      x.fillText(voce, tx, ty);
+      let lw = x.measureText(voce + ' ').width;
       if (anno) { x.fillStyle = T.muto; x.fillText(anno, tx + lw, ty); lw += x.measureText(anno + ' ').width; }
-      if (volteDi(k) > 1) { x.fillStyle = tinteDi(aspettoPaese(k))[1]; x.fillText('×' + volteDi(k), tx + lw, ty); lw += x.measureText('×' + volteDi(k) + ' ').width; }
+      if (volteDi(k) > 1) { x.fillStyle = tinteDi(aspettoPaese(k))[tema === 'carta' ? 2 : 1]; x.fillText('×' + volteDi(k), tx + lw, ty); lw += x.measureText('×' + volteDi(k) + ' ').width; }
       const rs = regioniDi(k);
       if (rs) { x.fillStyle = T.muto; x.fillText(`· ${rs.filter((f) => dati.regioni[f.key]).length}/${rs.length}`, tx + lw, ty); }
     });
@@ -1579,7 +1605,7 @@
     // Legenda delle visite
     if (chiavi.length) {
       const q = u * 1.3, passo = u * 4.2;
-      x.font = `600 ${u * 1.2}px ${SANS}`;
+      x.font = `600 ${u * 1.2}px ${SANS_P}`;
       const tit = 'VOLTE';
       const larg = x.measureText(tit).width + u * 1.2 + passo * VOLTE.length;
       let lx = laterale ? L.x : L.x + L.w - larg;
@@ -1590,7 +1616,7 @@
         x.beginPath();
         if (x.roundRect) x.roundRect(lx, ly - q, q * 1.3, q * 1.3, q * 0.3); else x.rect(lx, ly - q, q * 1.3, q * 1.3);
         x.fillStyle = sfumaturaCanvas(x, [[lx, ly - q], [lx + q * 1.3, ly + q * 0.3]], i); x.fill();
-        x.fillStyle = T.testo; x.font = `${u * 1.3}px ${SANS}`;
+        x.fillStyle = T.testo; x.font = `${u * 1.3}px ${SANS_P}`;
         x.fillText(ETICHETTE_VOLTE[i], lx + q * 1.3 + u * 0.5, ly);
         lx += passo;
       });
@@ -1598,26 +1624,169 @@
 
     x.textAlign = 'right';
     x.fillStyle = T.muto;
-    x.font = `${u * 1.2}px ${SANS}`;
+    x.font = `${u * 1.2}px ${SANS_P}`;
     x.fillText('Aggiornato al ' + new Date().toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }), w - m, h - m * 0.55);
     x.textAlign = 'left';
-    return c;
+    return c || x;
+  }
+  // Centra la proiezione sul baricentro dei posti, con lo zoom che li comprende tutti (come la home)
+  function centraSuiViaggi(proj, a, u) {
+    let pts = dati.posti.map((q) => proj([q.lon, q.lat])).filter(Boolean);
+    if (!pts.length) { const pg = GV.geoPath(proj); pts = Object.keys(dati.paesi).map((k) => principale(k)).filter(Boolean).map((f) => pg.centroid(f)); }
+    if (!pts.length) return false;
+    const cx = pts.reduce((t, q) => t + q[0], 0) / pts.length;
+    const cy = pts.reduce((t, q) => t + q[1], 0) / pts.length;
+    const dx = Math.max(0.5, ...pts.map((q) => Math.abs(q[0] - cx)));
+    const dy = Math.max(0.5, ...pts.map((q) => Math.abs(q[1] - cy)));
+    const pad = u * 6;
+    const k = Math.max(1, Math.min(14, ((a.x1 - a.x0) / 2 - pad) / dx, ((a.y1 - a.y0) / 2 - pad) / dy));
+    const [tx, ty] = proj.translate();
+    const acx = (a.x0 + a.x1) / 2, acy = (a.y0 + a.y1) / 2;
+    proj.scale(proj.scale() * k).translate([acx - k * (cx - tx), acy - k * (cy - ty)]);
+    return k > 1.01;
   }
 
   function aggiornaAnteprima() {
     const [fw, fh] = FORMATI[$('po-formato').value] || FORMATI.a4;
     const scala = 900 / Math.max(fw, fh);
-    const c = disegnaPoster(Math.round(fw * scala), Math.round(fh * scala), $('po-tema').value, $('po-titolo').value || titoloPredefinito());
+    const c = disegnaPoster(Math.round(fw * scala), Math.round(fh * scala), $('po-tema').value, $('po-titolo').value || titoloPredefinito(), { inquadratura: $('po-inquadratura').value });
     $('po-anteprima').src = c.toDataURL('image/jpeg', 0.85);
   }
   function posterPieno(formato) {
     const [fw, fh] = FORMATI[formato] || FORMATI.a4;
-    return disegnaPoster(fw, fh, $('po-tema').value, $('po-titolo').value || titoloPredefinito());
+    return disegnaPoster(fw, fh, $('po-tema').value, $('po-titolo').value || titoloPredefinito(), { inquadratura: $('po-inquadratura').value });
   }
+  // Una «tela» che al posto dei pixel scrive SVG: basta per i comandi usati dal poster
+  class TelaSvg {
+    constructor(w, h) {
+      this.w = w; this.h = h;
+      this.parti = []; this.defs = []; this.n = 0; this.d = ''; this.pila = [];
+      Object.assign(this, { fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, font: '10px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', lineJoin: 'miter', clipId: null });
+      this.misura = document.createElement('canvas').getContext('2d');
+    }
+    static f(v) { return Math.round(v * 100) / 100; }
+    static esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    static colore(c) {
+      const m = /^rgba?\(([^)]+)\)$/.exec(String(c).trim());
+      if (!m) return { c: String(c), a: 1 };
+      const v = m[1].split(',').map((t) => parseFloat(t));
+      return { c: `rgb(${v[0]},${v[1]},${v[2]})`, a: v.length > 3 ? v[3] : 1 };
+    }
+    save() { this.pila.push({ fillStyle: this.fillStyle, strokeStyle: this.strokeStyle, lineWidth: this.lineWidth, globalAlpha: this.globalAlpha, font: this.font, textAlign: this.textAlign, textBaseline: this.textBaseline, lineJoin: this.lineJoin, clipId: this.clipId }); }
+    restore() { const s = this.pila.pop(); if (s) Object.assign(this, s); }
+    beginPath() { this.d = ''; }
+    moveTo(x, y) { this.d += `M${TelaSvg.f(x)},${TelaSvg.f(y)}`; }
+    lineTo(x, y) { this.d += `L${TelaSvg.f(x)},${TelaSvg.f(y)}`; }
+    closePath() { this.d += 'Z'; }
+    rect(x, y, w, h) { this.d += `M${TelaSvg.f(x)},${TelaSvg.f(y)}h${TelaSvg.f(w)}v${TelaSvg.f(h)}h${TelaSvg.f(-w)}Z`; }
+    arc(x, y, r, a0, a1) {
+      const f = TelaSvg.f;
+      const sx = x + r * Math.cos(a0), sy = y + r * Math.sin(a0);
+      this.d += (this.d ? 'L' : 'M') + `${f(sx)},${f(sy)}`;
+      if (Math.abs(a1 - a0) >= Math.PI * 2 - 1e-6) {
+        const ox = x - r * Math.cos(a0), oy = y - r * Math.sin(a0);
+        this.d += `A${f(r)},${f(r)} 0 1 1 ${f(ox)},${f(oy)}A${f(r)},${f(r)} 0 1 1 ${f(sx)},${f(sy)}`;
+      } else {
+        const ex = x + r * Math.cos(a1), ey = y + r * Math.sin(a1);
+        this.d += `A${f(r)},${f(r)} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${f(ex)},${f(ey)}`;
+      }
+    }
+    createLinearGradient(x0, y0, x1, y1) { return { tipo: 'lin', g: [x0, y0, x1, y1], stop: [], addColorStop(o, c) { this.stop.push([o, c]); } }; }
+    createRadialGradient(x0, y0, r0, x1, y1, r1) { return { tipo: 'rad', g: [x0, y0, x1, y1, r1], stop: [], addColorStop(o, c) { this.stop.push([o, c]); } }; }
+    createPattern() { return null; }
+    vernice(v) {
+      if (!v || typeof v === 'string') { const c = TelaSvg.colore(v || 'none'); return { attr: c.c, a: c.a }; }
+      if (!v.id) {
+        v.id = 'g' + ++this.n;
+        const f = TelaSvg.f;
+        const stop = v.stop.map(([o, c]) => { const k = TelaSvg.colore(c); return `<stop offset="${f(o)}" stop-color="${k.c}"${k.a < 1 ? ` stop-opacity="${k.a}"` : ''}/>`; }).join('');
+        this.defs.push(v.tipo === 'lin'
+          ? `<linearGradient id="${v.id}" gradientUnits="userSpaceOnUse" x1="${f(v.g[0])}" y1="${f(v.g[1])}" x2="${f(v.g[2])}" y2="${f(v.g[3])}">${stop}</linearGradient>`
+          : `<radialGradient id="${v.id}" gradientUnits="userSpaceOnUse" cx="${f(v.g[2])}" cy="${f(v.g[3])}" r="${f(v.g[4])}" fx="${f(v.g[0])}" fy="${f(v.g[1])}">${stop}</radialGradient>`);
+      }
+      return { attr: `url(#${v.id})`, a: 1 };
+    }
+    comuni() { return (this.globalAlpha < 1 ? ` opacity="${TelaSvg.f(this.globalAlpha)}"` : '') + (this.clipId ? ` clip-path="url(#${this.clipId})"` : ''); }
+    fill() {
+      if (!this.d) return;
+      const v = this.vernice(this.fillStyle);
+      this.parti.push(`<path d="${this.d}" fill="${v.attr}"${v.a < 1 ? ` fill-opacity="${v.a}"` : ''}${this.comuni()}/>`);
+    }
+    stroke() {
+      if (!this.d) return;
+      const v = this.vernice(this.strokeStyle);
+      this.parti.push(`<path d="${this.d}" fill="none" stroke="${v.attr}"${v.a < 1 ? ` stroke-opacity="${v.a}"` : ''} stroke-width="${TelaSvg.f(this.lineWidth)}" stroke-linejoin="round" stroke-linecap="round"${this.comuni()}/>`);
+    }
+    fillRect(x, y, w, h) { const d = this.d; this.d = ''; this.rect(x, y, w, h); this.fill(); this.d = d; }
+    clip() {
+      const id = 'c' + ++this.n;
+      this.defs.push(`<clipPath id="${id}"><path d="${this.d}"/></clipPath>`);
+      this.clipId = id;
+    }
+    measureText(t) { this.misura.font = this.font; return this.misura.measureText(t); }
+    fillText(t, x, y) {
+      const m = /^\s*(italic\s+)?(?:(\d{3}|bold)\s+)?([\d.]+)px\s+(.+)$/.exec(this.font) || [];
+      const v = this.vernice(this.fillStyle);
+      const anc = this.textAlign === 'center' ? 'middle' : this.textAlign === 'right' || this.textAlign === 'end' ? 'end' : 'start';
+      const fam = TelaSvg.esc(m[4] || 'sans-serif');
+      this.parti.push(`<text x="${TelaSvg.f(x)}" y="${TelaSvg.f(y)}" font-family="${fam}" font-size="${TelaSvg.f(parseFloat(m[3] || 10))}"${m[2] ? ` font-weight="${m[2]}"` : ''}${m[1] ? ' font-style="italic"' : ''} text-anchor="${anc}" fill="${v.attr}"${v.a < 1 ? ` fill-opacity="${v.a}"` : ''}${this.comuni()}>${TelaSvg.esc(t)}</text>`);
+    }
+    setTransform() {}
+    toString(wmm, hmm) {
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${wmm}mm" height="${hmm}mm" viewBox="0 0 ${this.w} ${this.h}"><defs>${this.defs.join('')}</defs>${this.parti.join('')}</svg>`;
+    }
+  }
+  // Stampe grandi: SVG vettoriale e PDF (le librerie per il PDF si caricano solo quando servono)
+  let stampaPronta = null;
+  function caricaStampa() {
+    if (!stampaPronta) {
+      stampaPronta = new Promise((ok, ko) => {
+        const sc = document.createElement('script');
+        sc.src = 'stampa.js';
+        sc.onload = () => ok(window.GVS);
+        sc.onerror = () => { stampaPronta = null; ko(new Error('Non riesco a caricare il modulo di stampa')); };
+        document.head.append(sc);
+      });
+    }
+    return stampaPronta;
+  }
+  function posterVettoriale(formato) {
+    const [wmm, hmm] = mmDi(formato);
+    const w = Math.round(wmm * 4), h = Math.round(hmm * 4); // 4 unità per millimetro
+    const ctx = new TelaSvg(w, h);
+    disegnaPoster(w, h, $('po-tema').value, $('po-titolo').value || titoloPredefinito(), { ctx, inquadratura: $('po-inquadratura').value });
+    return { testo: ctx.toString(wmm, hmm), wmm, hmm };
+  }
+  const nomeStampa = (f, est) => `gratta-e-viaggia-${f}-${$('po-inquadratura').value}-${oggi()}.${est}`;
+  async function scaricaVettoriale(tipo) {
+    const formato = $('po-formato').value;
+    toast(tipo === 'pdf' ? 'Preparo il PDF per la stampa…' : 'Preparo il file vettoriale…', 6000);
+    try {
+      const { testo, wmm, hmm } = posterVettoriale(formato);
+      if (tipo === 'svg') {
+        scarica(new File(['<?xml version="1.0" encoding="UTF-8"?>\n' + testo], nomeStampa(formato, 'svg'), { type: 'image/svg+xml' }));
+        return;
+      }
+      const S = await caricaStampa();
+      const el = new DOMParser().parseFromString(testo, 'image/svg+xml').documentElement;
+      const doc = new S.jsPDF({ orientation: wmm > hmm ? 'landscape' : 'portrait', unit: 'mm', format: [wmm, hmm], compress: true });
+      const scatola = document.createElement('div');
+      scatola.style.cssText = 'position:fixed;left:-100000px;top:0;width:1px;height:1px;overflow:hidden';
+      scatola.append(el);
+      document.body.append(scatola);
+      try { await doc.svg(el, { x: 0, y: 0, width: wmm, height: hmm }); } finally { scatola.remove(); }
+      doc.setProperties({ title: $('po-titolo').value || titoloPredefinito(), creator: 'Gratta & Viaggia' });
+      scarica(new File([doc.output('blob')], nomeStampa(formato, 'pdf'), { type: 'application/pdf' }));
+    } catch (e) {
+      toast('Non sono riuscito a preparare il file: ' + (e && e.message ? e.message : e), 5000);
+    }
+  }
+  $('po-svg').addEventListener('click', () => scaricaVettoriale('svg'));
+  $('po-pdf').addEventListener('click', () => scaricaVettoriale('pdf'));
   // Ricorda l'ultimo formato scelto
   try { const f = localStorage.getItem('gev.formato'); if (f && FORMATI[f]) $('po-formato').value = f; } catch (e) {}
   const nomeFile = (formato) => `gratta-e-viaggia-${formato}-${oggi()}.png`;
-  const chiavePoster = () => [$('po-formato').value, $('po-tema').value, $('po-titolo').value || titoloPredefinito(), dati.aggiornato || ''].join('|');
+  const chiavePoster = () => [$('po-formato').value, $('po-inquadratura').value, $('po-tema').value, $('po-titolo').value || titoloPredefinito(), dati.aggiornato || ''].join('|');
   // Condivisione (telefono → app Frameo): il file va preparato prima del tocco,
   // perché il foglio di condivisione si apre solo subito dopo il gesto.
   const puoCondividere = (() => {
@@ -1636,7 +1805,9 @@
   function aggiornaTutto() { aggiornaAnteprima(); pronto = null; preparaFile(); }
   const regioniPronte = () => Promise.all(Object.keys(dati.paesi).map(caricaRegioni));
   $('btn-poster').addEventListener('click', () => { $('po-titolo').value = titoloPredefinito(); apri('f-poster'); regioniPronte().then(() => setTimeout(aggiornaTutto, 30)); });
-  ['po-tema', 'po-formato'].forEach((id) => $(id).addEventListener('change', aggiornaTutto));
+  ['po-tema', 'po-formato', 'po-inquadratura'].forEach((id) => $(id).addEventListener('change', aggiornaTutto));
+  try { const q = localStorage.getItem('gev.inquadratura'); if (q) $('po-inquadratura').value = q; } catch (e) { /* niente */ }
+  $('po-inquadratura').addEventListener('change', () => { try { localStorage.setItem('gev.inquadratura', $('po-inquadratura').value); } catch (e) { /* niente */ } });
   $('po-formato').addEventListener('change', () => { try { localStorage.setItem('gev.formato', $('po-formato').value); } catch (e) {} });
   $('po-titolo').addEventListener('input', () => { clearTimeout(timerCerca); timerCerca = setTimeout(aggiornaTutto, 300); });
   async function condividi(file) {
@@ -1936,7 +2107,8 @@
     const D = datiSocial(bersaglio);
     const modo = opz.sfondo || 'tema';
     const foto = modo === 'foto' ? opz.foto : null;
-    const ombra = modo !== 'tema';
+    const ombra = modo === 'foto' || modo === 'trasparente';
+    const verde = modo === 'verde';
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const x = c.getContext('2d');
@@ -2026,6 +2198,7 @@
       x.setTransform(1, 0, 0, 1, 0, 0);
       x.globalAlpha = 1;
       if (modo === 'trasparente') x.clearRect(0, 0, w, h);
+      else if (verde) { x.fillStyle = '#00b140'; x.fillRect(0, 0, w, h); }
       else if (foto) fondoFoto(t);
       else { x.fillStyle = sfondo; x.fillRect(0, 0, w, h); }
       const ingresso = facile(t / T1);
@@ -2052,7 +2225,7 @@
       const dopo = facile((t - T3) / 0.8);
       x.save();
       if (ombra) { x.shadowColor = 'rgba(0,0,0,0.65)'; x.shadowBlur = S * 0.035; x.shadowOffsetY = S * 0.01; x.fillStyle = riempi; x.fill(forma); }
-      x.shadowColor = tinte[1]; x.shadowBlur = S * (0.02 + 0.05 * dopo * (0.75 + 0.25 * Math.sin(t * 3)));
+      if (!verde) { x.shadowColor = tinte[1]; x.shadowBlur = S * (0.02 + 0.05 * dopo * (0.75 + 0.25 * Math.sin(t * 3))); }
       x.fillStyle = riempi; x.fill(forma);
       x.restore();
       x.lineWidth = Math.max(1.5, S * 0.003); x.strokeStyle = 'rgba(255,255,255,0.75)'; x.stroke(forma);
@@ -2182,6 +2355,7 @@
     $('so-scegli').hidden = modo !== 'foto';
     $('so-barra').style.width = '0';
     if (modo === 'foto' && !fotoSocial) { $('so-stato').textContent = 'Scegli una foto del posto: il video ci va sopra.'; return; }
+    $('so-nota-verde').hidden = modo !== 'verde';
     $('so-stato').textContent = modo === 'trasparente' ? 'Preparo l\'adesivo…' : 'Preparo il video…';
     try {
       await caricaRegioni(bersaglioSocial.k);
@@ -2436,5 +2610,5 @@
   if (CORNICE) avviaCornice();
 
   // Per i test automatici
-  window.__gev = { stato: () => ({ cfg: cfg && { modo: cfg.modo }, dati, coda: coda.length }), disegnaPoster, rivela: () => rivela(), apriGratta, apriPaese, apriRegione, apriGrattaRegione, caricaRegioni, regioneDi, apriSottomappa, toccaPaese, importa: (d) => cambia({ t: 'unisci', dati: d }), creaVideo, preparaGiro, video: () => videoPronto, apriSocial, social: () => socialPronto, preparaSocial };
+  window.__gev = { stato: () => ({ cfg: cfg && { modo: cfg.modo }, dati, coda: coda.length }), disegnaPoster, rivela: () => rivela(), apriGratta, apriPaese, apriRegione, apriGrattaRegione, caricaRegioni, regioneDi, apriSottomappa, toccaPaese, importa: (d) => cambia({ t: 'unisci', dati: d }), creaVideo, preparaGiro, video: () => videoPronto, posterVettoriale, disegnaPoster, apriSocial, social: () => socialPronto, preparaSocial };
 })();

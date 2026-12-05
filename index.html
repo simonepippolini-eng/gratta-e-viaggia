@@ -236,15 +236,34 @@
       </label>
       <label>Formato
         <select id="po-formato">
-          <option value="frameo">Cornice Frameo 10,1″ (16:10)</option>
-          <option value="frameov">Cornice Frameo verticale</option>
-          <option value="a4">Stampa A4 orizzontale (300 dpi)</option>
-          <option value="a3">Stampa A3 orizzontale (250 dpi)</option>
-          <option value="a4v">Stampa A4 verticale (300 dpi)</option>
-          <option value="frame">Cornice 16:9 / Frameo 15,6″ (1920×1080)</option>
-          <option value="frame4k">Cornice digitale 4K (3840×2160)</option>
-          <option value="framev">Cornice verticale (1080×1920)</option>
-          <option value="quadro">Quadrato (2160×2160)</option>
+          <optgroup label="Cornice digitale">
+            <option value="frameo">Cornice Frameo 10,1″ (16:10)</option>
+            <option value="frameov">Cornice Frameo verticale</option>
+            <option value="frame">Cornice 16:9 / Frameo 15,6″ (1920×1080)</option>
+            <option value="frame4k">Cornice digitale 4K (3840×2160)</option>
+            <option value="framev">Cornice verticale (1080×1920)</option>
+            <option value="quadro">Quadrato (2160×2160)</option>
+          </optgroup>
+          <optgroup label="Stampa">
+            <option value="a4">A4 orizzontale</option>
+            <option value="a4v">A4 verticale</option>
+            <option value="a3">A3 orizzontale</option>
+            <option value="a2">A2 orizzontale</option>
+            <option value="a1">A1 orizzontale</option>
+            <option value="a1v">A1 verticale</option>
+            <option value="a0">A0 orizzontale</option>
+          </optgroup>
+          <optgroup label="Quadro">
+            <option value="q5070">Quadro 70×50 cm</option>
+            <option value="q70100">Quadro 100×70 cm</option>
+            <option value="q70100v">Quadro 70×100 cm verticale</option>
+          </optgroup>
+        </select>
+      </label>
+      <label>Inquadratura
+        <select id="po-inquadratura">
+          <option value="mondo">Tutto il mondo</option>
+          <option value="casa">Dove sono stato (come all'apertura)</option>
         </select>
       </label>
     </div>
@@ -254,6 +273,11 @@
       <button class="primario" id="po-scarica">Scarica l'immagine</button>
       <button class="secondario" id="po-stampa">Stampa</button>
     </div>
+    <div class="riga-btn">
+      <button class="secondario" id="po-pdf">PDF per la stampa</button>
+      <button class="secondario" id="po-svg">Vettoriale SVG</button>
+    </div>
+    <p class="piccolo muted">Per i quadri grandi (A1, A0, 70×100) usa il PDF o l'SVG: sono vettoriali, nitidi a qualsiasi misura, con le dimensioni giuste in millimetri.</p>
     <div class="video-box">
       <h3>Video per la cornice</h3>
       <p class="piccolo muted">Il giro della modalità cornice, salvato come video MP4 da mandare a Frameo.</p>
@@ -305,10 +329,12 @@
           <option value="tema">Scuro</option>
           <option value="foto">Una tua foto del posto</option>
           <option value="trasparente">Trasparente: adesivo PNG</option>
+          <option value="verde">Verde per il chroma key (video)</option>
         </select>
       </label>
       <button type="button" class="secondario" id="so-scegli" hidden>Scegli la foto…</button>
       <input type="file" id="so-foto" accept="image/*" hidden>
+      <p class="piccolo muted" id="so-nota-verde" hidden>Mettilo sopra il tuo video o la tua foto in CapCut, InShot o un altro editor e togli il verde con «Chroma key» (o «Rimuovi sfondo»).</p>
     </div>
     <div class="progresso"><div id="so-barra"></div></div>
     <p class="piccolo muted" id="so-stato"></p>

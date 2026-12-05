@@ -10,12 +10,12 @@ La mappa del mondo da grattare, con i posti visitati.
 - La mappa del mondo mostra i paesi, colorati per numero di visite. Toccando un paese grattato si apre la sua mappa: le regioni d'argento da grattare (in Italia le 20 regioni, in Ungheria le contee e Budapest, negli Stati Uniti gli stati…), con i nomi e i segnaposto.
 - Dopo una grattata ti chiede che posto hai visitato, mette il segnaposto e ti fa grattare la sua regione.
 - Il metallo dice quante volte ci sei stato: 1 titanio, 2 acciaio, 3 argento, 4 oro bianco, da 5 in su platino (paese «masterato»). Ogni anno senza visite il metallo perde lucentezza come l'argenteria in vetrina e diventa un dorato sporco, con le macchie della patina; dopo 5 anni è ossidato. Il platino non si ossida. Un viaggio nuovo lo fa tornare lucido.
-- Dopo ogni grattata (o dalla scheda di un paese o di una regione) crei un video verticale da condividere: la moneta che gratta l'oro, il paese che compare, la data e i posti. Lo sfondo può essere scuro, una tua foto del posto, oppure trasparente: un adesivo PNG da incollare sopra una foto nelle storie, come quelli di Strava.
+- Dopo ogni grattata (o dalla scheda di un paese o di una regione) crei un video verticale da condividere: la moneta che gratta l'oro, il paese che compare, la data e i posti. Lo sfondo può essere scuro, una tua foto del posto, oppure trasparente: un adesivo PNG da incollare sopra una foto nelle storie, come quelli di Strava. Per montarlo come video sopra un tuo video c'è lo sfondo verde da togliere con il chroma key.
 - Lo sfondo si sceglie nelle impostazioni: nero, blu notte o grafite.
 - All'apertura la mappa è centrata sui posti che hai visitato; ⤢ ti porta lì o a tutto il mondo.
 - Con «Posto» cerchi una città o un monumento, oppure usi la tua posizione.
 - Nel diario trovi i viaggi, i posti e i paesi grattati, con le date e le note.
-- Con «Poster» scarichi un'immagine da stampare (A4 o A3) o per una cornice digitale (Frameo 16:10, 16:9, 4K, verticale) e, dal telefono, la mandi direttamente all'app Frameo.
+- Con «Poster» scegli l'inquadratura (tutto il mondo oppure solo la zona dei tuoi viaggi, come all'apertura) e scarichi un'immagine, oppure un PDF o un SVG vettoriali per stampare quadri grandi (A2, A1, A0, 50×70, 70×100), nitidi a qualsiasi misura. Ci sono anche i formati o per una cornice digitale (Frameo 16:10, 16:9, 4K, verticale) e, dal telefono, la mandi direttamente all'app Frameo.
 - Sempre da «Poster» crei un video MP4 del giro sulla mappa (15 secondi per Frameo gratis, fino a 2 minuti con Frameo+).
 - Se la cornice ha un browser, apri il sito con `#cornice` alla fine dell'indirizzo: mappa a schermo intero che gira da sola e si aggiorna ogni mezz'ora. Tocca lo schermo per uscire.
 - Si può installare come app: dal telefono «Aggiungi a schermata Home», dal computer l'icona di installazione nella barra degli indirizzi. Funziona anche offline e salva appena torna la rete.
