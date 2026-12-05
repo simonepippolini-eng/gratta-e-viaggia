@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://nominatim.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b1a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Gratta &amp; Viaggia</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <img src="icon.svg" alt="" width="28" height="28">
+    <div>
+      <div class="brand-name">Gratta <span>&amp;</span> Viaggia</div>
+      <div class="brand-sub" id="sync-stato">—</div>
+    </div>
+  </div>
+  <div class="stats" id="stats">
+    <div class="stat"><b id="st-paesi">0</b><span>paesi</span></div>
+    <div class="stat"><b id="st-mondo">0%</b><span>mondo</span></div>
+    <div class="stat"><b id="st-continenti">0/7</b><span>continenti</span></div>
+    <div class="stat"><b id="st-posti">0</b><span>posti</span></div>
+  </div>
+</header>
+
+<main id="mappa-wrap">
+  <svg id="mappa" role="img" aria-label="Mappa del mondo da grattare"></svg>
+  <div class="hint" id="hint">Tocca un paese dorato per grattarlo</div>
+  <div class="zoom-btns">
+    <button class="tondo" id="zoom-piu" aria-label="Ingrandisci">+</button>
+    <button class="tondo" id="zoom-meno" aria-label="Rimpicciolisci">−</button>
+    <button class="tondo" id="zoom-reset" aria-label="Mostra tutto il mondo">⤢</button>
+  </div>
+  <div class="didascalia" id="didascalia" hidden></div>
+</main>
+
+<nav class="barra">
+  <button id="btn-gratta"><span class="ico">✦</span><span>Gratta</span></button>
+  <button id="btn-posto"><span class="ico">＋</span><span>Posto</span></button>
+  <button id="btn-diario"><span class="ico">☰</span><span>Diario</span></button>
+  <button id="btn-poster"><span class="ico">▣</span><span>Poster</span></button>
+  <button id="btn-impostazioni"><span class="ico">⚙</span><span>Altro</span></button>
+</nav>
+
+<!-- Fogli (pannelli) -->
+<div class="velo" id="velo" hidden></div>
+
+<section class="foglio" id="f-benvenuto" hidden aria-labelledby="t-benvenuto">
+  <div class="foglio-in">
+    <div class="hero-ico"><img src="icon.svg" alt="" width="64" height="64"></div>
+    <h2 id="t-benvenuto">Il tuo mondo, da grattare</h2>
+    <p class="muted">Gratti i paesi che visiti e appunti i posti del cuore. I dati stanno nel tuo repository GitHub privato: senza la tua chiave nessuno li vede.</p>
+    <form id="form-collega" class="campi" autocomplete="off">
+      <label>Proprietario del repository<input id="cfg-owner" value="simonepippolini-eng" spellcheck="false" autocapitalize="off"></label>
+      <label>Repository dei dati (privato)<input id="cfg-repo" value="gratta-e-viaggia-dati" spellcheck="false" autocapitalize="off"></label>
+      <label>Chiave GitHub (token)<input id="cfg-token" type="password" placeholder="github_pat_…" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+      <p class="piccolo">La chiave resta solo su questo dispositivo e serve per leggere e scrivere il file <code>viaggi.json</code>. <a href="#" id="link-guida-token">Come si crea?</a></p>
+      <div class="guida" id="guida-token" hidden>
+        <ol>
+          <li>Apri <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>.</li>
+          <li><b>Token name:</b> Gratta e Viaggia. <b>Expiration:</b> quella che preferisci (anche 1 anno).</li>
+          <li><b>Repository access:</b> «Only select repositories» e scegli <code>gratta-e-viaggia-dati</code>.</li>
+          <li><b>Permissions → Repository permissions → Contents:</b> «Read and write». Nient'altro.</li>
+          <li>Premi <b>Generate token</b>, copia la chiave e incollala qui sopra.</li>
+        </ol>
+      </div>
+      <p class="errore" id="err-collega" hidden></p>
+      <button class="primario" type="submit" id="btn-collega">Collega e apri la mappa</button>
+    </form>
+    <button class="link" id="btn-demo">Prova senza collegare (salva solo su questo dispositivo)</button>
+  </div>
+</section>
+
+<section class="foglio" id="f-gratta" hidden aria-labelledby="t-gratta">
+  <div class="foglio-in">
+    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
+    <p class="occhiello" id="g-occhiello">Gratta per scoprire</p>
+    <h2 id="t-gratta"><span id="g-bandiera"></span> <span id="g-nome"></span></h2>
+    <div class="carta" id="g-carta">
+      <canvas id="g-base"></canvas>
+      <canvas id="g-foil"></canvas>
+      <canvas id="g-fx"></canvas>
+    </div>
+    <div class="progresso"><div id="g-barra"></div></div>
+    <div class="riga-btn" id="g-azioni">
+      <button class="secondario" id="g-tutto">Gratta tutto</button>
+      <button class="link" data-chiudi>Non ora</button>
+    </div>
+    <form class="campi" id="g-form" hidden autocomplete="off">
+      <label>Quando ci sei stato<input type="date" id="g-data" required></label>
+      <label>Una nota (facoltativa)<input id="g-nota" maxlength="140" placeholder="Es. ponte dell'Immacolata"></label>
+      <button class="primario" type="submit">Salva sulla mappa</button>
+    </form>
+  </div>
+</section>
+
+<section class="foglio" id="f-paese" hidden aria-labelledby="t-paese">
+  <div class="foglio-in">
+    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
+    <p class="occhiello" id="p-continente"></p>
+    <h2 id="t-paese"><span id="p-bandiera"></span> <span id="p-nome"></span></h2>
+    <p class="muted" id="p-quando"></p>
+    <ul class="lista" id="p-posti"></ul>
+    <div class="riga-btn">
+      <button class="primario" id="p-aggiungi">Aggiungi un posto qui</button>
+      <button class="link pericolo" id="p-ricopri">Ricopri il paese</button>
+    </div>
+  </div>
+</section>
+
+<section class="foglio" id="f-cerca-paese" hidden aria-labelledby="t-cerca-paese">
+  <div class="foglio-in">
+    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
+    <h2 id="t-cerca-paese">Quale paese gratti?</h2>
+    <input class="cerca" id="cp-q" placeholder="Cerca un paese…" autocomplete="off">
+    <ul class="lista scorre" id="cp-lista"></ul>
+  </div>
+</section>
+
+<section class="foglio" id="f-posto" hidden aria-labelledby="t-posto">
+  <div class="foglio-in">
+    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
+    <h2 id="t-posto">Aggiungi un posto</h2>
+    <div class="riga-cerca">
+      <input class="cerca" id="ps-q" placeholder="Città, monumento, indirizzo…" autocomplete="off">
+      <button class="secondario" id="ps-qui" title="Usa la mia posizione">📍 Qui</button>
+    </div>
+    <ul class="lista scorre" id="ps-risultati"></ul>
+    <form class="campi" id="ps-form" hidden autocomplete="off">
+      <div class="scelto" id="ps-scelto"></div>
+      <label>Nome<input id="ps-nome" maxlength="80" required></label>
+      <label>Data<input type="date" id="ps-data" required></label>
+      <label>Viaggio<input id="ps-viaggio" maxlength="60" placeholder="Es. Budapest, dicembre 2026" list="ps-viaggi"></label>
+      <datalist id="ps-viaggi"></datalist>
+      <label>Nota<textarea id="ps-nota" maxlength="500" rows="3" placeholder="Cosa ti è piaciuto, una foto da rifare…"></textarea></label>
+      <button class="primario" type="submit" id="ps-salva">Salva il posto</button>
+    </form>
+    <p class="piccolo muted">Ricerca con OpenStreetMap (Nominatim).</p>
+  </div>
+</section>
+
+<section class="foglio largo" id="f-diario" hidden aria-labelledby="t-diario">
+  <div class="foglio-in">
+    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
+    <h2 id="t-diario">Il tuo diario</h2>
+    <div class="schede">
+      <button class="scheda attiva" data-scheda="viaggi">Viaggi e posti</button>
+      <button class="scheda" data-scheda="paesi">Paesi grattati</button>
+    </div>
+    <div id="d-viaggi"></div>
+    <div id="d-paesi" hidden></div>
+  </div>
+</section>
+
+<section class="foglio" id="f-poster" hidden aria-labelledby="t-poster">
+  <div class="foglio-in">
+    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
+    <h2 id="t-poster">Poster e cornice</h2>
+    <div class="campi">
+      <label>Titolo<input id="po-titolo" maxlength="40"></label>
+      <label>Stile
+        <select id="po-tema">
+          <option value="notte">Notte e oro</option>
+          <option value="carta">Carta e rame</option>
+        </select>
+      </label>
+      <label>Formato
+        <select id="po-formato">
+          <option value="a4">Stampa A4 orizzontale (300 dpi)</option>
+          <option value="a3">Stampa A3 orizzontale (250 dpi)</option>
+          <option value="a4v">Stampa A4 verticale (300 dpi)</option>
+          <option value="frame">Cornice digitale 16:9 (1920×1080)</option>
+          <option value="frame4k">Cornice digitale 4K (3840×2160)</option>
+          <option value="framev">Cornice verticale (1080×1920)</option>
+          <option value="quadro">Quadrato (2160×2160)</option>
+        </select>
+      </label>
+    </div>
+    <div class="anteprima"><img id="po-anteprima" alt="Anteprima del poster"></div>
+    <div class="riga-btn">
+      <button class="primario" id="po-scarica">Scarica l'immagine</button>
+      <button class="secondario" id="po-stampa">Stampa</button>
+    </div>
+    <p class="piccolo muted">Per la cornice digitale: scarica il formato 16:9 o verticale e caricalo sulla cornice, oppure, se la cornice ha un browser, apri il sito con <code>#cornice</code> alla fine dell'indirizzo: la mappa si aggiorna da sola.</p>
+  </div>
+</section>
+
+<section class="foglio" id="f-altro" hidden aria-labelledby="t-altro">
+  <div class="foglio-in">
+    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
+    <h2 id="t-altro">Impostazioni</h2>
+    <dl class="info" id="a-info"></dl>
+    <div class="campi">
+      <label>Il tuo nome (per il poster)<input id="a-nome" maxlength="30"></label>
+    </div>
+    <div class="colonna-btn">
+      <button class="secondario" id="a-sincronizza">Sincronizza adesso</button>
+      <button class="secondario" id="a-cornice">Apri la modalità cornice</button>
+      <button class="secondario" id="a-esporta">Scarica un backup (JSON)</button>
+      <label class="secondario file-btn">Ripristina da un backup<input type="file" id="a-importa" accept="application/json"></label>
+      <button class="secondario" id="a-collega">Cambia collegamento GitHub</button>
+      <button class="link pericolo" id="a-esci">Togli la chiave da questo dispositivo</button>
+    </div>
+    <p class="piccolo muted">Gratta &amp; Viaggia · mappe Natural Earth · ricerca OpenStreetMap</p>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div id="stampa"></div>
+
+<script src="vendor.js"></script>
+<script src="world.js"></script>
+<script src="paesi.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
