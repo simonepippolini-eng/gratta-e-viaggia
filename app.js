@@ -44,7 +44,7 @@
   const ARGENTO_MAPPA = [[0, '#9ea5af'], [0.38, '#e8ebef'], [0.62, '#cfd4da'], [1, '#8e959f']];
   const RAME = [[0, '#7a4a2a'], [0.15, '#c98a5a'], [0.3, '#f0c9a0'], [0.45, '#a86a3e'], [0.6, '#e0b086'], [0.78, '#8c5532'], [1, '#c98a5a']];
   const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
-  const SANS = '-apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  const SANS = '"Bandiere GEV", -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
   const API = 'https://api.github.com';
   const FILE = 'viaggi.json';
   const LS = { cfg: 'gev.cfg', dati: 'gev.dati', sha: 'gev.sha', coda: 'gev.coda', viaggio: 'gev.viaggio' };
@@ -103,10 +103,11 @@
   const anniDa = (d) => (d ? (Date.now() - new Date(d + 'T12:00:00').getTime()) / (365.25 * 864e5) : 0);
   const ossidoDa = (d) => (d ? Math.max(0, Math.min(5, Math.floor(anniDa(d)))) : 0);
   const piuRecente = (...l) => l.filter(Boolean).sort().pop() || '';
-  const ultimaPaese = (k) => piuRecente(
+  const oggiIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const ultimaPaese = (k) => (k && k === dati.casa ? oggiIso() : piuRecente(
     dati.paesi[k] && dati.paesi[k].data, dati.paesi[k] && dati.paesi[k].ultima,
     ...Object.values(dati.regioni).filter((x) => x.p === k).flatMap((x) => [x.data, x.ultima]),
-    ...dati.posti.filter((p) => p.paese === k).map((p) => p.data));
+    ...dati.posti.filter((p) => p.paese === k).map((p) => p.data)));
   const ultimaRegione = (r) => piuRecente(
     dati.regioni[r] && dati.regioni[r].data, dati.regioni[r] && dati.regioni[r].ultima,
     ...dati.posti.filter((p) => regioneDiPosto(p) === r).map((p) => p.data));
@@ -158,6 +159,399 @@
   const infoRegione = (r) => REG.perChiave.get(r);
   const nomeRegione = (r) => { const f = REG.perChiave.get(r); return f ? f.nome : (dati.regioni[r] && dati.regioni[r].n) || r; };
   const volteR = (r) => Math.max(1, (dati.regioni[r] && dati.regioni[r].volte) || 1);
+
+  // ---------- Dettagli della mappa: fiumi, laghi, monti, strade, fusi orari, mari ----------
+  // Come le mappe online: pochi dettagli quando guardi il mondo, sempre di più avvicinandoti.
+  // La «densità» è in pixel per grado: dipende dallo zoom e dalla grandezza dello schermo.
+  const DET = { pronto: null, m: null, cont: new Map(), dati: {} };
+  const OCEANI = [['Oceano Atlantico', -40, 31], ['Oceano Atlantico', -17, -24], ['Oceano Pacifico', -148, 16], ['Oceano Pacifico', -122, -30], ['Oceano Indiano', 80, -22], ['Mar Glaciale Artico', 150, 80]];
+  const CORREZIONI_NOMI = { 'Appennino ligure': 'Appennini', 'Cordillera Blanca': 'Cordigliera Centrale', 'Monte Libano': 'Monti del Libano' };
+  const PARALLELI_NOTEVOLI = [0, 23.44, -23.44, 66.56, -66.56];
+  const conCella = (feats) => feats.map((f) => {
+    const [[x0, y0], [x1, y1]] = GV.geoBounds(f);
+    const cx = x1 < x0 ? x0 : (x0 + x1) / 2;
+    f.cella = Math.floor((cx + 180) / 12) + ':' + Math.floor(((y0 + y1) / 2 + 90) / 12);
+    return f;
+  });
+  function caricaDettagli() {
+    if (!DET.pronto) {
+      DET.pronto = fetch('dettagli.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))).then((t) => {
+        const fe = (n) => (t.objects[n] ? GV.feature(t, t.objects[n]).features.filter((f) => f.geometry) : []);
+        const fusi = fe('fusi_linee');
+        DET.m = {
+          fiumi: conCella(fe('fiumi')), laghi: conCella(fe('laghi')), monti: fe('monti'),
+          vette: fe('vette').filter((f) => f.properties.n),
+          fusi: { type: 'MultiLineString', coordinates: fusi.flatMap((f) => (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates)) },
+          mari: fe('mari_p').filter((f) => f.properties.n && !f.properties.o),
+          catene: fe('monti_p').filter((f) => f.properties.n && f.properties.r <= 3).map((f) => { f.properties.n = CORREZIONI_NOMI[f.properties.n] || f.properties.n; return f; }),
+          continenti: t.continenti || {},
+        };
+        return DET.m;
+      }).catch(() => { DET.pronto = null; return null; });
+    }
+    return DET.pronto;
+  }
+  function caricaDettagliCont(c) {
+    if (!DET.cont.has(c)) {
+      const pr = fetch(`dettagli-${c}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))).then((t) => {
+        const fe = (n) => (t.objects[n] ? conCella(GV.feature(t, t.objects[n]).features.filter((f) => f.geometry)) : []);
+        DET.dati[c] = { strade: fe('strade'), fiumi: fe('fiumi'), laghi: fe('laghi') };
+        return c;
+      }).catch(() => { DET.cont.delete(c); return null; });
+      DET.cont.set(c, pr);
+    }
+    return DET.cont.get(c);
+  }
+  // continenti i cui dettagli toccano il riquadro [lon0, lat0, lon1, lat1]
+  function continentiIn(b) {
+    if (!DET.m || !b) return [];
+    return Object.entries(DET.m.continenti)
+      .filter(([, [[x0, y0], [x1, y1]]]) => !(x1 < b[0] || x0 > b[2] || y1 < b[1] || y0 > b[3]))
+      .map(([c]) => c);
+  }
+  // riquadro geografico visibile, campionando i punti dello schermo
+  function riquadroGeo(proj, x0, y0, x1, y1) {
+    let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+    for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) {
+      const g = proj.invert([x0 + (x1 - x0) * i / 6, y0 + (y1 - y0) * j / 6]);
+      if (!g || !isFinite(g[0]) || !isFinite(g[1]) || Math.abs(g[0]) > 180.01 || Math.abs(g[1]) > 90.01) continue;
+      a = Math.min(a, g[0]); b = Math.min(b, g[1]); c = Math.max(c, g[0]); d = Math.max(d, g[1]);
+    }
+    return a <= c ? [a - 2, b - 2, c + 2, d + 2] : null;
+  }
+  // Quanti dettagli mostrare: valori massimi di «scalerank» (-1 = niente)
+  const LIV = {
+    reticolo: (p) => (p < 3 ? 30 : p < 12 ? 10 : p < 40 ? 5 : 2),
+    fiumi50: (p) => (p >= 24 ? -1 : p < 2 ? 1 : p < 4 ? 3 : p < 8 ? 4 : p < 14 ? 5 : 6),
+    fiumi10: (p) => (p < 24 ? -1 : p < 50 ? 7 : p < 100 ? 8 : 12),
+    laghi50: (p) => (p >= 24 ? -1 : p < 3 ? 1 : p < 8 ? 3 : 4),
+    laghi10: (p) => (p < 24 ? -1 : p < 60 ? 6 : 8),
+    monti: (p) => (p < 1.6 || p >= 140 ? -1 : p < 4 ? 2 : p < 8 ? 3 : p < 16 ? 4 : 5),
+    vette: (p) => (p < 10 ? -1 : p < 25 ? 3 : 5),
+    strade1: (p) => (p < 22 ? -1 : p < 40 ? 3 : p < 70 ? 5 : p < 120 ? 7 : 12),
+    strade2: (p) => (p < 45 ? -1 : p < 90 ? 6 : 12),
+  };
+  const finestraMare = (r) => [[6, 60], [10, 90], [16, 160], [26, 300], [42, 600]][Math.min(5, Math.max(1, r)) - 1];
+  const finestraCatena = (r) => [[7, 40], [12, 60], [20, 90]][Math.min(3, Math.max(1, r)) - 1];
+  const finestraVetta = (r) => (r <= 2 ? [32, 1e9] : [64, 1e9]);
+  const testoFuso = (z) => (z === 0 ? 'UTC' : (z > 0 ? '+' : '−') + Math.abs(z));
+  // tutte le scritte, con dove e quando compaiono
+  function etichetteDettagli(opz) {
+    const m = DET.m;
+    const l = [];
+    if (opz.oceani !== false) OCEANI.forEach(([n, lon, lat]) => l.push({ t: 'oceano', n: n.toUpperCase(), ll: [lon, lat], f: [0, 9], peso: 0 }));
+    if (opz.mari !== false) m.mari.forEach((f) => l.push({ t: 'mare', n: f.properties.n, ll: f.geometry.coordinates, f: finestraMare(f.properties.r), peso: f.properties.r }));
+    if (opz.catene !== false) m.catene.forEach((f) => l.push({ t: 'catena', n: f.properties.n.toUpperCase(), ll: f.geometry.coordinates, f: finestraCatena(f.properties.r), peso: 2 + f.properties.r }));
+    m.vette.forEach((f) => l.push({ t: 'vetta', n: f.properties.n, ll: f.geometry.coordinates, f: finestraVetta(f.properties.r), peso: 6 + f.properties.r, dy: 1 }));
+    if (opz.fusi !== false) for (let z = -11; z <= 11; z++) l.push({ t: 'fuso', n: testoFuso(z), ll: [z * 15, -58], f: [0, 7], peso: 9 });
+    return l;
+  }
+  const DIM_ETICHETTA = { oceano: 11, mare: 10.5, catena: 8, vetta: 8.5, fuso: 8 };
+  const SPAZIATURA = { oceano: 0.24, mare: 0.04, catena: 0.3, vetta: 0, fuso: 0.12 };
+  // una scritta di mare non deve finire sopra la terra (oro su oro non si leggerebbe)
+  let limitiPaesi = null;
+  function suTerra(ll) {
+    if (!ll || !isFinite(ll[0]) || !isFinite(ll[1])) return false;
+    if (!limitiPaesi) limitiPaesi = features.map((f) => ({ f, b: GV.geoBounds(f) }));
+    const [lon, lat] = ll;
+    for (const { f, b: [[x0, y0], [x1, y1]] } of limitiPaesi) {
+      if (lat < y0 || lat > y1) continue;
+      if (x0 <= x1 ? lon < x0 || lon > x1 : lon < x0 && lon > x1) continue;
+      if (GV.geoContains(f, ll)) return true;
+    }
+    return false;
+  }
+  const mareSopraTerra = (proj, r) => [0, 0.2, 0.4, 0.6, 0.8, 1].some((t) => suTerra(proj.invert([r[0] + (r[2] - r[0]) * t, (r[1] + r[3]) / 2])));
+  // contorni proiettati di un poligono (gestisce l'antimeridiano)
+  function anelli(proj, f) {
+    const rs = [];
+    let cur = null;
+    GV.geoPath(proj, { moveTo(x, y) { cur = [[x, y]]; rs.push(cur); }, lineTo(x, y) { if (cur) cur.push([x, y]); }, closePath() {}, arc() {} })(f);
+    return rs;
+  }
+  function dentroAnelli(rs, x, y) {
+    let c = false;
+    for (const r of rs) {
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const xi = r[i][0], yi = r[i][1], xj = r[j][0], yj = r[j][1];
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+      }
+    }
+    return c;
+  }
+  const casualeGriglia = (i, j) => { let h = (i * 374761393 + j * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const poligoniMonti = (proj) => DET.m.monti.map((f) => {
+    const rs = anelli(proj, f).filter((r) => r.length > 2);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    rs.forEach((r) => r.forEach(([x, y]) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }));
+    return { r: f.properties.r, rs, b: [x0, y0, x1, y1] };
+  }).filter((q) => q.rs.length);
+  // piccoli «∧» a distanza costante sullo schermo, solo dentro le catene montuose
+  function simboliMonti(poli, maxR, vista, passo, dim) {
+    const out = [];
+    const visti = new Set();
+    const py = passo * 0.8;
+    for (const q of poli) {
+      if (q.r > maxR) continue;
+      const x0 = Math.max(q.b[0], vista[0]), x1 = Math.min(q.b[2], vista[2]), y0 = Math.max(q.b[1], vista[1]), y1 = Math.min(q.b[3], vista[3]);
+      if (x0 > x1 || y0 > y1) continue;
+      for (let j = Math.floor(y0 / py) - 1; j <= Math.ceil(y1 / py) + 1; j++) {
+        const off = j & 1 ? passo / 2 : 0;
+        for (let i = Math.floor((x0 - off) / passo) - 1; i <= Math.ceil((x1 - off) / passo) + 1; i++) {
+          const ch = i + ':' + j;
+          if (visti.has(ch)) continue;
+          const h = casualeGriglia(i, j);
+          if (h < 0.16) continue;
+          const x = i * passo + off + (casualeGriglia(j, i) - 0.5) * passo * 0.5;
+          const y = j * py + (h - 0.5) * py * 0.45;
+          if (x < x0 || x > x1 || y < y0 || y > y1 || !dentroAnelli(q.rs, x, y)) continue;
+          visti.add(ch);
+          out.push([x, y, dim * (0.75 + h * 0.55)]);
+        }
+      }
+    }
+    return out;
+  }
+  const numero = (v) => Math.round(v * 100) / 100;
+  function pathMonti(simboli) {
+    let linea = '', ombra = '';
+    for (const [x, y, a] of simboli) {
+      const h = a * 0.9;
+      linea += `M${numero(x - a)},${numero(y + h / 2)}L${numero(x)},${numero(y - h / 2)}L${numero(x + a)},${numero(y + h / 2)}`;
+      ombra += `M${numero(x)},${numero(y - h / 2)}L${numero(x + a)},${numero(y + h / 2)}L${numero(x + a * 0.1)},${numero(y + h / 2)}Z`;
+    }
+    return { linea, ombra };
+  }
+  // Insieme di livelli SVG con i dettagli, per la mappa del mondo e per quella del paese
+  function creaDettagliSvg(sotto, sopra, opz = {}) {
+    const S = { path: null, proj: null, k: 1, poli: null, firma: '', elementi: [], et: null, cont: new Set(), vista: null };
+    const gRet = sotto.append('g').attr('class', 'dettagli');
+    const pNotevoli = sotto.append('path').attr('class', 'paralleli-notevoli dettagli');
+    const pFusi = opz.fusi === false ? null : sotto.append('path').attr('class', 'fusi dettagli');
+    const gLaghi = sopra.append('g').attr('class', 'dettagli');
+    const pOmbra = sopra.append('path').attr('class', 'monte-ombra dettagli');
+    const pLinea = sopra.append('path').attr('class', 'monte-linea dettagli');
+    const gFiumi = sopra.append('g').attr('class', 'dettagli');
+    const gStrade = sopra.append('g').attr('class', 'dettagli');
+    const pVette = sopra.append('path').attr('class', 'vetta dettagli');
+    const gEt = sopra.append('g').attr('class', 'dettagli');
+    const densita = () => (S.proj ? (S.proj.scale() * S.k * Math.PI) / 180 : 0);
+    function gruppi(feats, chiave) {
+      const m = new Map();
+      for (const f of feats) { const c = chiave(f) + '|' + f.cella; if (!m.has(c)) m.set(c, []); m.get(c).push(f); }
+      return m;
+    }
+    function aggiungiLinee(g, feats, tipo, src, cls) {
+      gruppi(feats, cls).forEach((lista, c) => {
+        const [classe] = c.split('|');
+        const el = g.append('path').attr('class', classe).attr('d', S.path({ type: 'FeatureCollection', features: lista })).node();
+        S.elementi.push({ el, tipo, src, r: Math.min(...lista.map((f) => f.properties.r)), t: lista[0].properties.t });
+      });
+    }
+    function costruisciCont(c) {
+      const d = DET.dati[c];
+      if (!d || !S.path || S.cont.has(c)) return;
+      S.cont.add(c);
+      aggiungiLinee(gLaghi, d.laghi, 'laghi', '10', () => 'lago');
+      aggiungiLinee(gFiumi, d.fiumi, 'fiumi', '10', (f) => 'fiume r' + Math.min(9, f.properties.r));
+      aggiungiLinee(gStrade, d.strade.filter((f) => f.properties.t === 1), 'strade', '1', (f) => 'strada-casing r' + Math.min(9, f.properties.r));
+      aggiungiLinee(gStrade, d.strade, 'strade', 'x', (f) => (f.properties.t === 1 ? 'strada r' : 'strada2 r') + Math.min(9, f.properties.r));
+    }
+    function imposta(path, proj) {
+      S.path = path; S.proj = proj;
+      if (!DET.m) return;
+      gRet.selectAll('path').remove(); gLaghi.selectAll('path').remove(); gFiumi.selectAll('path').remove(); gStrade.selectAll('path').remove(); gEt.selectAll('text').remove();
+      S.elementi = []; S.cont = new Set(); S.firma = '';
+      [30, 10, 5, 2].forEach((p) => {
+        const el = gRet.append('path').attr('class', 'reticolo').attr('d', path(GV.geoGraticule().step([p, p]).extentMinor([[-180, -80 - 1e-6], [180, 80 + 1e-6]])())).node();
+        S.elementi.push({ el, tipo: 'reticolo', passo: p });
+      });
+      pNotevoli.attr('d', path({ type: 'MultiLineString', coordinates: PARALLELI_NOTEVOLI.map((lat) => Array.from({ length: 181 }, (_, i) => [-180 + i * 2, lat])) }));
+      if (pFusi) pFusi.attr('d', path(DET.m.fusi));
+      aggiungiLinee(gLaghi, DET.m.laghi, 'laghi', '50', () => 'lago');
+      aggiungiLinee(gFiumi, DET.m.fiumi, 'fiumi', '50', (f) => 'fiume r' + Math.min(9, f.properties.r));
+      Object.keys(DET.dati).forEach(costruisciCont);
+      S.poli = poligoniMonti(proj);
+      S.et = etichetteDettagli(opz).map((e) => ({ ...e, xy: proj(e.ll) })).filter((e) => e.xy);
+      gEt.selectAll('text').data(S.et).join('text')
+        .attr('class', (e) => 'et-' + e.t)
+        .attr('x', (e) => e.xy[0]).attr('y', (e) => e.xy[1])
+        .attr('display', 'none')
+        .text((e) => e.n);
+      S.et.forEach((e, i) => { e.el = gEt.node().children[i]; });
+      S.firma = '';
+      zoom(S.k);
+    }
+    // a ogni passo dello zoom: grandezza delle scritte e livelli da mostrare
+    function zoom(k) {
+      S.k = k;
+      if (!S.proj || !DET.m) return;
+      const p = densita();
+      const lv = Object.fromEntries(Object.entries(LIV).map(([n, f]) => [n, f(p)]));
+      const firma = JSON.stringify(lv);
+      if (firma !== S.firma) {
+        S.firma = firma;
+        for (const e of S.elementi) {
+          let vis;
+          if (e.tipo === 'reticolo') vis = e.passo === lv.reticolo;
+          else if (e.tipo === 'fiumi') vis = e.r <= (e.src === '50' ? lv.fiumi50 : lv.fiumi10);
+          else if (e.tipo === 'laghi') vis = e.r <= (e.src === '50' ? lv.laghi50 : lv.laghi10);
+          else vis = e.t === 2 ? e.r <= lv.strade2 : e.r <= lv.strade1;
+          e.el.style.display = vis ? '' : 'none';
+        }
+      }
+      if (S.et) {
+        for (const e of S.et) {
+          const vis = p >= e.f[0] && p < e.f[1] && !e.nascosta;
+          if (!vis) { if (e.mostra !== false) { e.el.setAttribute('display', 'none'); e.mostra = false; } continue; }
+          if (e.mostra !== true) { e.el.removeAttribute('display'); e.mostra = true; }
+          const fs = DIM_ETICHETTA[e.t] / k;
+          e.el.setAttribute('font-size', fs);
+          if (e.dy) e.el.setAttribute('y', e.xy[1] - fs * 0.9);
+        }
+      }
+    }
+    // a zoom finito: simboli dei monti per la zona visibile, strade e fiumi del continente, scritte che non si accavallano
+    function fine(vista) {
+      if (!S.proj || !DET.m) return;
+      S.vista = vista;
+      const p = densita();
+      const kq = Math.pow(2, Math.round(Math.log2(S.k) * 2) / 2);
+      const mr = LIV.monti(p);
+      const [x0, y0, x1, y1] = vista;
+      const sim = mr < 0 ? [] : simboliMonti(S.poli, mr, [x0 - 10 / S.k, y0 - 10 / S.k, x1 + 10 / S.k, y1 + 10 / S.k], 11 / kq, 3.1 / kq);
+      const { linea, ombra } = pathMonti(sim);
+      pLinea.attr('d', linea || null); pOmbra.attr('d', ombra || null);
+      const vr = LIV.vette(p);
+      let tri = '';
+      if (vr >= 0) {
+        const a = 2.6 / kq;
+        DET.m.vette.forEach((f) => {
+          if (f.properties.r > vr) return;
+          const xy = S.proj(f.geometry.coordinates);
+          if (!xy || xy[0] < x0 || xy[0] > x1 || xy[1] < y0 || xy[1] > y1) return;
+          tri += `M${numero(xy[0] - a)},${numero(xy[1] + a * 0.7)}L${numero(xy[0])},${numero(xy[1] - a)}L${numero(xy[0] + a)},${numero(xy[1] + a * 0.7)}Z`;
+        });
+      }
+      pVette.attr('d', tri || null);
+      if (LIV.fiumi10(p) >= 0 || LIV.strade1(p) >= 0) {
+        continentiIn(riquadroGeo(S.proj, x0, y0, x1, y1)).forEach((c) => {
+          if (!DET.dati[c]) caricaDettagliCont(c).then((ok) => { if (ok && S.path) { costruisciCont(c); S.firma = ''; zoom(S.k); } });
+        });
+      }
+      // scritte: le più importanti per prime, le altre solo se c'è spazio
+      if (S.et) {
+        const occupati = [];
+        S.et.forEach((e) => { e.nascosta = false; });
+        S.et.filter((e) => p >= e.f[0] && p < e.f[1]).sort((a, b) => a.peso - b.peso).forEach((e) => {
+          const fs = DIM_ETICHETTA[e.t];
+          const w = (e.n.length * fs * (0.56 + SPAZIATURA[e.t])) / S.k, h = (fs * 1.3) / S.k;
+          const yc = e.dy ? e.xy[1] - (fs * 0.9) / S.k : e.xy[1];
+          const r = [e.xy[0] - w / 2, yc - h, e.xy[0] + w / 2, yc + h * 0.3];
+          if (r[2] < x0 || r[0] > x1 || r[3] < y0 || r[1] > y1) return;
+          if ((e.t === 'mare' || e.t === 'oceano') && mareSopraTerra(S.proj, r)) { e.nascosta = true; return; }
+          if (occupati.some((o) => !(r[2] < o[0] || r[0] > o[2] || r[3] < o[1] || r[1] > o[3]))) { e.nascosta = true; return; }
+          occupati.push(r);
+        });
+      }
+      zoom(S.k);
+    }
+    return { imposta, zoom, fine, S };
+  }
+
+  // Gli stessi dettagli disegnati su una tela (poster in PNG, PDF e SVG)
+  function disegnaDettagliTela(x, proj, u, T, area) {
+    if (!DET.m) return { etichette() {} };
+    const p = ((proj.scale() * Math.PI) / 180) * (6 / u);
+    const pth = GV.geoPath(proj, x);
+    const lv = Object.fromEntries(Object.entries(LIV).map(([n, f]) => [n, f(p)]));
+    const cont = Object.keys(DET.dati);
+    const tutti = (strato) => cont.flatMap((c) => DET.dati[c][strato]);
+    const linee = (feats, larg, col, alfa) => {
+      if (!feats.length) return;
+      x.beginPath(); feats.forEach((f) => pth(f));
+      x.globalAlpha = alfa; x.lineWidth = larg; x.strokeStyle = col; x.lineJoin = 'round'; x.stroke(); x.globalAlpha = 1;
+    };
+    // laghi
+    const laghi = lv.laghi50 >= 0 ? DET.m.laghi.filter((f) => f.properties.r <= lv.laghi50) : tutti('laghi').filter((f) => f.properties.r <= lv.laghi10);
+    if (laghi.length) { x.beginPath(); laghi.forEach((f) => pth(f)); x.fillStyle = T.o1; x.fill(); x.lineWidth = u * 0.03; x.strokeStyle = T.bordi; x.stroke(); }
+    // monti
+    const mr = lv.monti;
+    if (mr >= 0) {
+      const sim = simboliMonti(poligoniMonti(proj), mr, [area.x0, area.y0, area.x1, area.y1], u * 1.45, u * 0.42);
+      x.beginPath();
+      sim.forEach(([sx, sy, a]) => { const h = a * 0.9; x.moveTo(sx, sy - h / 2); x.lineTo(sx + a, sy + h / 2); x.lineTo(sx + a * 0.1, sy + h / 2); x.closePath(); });
+      x.fillStyle = 'rgba(40,25,5,0.24)'; x.fill();
+      x.beginPath();
+      sim.forEach(([sx, sy, a]) => { const h = a * 0.9; x.moveTo(sx - a, sy + h / 2); x.lineTo(sx, sy - h / 2); x.lineTo(sx + a, sy + h / 2); });
+      x.lineWidth = u * 0.07; x.strokeStyle = 'rgba(58,36,8,0.55)'; x.lineJoin = 'round'; x.stroke();
+    }
+    // fiumi
+    const fiumi = lv.fiumi50 >= 0 ? DET.m.fiumi.filter((f) => f.properties.r <= lv.fiumi50) : tutti('fiumi').filter((f) => f.properties.r <= lv.fiumi10);
+    [[0, 2, 0.16], [3, 4, 0.12], [5, 6, 0.09], [7, 99, 0.07]].forEach(([a, b, l]) => linee(fiumi.filter((f) => f.properties.r >= a && f.properties.r <= b), u * l, T.o2, 0.85));
+    // strade
+    if (lv.strade1 >= 0) {
+      const s1 = tutti('strade').filter((f) => f.properties.t === 1 && f.properties.r <= lv.strade1);
+      const s2 = tutti('strade').filter((f) => f.properties.t === 2 && f.properties.r <= lv.strade2);
+      linee(s2, u * 0.06, 'rgba(255,247,225,0.45)', 1);
+      linee(s1, u * 0.2, 'rgba(40,26,6,0.32)', 1);
+      linee(s1, u * 0.09, 'rgba(255,247,225,0.75)', 1);
+    }
+    // vette
+    if (lv.vette >= 0) {
+      const a = u * 0.38;
+      x.beginPath();
+      DET.m.vette.forEach((f) => {
+        if (f.properties.r > lv.vette) return;
+        const xy = proj(f.geometry.coordinates);
+        if (!xy) return;
+        x.moveTo(xy[0] - a, xy[1] + a * 0.7); x.lineTo(xy[0], xy[1] - a); x.lineTo(xy[0] + a, xy[1] + a * 0.7); x.closePath();
+      });
+      x.fillStyle = 'rgba(48,30,6,0.7)'; x.fill();
+    }
+    // le scritte si disegnano alla fine, sopra a tutto
+    return {
+      etichette(SERIF_P, SANS_P) {
+        const occupati = [];
+        const scala = u / 8;
+        etichetteDettagli({}).filter((e) => p >= e.f[0] && p < e.f[1]).sort((a, b) => a.peso - b.peso).forEach((e) => {
+          const xy = proj(e.ll);
+          if (!xy) return;
+          const fs = DIM_ETICHETTA[e.t] * scala;
+          const sp = SPAZIATURA[e.t] * fs;
+          x.font = e.t === 'oceano' || e.t === 'mare' ? `italic ${fs}px ${SERIF_P}` : e.t === 'catena' ? `600 ${fs}px ${SANS_P}` : `${fs}px ${SANS_P}`;
+          const lettere = [...e.n];
+          const larghezze = lettere.map((c) => x.measureText(c).width);
+          const tot = larghezze.reduce((a, b) => a + b, 0) + sp * (lettere.length - 1);
+          const y = e.dy ? xy[1] - fs * 0.9 : xy[1] + fs * 0.35;
+          const r = [xy[0] - tot / 2, y - fs, xy[0] + tot / 2, y + fs * 0.3];
+          if (r[0] < area.x0 || r[2] > area.x1 || r[1] < area.y0 || r[3] > area.y1) return;
+          if ((e.t === 'mare' || e.t === 'oceano') && mareSopraTerra(proj, r)) return;
+          if (occupati.some((o) => !(r[2] < o[0] || r[0] > o[2] || r[3] < o[1] || r[1] > o[3]))) return;
+          occupati.push(r);
+          x.fillStyle = e.t === 'catena' || e.t === 'vetta' ? 'rgba(52,32,6,0.72)' : e.t === 'fuso' ? T.muto : T.accento;
+          x.globalAlpha = e.t === 'fuso' ? 0.55 : e.t === 'mare' || e.t === 'oceano' ? 0.75 : 1;
+          let cx = xy[0] - tot / 2;
+          x.textAlign = 'left';
+          if (sp < 0.01) x.fillText(e.n, cx, y);
+          else lettere.forEach((c, i) => { x.fillText(c, cx, y); cx += larghezze[i] + sp; });
+          x.globalAlpha = 1;
+        });
+      },
+    };
+  }
+  // reticolo, paralleli notevoli e fusi orari: sotto le terre
+  function disegnaReticoloTela(x, proj, u, T) {
+    const pth = GV.geoPath(proj, x);
+    const p = ((proj.scale() * Math.PI) / 180) * (6 / u);
+    const passo = LIV.reticolo(p);
+    x.beginPath(); pth(GV.geoGraticule().step([passo, passo]).extentMinor([[-180, -80 - 1e-6], [180, 80 + 1e-6]])());
+    x.lineWidth = u * 0.05; x.strokeStyle = T.reticolo; x.stroke();
+    x.beginPath(); pth({ type: 'MultiLineString', coordinates: PARALLELI_NOTEVOLI.map((lat) => Array.from({ length: 181 }, (_, i) => [-180 + i * 2, lat])) });
+    x.setLineDash([u * 0.35, u * 0.35]); x.lineWidth = u * 0.06; x.strokeStyle = T.accento; x.globalAlpha = 0.22; x.stroke();
+    if (DET.m) { x.beginPath(); pth(DET.m.fusi); x.setLineDash([u * 0.12, u * 0.3]); x.lineWidth = u * 0.05; x.globalAlpha = 0.3; x.stroke(); }
+    x.setLineDash([]); x.globalAlpha = 1;
+  }
   const livelloR = (r) => Math.min(volteR(r), VOLTE.length) - 1;
   function regioneDi(lon, lat, k) {
     const rs = regioniDi(k);
@@ -183,11 +577,12 @@
   }
 
   // ---------- Dati ----------
-  const vuoto = () => ({ versione: 1, nome: '', paesi: {}, regioni: {}, posti: [], aggiornato: null });
+  const vuoto = () => ({ versione: 1, nome: '', casa: '', paesi: {}, regioni: {}, posti: [], aggiornato: null });
   function normalizza(d) {
     const v = vuoto();
     if (!d || typeof d !== 'object') return v;
     v.nome = typeof d.nome === 'string' ? d.nome.slice(0, 30) : '';
+    v.casa = typeof d.casa === 'string' && perChiave.has(d.casa) ? d.casa : '';
     if (d.paesi && typeof d.paesi === 'object') {
       for (const [k, p] of Object.entries(d.paesi)) {
         if (perChiave.has(k) && p) {
@@ -233,6 +628,10 @@
       case 'posto': { const i = d.posti.findIndex((p) => p.id === op.p.id); if (i >= 0) d.posti[i] = op.p; else d.posti.push(op.p); break; }
       case 'togli': d.posti = d.posti.filter((p) => p.id !== op.id); break;
       case 'nome': d.nome = op.nome; break;
+      case 'casa':
+        d.casa = op.k && perChiave.has(op.k) ? op.k : '';
+        if (d.casa && !d.paesi[d.casa]) d.paesi[d.casa] = { data: '', nota: '' }; // dove vivi è grattato
+        break;
       case 'tutto': d = normalizza(op.dati); break;
       case 'unisci': {
         const o = normalizza(op.dati);
@@ -254,6 +653,7 @@
         }
         for (const p of o.posti) if (!d.posti.some((q) => q.id === p.id)) d.posti.push(p);
         if (!d.nome && o.nome) d.nome = o.nome;
+        if (!d.casa && o.casa) d.casa = o.casa;
         break;
       }
       default: return d;
@@ -489,12 +889,14 @@
 
   const gZoom = svg.append('g');
   const pOceano = gZoom.append('path').datum({ type: 'Sphere' }).attr('class', 'oceano');
-  const pReticolo = gZoom.append('path').datum(GV.geoGraticule10()).attr('class', 'reticolo');
+  const gSottoDet = gZoom.append('g');
   const gPaesi = gZoom.append('g');
   const gRegioni = gZoom.append('g');
   const gPatina = gZoom.append('g');
   const gLucido = gZoom.append('g');
   const gLucidoR = gZoom.append('g');
+  const gSopraDet = gZoom.append('g');
+  const dettMappa = creaDettagliSvg(gSottoDet, gSopraDet);
   const pBordo = gZoom.append('path').datum({ type: 'Sphere' }).attr('class', 'bordo-mondo');
   const gSpilli = gZoom.append('g');
 
@@ -509,8 +911,14 @@
   const comportamentoZoom = GV.zoom().scaleExtent([1, 200]).on('zoom', (ev) => {
     gZoom.attr('transform', ev.transform);
     if (ev.sourceEvent) { toccatoDaUtente = true; inCasa = false; }
-    if (ev.transform.k !== kZoom) { kZoom = ev.transform.k; aggiornaSpilli(); pattern.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); gradFoil.attr('gradientTransform', `scale(${(1 / kZoom).toFixed(4)})`); patina.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); }
-  });
+    if (ev.transform.k !== kZoom) { kZoom = ev.transform.k; aggiornaSpilli(); pattern.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); gradFoil.attr('gradientTransform', `scale(${(1 / kZoom).toFixed(4)})`); patina.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); dettMappa.zoom(kZoom); }
+  }).on('end.dettagli', () => fineDettagli());
+  function fineDettagli() {
+    if (!W) return;
+    const t = GV.zoomTransform(svg.node());
+    dettMappa.fine([-t.x / t.k, -t.y / t.k, (W - t.x) / t.k, (H - t.y) / t.k]);
+  }
+  caricaDettagli().then((m) => { if (m && W) { dettMappa.imposta(percorso, proiezione); fineDettagli(); } });
   svg.call(comportamentoZoom).on('dblclick.zoom', null);
 
   let limitiMondo = [[0, 0], [1, 1]];
@@ -519,7 +927,8 @@
     W = Math.max(200, r.width); H = Math.max(200, r.height);
     proiezione.fitExtent([[10, 10], [W - 10, H - 10]], { type: 'Sphere' });
     gradFoil.attr('x1', 0).attr('y1', 0).attr('x2', 420).attr('y2', 300);
-    pOceano.attr('d', percorso); pReticolo.attr('d', percorso); pBordo.attr('d', percorso);
+    pOceano.attr('d', percorso); pBordo.attr('d', percorso);
+    dettMappa.imposta(percorso, proiezione);
     percorsiPaesi.attr('d', percorso);
     gLucido.selectAll('path').attr('d', percorso);
     gPatina.selectAll('path').attr('d', percorso);
@@ -528,6 +937,7 @@
     limitiMondo = percorso.bounds({ type: 'Sphere' });
     comportamentoZoom.translateExtent(limitiMondo).extent([[0, 0], [W, H]]);
     aggiornaSpilli(true);
+    fineDettagli();
   }
 
   const vincola = (t) => comportamentoZoom.constrain()(t, [[0, 0], [W, H]], limitiMondo);
@@ -647,20 +1057,27 @@
   const smBordo = smG.append('path').attr('class', 'bordo-paese');
   const smEtichette = smG.append('g');
   const smSpilli = smG.append('g');
+  const dettSm = creaDettagliSvg(smG.insert('g', () => smVicini.node()), smG.insert('g', () => smBordo.node()), { oceani: false, fusi: false, catene: false });
+  function fineSm() {
+    if (!SM.k || !SM.w) return;
+    const t = GV.zoomTransform(smSvg.node());
+    dettSm.fine([-t.x / t.k, -t.y / t.k, (SM.w - t.x) / t.k, (SM.h - t.y) / t.k]);
+  }
   const smZoom = GV.zoom().scaleExtent([1, 80]).on('zoom', (ev) => {
     smG.attr('transform', ev.transform);
     SM.kz = ev.transform.k;
     patinaSm.attr('patternTransform', `scale(${(1 / SM.kz).toFixed(4)})`);
     smScala();
-  });
+    dettSm.zoom(SM.kz);
+  }).on('end.dettagli', () => fineSm());
   smSvg.call(smZoom).on('dblclick.zoom', null);
   // la parte principale del paese (senza territori lontani, come la Guyana per la Francia)
-  function corpoPaese(k) {
+  function corpoPaese(k, stretto) {
     const parti = (perChiave.get(k) || []).flatMap((f) => (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates]));
     if (!parti.length) return null;
     const poli = parti.map((c) => { const g = { type: 'Polygon', coordinates: c }; return { c, a: GV.geoArea(g), m: GV.geoCentroid(g) }; });
     const grande = poli.reduce((a, b) => (b.a > a.a ? b : a));
-    const vicini = poli.filter((q) => GV.geoDistance(q.m, grande.m) < 0.3);
+    const vicini = poli.filter((q) => { const d = GV.geoDistance(q.m, grande.m); return d < 0.3 && (!stretto || q === grande || d < 0.17 || q.a >= grande.a * 0.02); });
     return { type: 'Feature', geometry: { type: 'MultiPolygon', coordinates: vicini.map((q) => q.c) } };
   }
   async function apriSottomappa(k) {
@@ -695,6 +1112,7 @@
       smZoom.extent([[0, 0], [w, h]]).translateExtent([[-w, -h], [2 * w, 2 * h]]);
       smSvg.call(smZoom.transform, GV.zoomIdentity);
       smVicini.selectAll('path').remove(); smRegioni.selectAll('path').remove(); smLucido.selectAll('path').remove(); smPatina.selectAll('path').remove(); smEtichette.selectAll('text').remove();
+      caricaDettagli().then((m) => { if (m && SM.k === k) { dettSm.imposta(SM.path, SM.proj); dettSm.zoom(SM.kz); fineSm(); } });
     }
     const pth = SM.path;
     smVicini.selectAll('path')
@@ -734,7 +1152,7 @@
     const fatte = rs.filter((f) => dati.regioni[f.key]).length;
     const m = info(k);
     $('sm-titolo').textContent = `${m.f} ${m.n}`;
-    $('sm-sotto').textContent = `${fatte} su ${rs.length} regioni grattate · ${volteTesto(volteDi(k))}`;
+    $('sm-sotto').textContent = `${fatte} su ${rs.length} regioni grattate · ${k === dati.casa ? 'ci vivi' : volteTesto(volteDi(k))}`;
     const conta = VOLTE.map(() => 0);
     conta.ossidati = 0;
     rs.forEach((f) => { if (dati.regioni[f.key]) { conta[livelloR(f.key)]++; if (aspettoRegione(f.key).oss >= 5) conta.ossidati++; } });
@@ -882,8 +1300,9 @@
       $('p-volte').textContent = volteTesto(n);
       $('p-campione').style.background = sfumaturaCss(a);
       $('p-meno').disabled = n <= 1;
-      $('p-metallo').textContent = descriviAspetto(a);
+      $('p-metallo').textContent = descriviAspetto(a) + (k === dati.casa ? ' · ci vivi, quindi non si ossida' : '');
       $('p-ultima').value = ultimaPaese(k);
+      $('p-ultima').disabled = k === dati.casa;
     };
     $('p-ultima').onchange = () => { cambia({ t: 'ultima', k, data: $('p-ultima').value }); mostraVolte(); };
     mostraVolte();
@@ -1526,7 +1945,7 @@
       x.fillStyle = oc; x.fillRect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
     }
     x.beginPath(); p({ type: 'Sphere' }); x.fillStyle = oc; x.fill();
-    x.beginPath(); p(GV.geoGraticule10()); x.lineWidth = u * 0.05; x.strokeStyle = T.reticolo; x.stroke();
+    disegnaReticoloTela(x, proj, u, T);
 
     const [[bx0, by0], [bx1, by1]] = p.bounds({ type: 'Sphere' });
     x.beginPath();
@@ -1548,6 +1967,7 @@
     });
     x.beginPath(); p(GV.mesh(WORLD, WORLD.objects.countries, (a, b) => a !== b));
     x.lineWidth = u * 0.05; x.strokeStyle = T.bordi; x.stroke();
+    const det = disegnaDettagliTela(x, proj, u, T, area);
     x.beginPath(); features.filter((f) => dati.paesi[f.key]).forEach((f) => p(f));
     x.lineWidth = u * 0.08; x.strokeStyle = T.visto; x.stroke();
     if (!casa) { x.beginPath(); p({ type: 'Sphere' }); x.lineWidth = u * 0.12; x.strokeStyle = T.accento; x.globalAlpha = 0.6; x.stroke(); x.globalAlpha = 1; }
@@ -1559,6 +1979,7 @@
       x.beginPath(); x.arc(xy[0], xy[1], u * 0.24, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill();
       x.lineWidth = u * 0.08; x.strokeStyle = T.spillo; x.stroke();
     });
+    det.etichette(SERIF_P, SANS_P);
     if (casa) {
       x.restore();
       x.beginPath(); x.rect(area.x0, area.y0, area.x1 - area.x0, area.y1 - area.y0);
@@ -1566,14 +1987,16 @@
     }
 
     // Elenco dei paesi grattati
-    const chiavi = Object.keys(dati.paesi).sort((a, b) => String(dati.paesi[a].data).localeCompare(String(dati.paesi[b].data)) || info(a).n.localeCompare(info(b).n, 'it'));
+    // prima il paese dove vivi, poi dal viaggio più recente
+    const casaK = dati.casa && dati.paesi[dati.casa] ? dati.casa : '';
+    const chiavi = Object.keys(dati.paesi).sort((a, b) => (b === casaK) - (a === casaK) || ultimaPaese(b).localeCompare(ultimaPaese(a)) || info(a).n.localeCompare(info(b).n, 'it'));
     x.fillStyle = T.accento;
     x.font = `600 ${u * 1.4}px ${SANS_P}`;
     x.fillText(chiavi.length ? 'PAESI GRATTATI' : 'PRONTO DA GRATTARE', L.x, L.y);
     let fs = u * (laterale ? 2.1 : 1.9);
     let colonne;
     let righe;
-    const larghezzaColonna = () => (laterale ? L.w : fs * 13);
+    const larghezzaColonna = () => (laterale ? L.w : fs * 15);
     for (;;) {
       colonne = laterale ? 1 : Math.max(1, Math.floor(L.w / larghezzaColonna()));
       righe = Math.max(1, Math.floor((L.h - u * 2.5) / (fs * 1.55)));
@@ -1585,13 +2008,20 @@
     const posizione = (i) => [L.x + Math.floor(i / righe) * larghezzaColonna(), L.y + u * 2.8 + (i % righe) * fs * 1.55];
     chiavi.slice(0, chiavi.length > capienza ? capienza - 1 : capienza).forEach((k, i) => {
       const [tx, ty] = posizione(i);
-      const anno = (dati.paesi[k].data || '').slice(0, 4);
+      let lw = bandieraTela(x, info(k).f, tx, ty, fs, vett);
+      x.font = `${fs}px ${SANS_P}`;
       x.fillStyle = T.testo;
-      const voce = pulito(`${info(k).f} ${info(k).n}`);
-      x.fillText(voce, tx, ty);
-      let lw = x.measureText(voce + ' ').width;
-      if (anno) { x.fillStyle = T.muto; x.fillText(anno, tx + lw, ty); lw += x.measureText(anno + ' ').width; }
-      if (volteDi(k) > 1) { x.fillStyle = tinteDi(aspettoPaese(k))[tema === 'carta' ? 2 : 1]; x.fillText('×' + volteDi(k), tx + lw, ty); lw += x.measureText('×' + volteDi(k) + ' ').width; }
+      x.fillText(info(k).n, tx + lw, ty);
+      lw += x.measureText(info(k).n).width + fs * 0.32;
+      if (livelloDi(k) === PLATINO) { corona(x, tx + lw + fs * 0.42, ty - fs * 0.38, fs * 0.84); lw += fs * 1.12; }
+      if (k === casaK) {
+        x.fillStyle = T.accento; x.font = `600 ${fs * 0.7}px ${SANS_P}`;
+        x.fillText('CASA', tx + lw, ty); lw += x.measureText('CASA').width + fs * 0.32;
+        x.font = `${fs}px ${SANS_P}`;
+      } else {
+        const ul = ultimaPaese(k);
+        if (ul) { const t = meseAnno(ul); x.fillStyle = T.muto; x.fillText(t, tx + lw, ty); lw += x.measureText(t + ' ').width; }
+      }
       const rs = regioniDi(k);
       if (rs) { x.fillStyle = T.muto; x.fillText(`· ${rs.filter((f) => dati.regioni[f.key]).length}/${rs.length}`, tx + lw, ty); }
     });
@@ -1629,22 +2059,63 @@
     x.textAlign = 'left';
     return c || x;
   }
+  const meseAnno = (d) => new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { month: 'short', year: 'numeric' });
+  // Bandiera: nei PNG è testo, nei file vettoriali un'immagine (le tipografie non hanno le emoji)
+  const immaginiBandiere = new Map();
+  function bandieraTela(x, f, tx, ty, fs, vett) {
+    if (!f || f === '🏳️') return 0;
+    if (!vett) {
+      x.font = `${fs}px ${SANS}`;
+      x.fillStyle = '#fff';
+      x.fillText(f, tx, ty);
+      return x.measureText(f).width + fs * 0.35;
+    }
+    let c = immaginiBandiere.get(f);
+    if (!c) {
+      const H = 128;
+      c = document.createElement('canvas');
+      const g0 = c.getContext('2d');
+      g0.font = `${H}px ${SANS}`;
+      c.width = Math.ceil(g0.measureText(f).width) || H;
+      c.height = Math.ceil(H * 1.22);
+      const g = c.getContext('2d');
+      g.font = `${H}px ${SANS}`;
+      g.fillText(f, 0, H * 0.96);
+      immaginiBandiere.set(f, c);
+    }
+    const sc = fs / 128;
+    x.drawImage(c, tx, ty - fs * 0.96, c.width * sc, c.height * sc);
+    return c.width * sc + fs * 0.35;
+  }
+  // Coroncina d'oro per i paesi masterati (disegnata, così resta vettoriale)
+  function corona(x, cx, cy, s) {
+    const w = s, h = s * 0.74, x0 = cx - w / 2, y0 = cy - h / 2;
+    const g = x.createLinearGradient(x0, y0, x0 + w, y0 + h);
+    ORO.forEach(([o, c]) => g.addColorStop(o, c));
+    x.fillStyle = g;
+    x.beginPath();
+    x.moveTo(x0, y0 + h * 0.28); x.lineTo(x0 + w * 0.27, y0 + h * 0.6); x.lineTo(x0 + w * 0.5, y0 + h * 0.1);
+    x.lineTo(x0 + w * 0.73, y0 + h * 0.6); x.lineTo(x0 + w, y0 + h * 0.28); x.lineTo(x0 + w * 0.88, y0 + h * 0.8); x.lineTo(x0 + w * 0.12, y0 + h * 0.8); x.closePath();
+    x.fill();
+    x.beginPath(); x.rect(x0 + w * 0.12, y0 + h * 0.86, w * 0.76, h * 0.14); x.fill();
+    [[0, 0.28], [0.5, 0.1], [1, 0.28]].forEach(([a, b]) => { x.beginPath(); x.arc(x0 + w * a, y0 + h * b, s * 0.075, 0, Math.PI * 2); x.fill(); });
+  }
   // Centra la proiezione sul baricentro dei posti, con lo zoom che li comprende tutti (come la home)
+  // «Dove sono stato»: entrano tutti i paesi grattati, solo con la parte principale
+  // (la Francia senza Guyana e isole lontane, gli Stati Uniti senza Alaska e Hawaii…)
   function centraSuiViaggi(proj, a, u) {
-    let pts = dati.posti.map((q) => proj([q.lon, q.lat])).filter(Boolean);
-    if (!pts.length) { const pg = GV.geoPath(proj); pts = Object.keys(dati.paesi).map((k) => principale(k)).filter(Boolean).map((f) => pg.centroid(f)); }
-    if (!pts.length) return false;
-    const cx = pts.reduce((t, q) => t + q[0], 0) / pts.length;
-    const cy = pts.reduce((t, q) => t + q[1], 0) / pts.length;
-    const dx = Math.max(0.5, ...pts.map((q) => Math.abs(q[0] - cx)));
-    const dy = Math.max(0.5, ...pts.map((q) => Math.abs(q[1] - cy)));
-    const pad = u * 6;
-    const k = Math.max(1, Math.min(14, ((a.x1 - a.x0) / 2 - pad) / dx, ((a.y1 - a.y0) / 2 - pad) / dy));
+    const corpi = Object.keys(dati.paesi).map((k) => corpoPaese(k, true)).filter(Boolean);
+    if (!corpi.length) return false;
+    const [[x0, y0], [x1, y1]] = GV.geoPath(proj).bounds({ type: 'FeatureCollection', features: corpi });
+    const pad = u * 4;
+    const k = Math.max(1, Math.min(60, (a.x1 - a.x0 - 2 * pad) / Math.max(1e-6, x1 - x0), (a.y1 - a.y0 - 2 * pad) / Math.max(1e-6, y1 - y0)));
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const [tx, ty] = proj.translate();
     const acx = (a.x0 + a.x1) / 2, acy = (a.y0 + a.y1) / 2;
     proj.scale(proj.scale() * k).translate([acx - k * (cx - tx), acy - k * (cy - ty)]);
     return k > 1.01;
   }
+
 
   function aggiornaAnteprima() {
     const [fw, fh] = FORMATI[$('po-formato').value] || FORMATI.a4;
@@ -1661,7 +2132,7 @@
     constructor(w, h) {
       this.w = w; this.h = h;
       this.parti = []; this.defs = []; this.n = 0; this.d = ''; this.pila = [];
-      Object.assign(this, { fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, font: '10px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', lineJoin: 'miter', clipId: null });
+      Object.assign(this, { fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, font: '10px sans-serif', textAlign: 'left', textBaseline: 'alphabetic', lineJoin: 'miter', clipId: null, trattini: null });
       this.misura = document.createElement('canvas').getContext('2d');
     }
     static f(v) { return Math.round(v * 100) / 100; }
@@ -1672,7 +2143,8 @@
       const v = m[1].split(',').map((t) => parseFloat(t));
       return { c: `rgb(${v[0]},${v[1]},${v[2]})`, a: v.length > 3 ? v[3] : 1 };
     }
-    save() { this.pila.push({ fillStyle: this.fillStyle, strokeStyle: this.strokeStyle, lineWidth: this.lineWidth, globalAlpha: this.globalAlpha, font: this.font, textAlign: this.textAlign, textBaseline: this.textBaseline, lineJoin: this.lineJoin, clipId: this.clipId }); }
+    save() { this.pila.push({ fillStyle: this.fillStyle, strokeStyle: this.strokeStyle, lineWidth: this.lineWidth, globalAlpha: this.globalAlpha, font: this.font, textAlign: this.textAlign, textBaseline: this.textBaseline, lineJoin: this.lineJoin, clipId: this.clipId, trattini: this.trattini }); }
+    setLineDash(a) { this.trattini = a && a.length ? a.map(TelaSvg.f).join(' ') : null; }
     restore() { const s = this.pila.pop(); if (s) Object.assign(this, s); }
     beginPath() { this.d = ''; }
     moveTo(x, y) { this.d += `M${TelaSvg.f(x)},${TelaSvg.f(y)}`; }
@@ -1715,7 +2187,7 @@
     stroke() {
       if (!this.d) return;
       const v = this.vernice(this.strokeStyle);
-      this.parti.push(`<path d="${this.d}" fill="none" stroke="${v.attr}"${v.a < 1 ? ` stroke-opacity="${v.a}"` : ''} stroke-width="${TelaSvg.f(this.lineWidth)}" stroke-linejoin="round" stroke-linecap="round"${this.comuni()}/>`);
+      this.parti.push(`<path d="${this.d}" fill="none" stroke="${v.attr}"${v.a < 1 ? ` stroke-opacity="${v.a}"` : ''} stroke-width="${TelaSvg.f(this.lineWidth)}" stroke-linejoin="round" stroke-linecap="round"${this.trattini ? ` stroke-dasharray="${this.trattini}"` : ''}${this.comuni()}/>`);
     }
     fillRect(x, y, w, h) { const d = this.d; this.d = ''; this.rect(x, y, w, h); this.fill(); this.d = d; }
     clip() {
@@ -1729,11 +2201,16 @@
       const v = this.vernice(this.fillStyle);
       const anc = this.textAlign === 'center' ? 'middle' : this.textAlign === 'right' || this.textAlign === 'end' ? 'end' : 'start';
       const fam = TelaSvg.esc(m[4] || 'sans-serif');
-      this.parti.push(`<text x="${TelaSvg.f(x)}" y="${TelaSvg.f(y)}" font-family="${fam}" font-size="${TelaSvg.f(parseFloat(m[3] || 10))}"${m[2] ? ` font-weight="${m[2]}"` : ''}${m[1] ? ' font-style="italic"' : ''} text-anchor="${anc}" fill="${v.attr}"${v.a < 1 ? ` fill-opacity="${v.a}"` : ''}${this.comuni()}>${TelaSvg.esc(t)}</text>`);
+      this.parti.push(`<text x="${TelaSvg.f(x)}" y="${TelaSvg.f(y)}" font-family="${fam}" font-size="${TelaSvg.f(parseFloat(m[3] || 10))}"${m[2] && (m[2] === 'bold' || +m[2] >= 600) ? ' font-weight="bold"' : ''}${m[1] ? ' font-style="italic"' : ''} text-anchor="${anc}" fill="${v.attr}"${v.a < 1 ? ` fill-opacity="${v.a}"` : ''}${this.comuni()}>${TelaSvg.esc(t)}</text>`);
     }
     setTransform() {}
+    drawImage(img, dx, dy, dw, dh) {
+      const f = TelaSvg.f;
+      const url = img.toDataURL ? img.toDataURL('image/png') : img.src;
+      this.parti.push(`<image x="${f(dx)}" y="${f(dy)}" width="${f(dw)}" height="${f(dh)}" preserveAspectRatio="none" href="${url}" xlink:href="${url}"${this.comuni()}/>`);
+    }
     toString(wmm, hmm) {
-      return `<svg xmlns="http://www.w3.org/2000/svg" width="${wmm}mm" height="${hmm}mm" viewBox="0 0 ${this.w} ${this.h}"><defs>${this.defs.join('')}</defs>${this.parti.join('')}</svg>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${wmm}mm" height="${hmm}mm" viewBox="0 0 ${this.w} ${this.h}"><defs>${this.defs.join('')}</defs>${this.parti.join('')}</svg>`;
     }
   }
   // Stampe grandi: SVG vettoriale e PDF (le librerie per il PDF si caricano solo quando servono)
@@ -1804,7 +2281,15 @@
   }
   function aggiornaTutto() { aggiornaAnteprima(); pronto = null; preparaFile(); }
   const regioniPronte = () => Promise.all(Object.keys(dati.paesi).map(caricaRegioni));
-  $('btn-poster').addEventListener('click', () => { $('po-titolo').value = titoloPredefinito(); apri('f-poster'); regioniPronte().then(() => setTimeout(aggiornaTutto, 30)); });
+  // dettagli per il poster: il mondo e, se serve, i continenti dei viaggi
+  const fontBandiere = () => (document.fonts && document.fonts.load ? document.fonts.load('32px "Bandiere GEV"', '🇮🇹').catch(() => null) : Promise.resolve());
+  const dettagliPoster = () => Promise.all([caricaDettagli(), fontBandiere()]).then(() => {
+    const corpi = Object.keys(dati.paesi).map((k) => corpoPaese(k, true)).filter(Boolean);
+    if (!corpi.length) return null;
+    const [[a, b], [c, d]] = GV.geoBounds({ type: 'FeatureCollection', features: corpi });
+    return Promise.all(continentiIn(a <= c ? [a, b, c, d] : [-180, b, 180, d]).map(caricaDettagliCont));
+  });
+  $('btn-poster').addEventListener('click', () => { $('po-titolo').value = titoloPredefinito(); apri('f-poster'); Promise.all([regioniPronte(), dettagliPoster()]).then(() => setTimeout(aggiornaTutto, 30)); });
   ['po-tema', 'po-formato', 'po-inquadratura'].forEach((id) => $(id).addEventListener('change', aggiornaTutto));
   try { const q = localStorage.getItem('gev.inquadratura'); if (q) $('po-inquadratura').value = q; } catch (e) { /* niente */ }
   $('po-inquadratura').addEventListener('change', () => { try { localStorage.setItem('gev.inquadratura', $('po-inquadratura').value); } catch (e) { /* niente */ } });
@@ -2465,10 +2950,16 @@
     righe.forEach(([a, b]) => dl.append(el('dt', null, a), el('dd', null, b)));
     $('a-nome').value = dati.nome || '';
     $('a-sfondo').value = sfondo;
+    if ($('a-casa').options.length < 2) {
+      const chiavi = [...new Set(features.map((f) => f.key))].sort((a, b) => info(a).n.localeCompare(info(b).n, 'it'));
+      $('a-casa').append(...chiavi.map((k) => { const o = document.createElement('option'); o.value = k; o.textContent = `${info(k).f} ${info(k).n}`; return o; }));
+    }
+    $('a-casa').value = dati.casa || '';
     $('a-sincronizza').hidden = !cfg || cfg.modo !== 'github';
   }
   $('btn-impostazioni').addEventListener('click', () => { riempiAltro(); apri('f-altro'); });
   $('a-sfondo').addEventListener('change', () => { sfondo = applicaSfondo($('a-sfondo').value); });
+  $('a-casa').addEventListener('change', () => { if ($('a-casa').value !== (dati.casa || '')) cambia({ t: 'casa', k: $('a-casa').value }); });
   $('a-nome').addEventListener('change', () => { const n = $('a-nome').value.trim().slice(0, 30); if (n !== dati.nome) cambia({ t: 'nome', nome: n }); });
   $('a-sincronizza').addEventListener('click', () => sincronizza());
   $('a-cornice').addEventListener('click', () => { location.hash = 'cornice'; location.reload(); });
@@ -2610,5 +3101,5 @@
   if (CORNICE) avviaCornice();
 
   // Per i test automatici
-  window.__gev = { stato: () => ({ cfg: cfg && { modo: cfg.modo }, dati, coda: coda.length }), disegnaPoster, rivela: () => rivela(), apriGratta, apriPaese, apriRegione, apriGrattaRegione, caricaRegioni, regioneDi, apriSottomappa, toccaPaese, importa: (d) => cambia({ t: 'unisci', dati: d }), creaVideo, preparaGiro, video: () => videoPronto, posterVettoriale, disegnaPoster, apriSocial, social: () => socialPronto, preparaSocial };
+  window.__gev = { stato: () => ({ cfg: cfg && { modo: cfg.modo }, dati, coda: coda.length }), disegnaPoster, rivela: () => rivela(), apriGratta, apriPaese, apriRegione, apriGrattaRegione, caricaRegioni, regioneDi, apriSottomappa, toccaPaese, importa: (d) => cambia({ t: 'unisci', dati: d }), creaVideo, preparaGiro, video: () => videoPronto, posterVettoriale, disegnaPoster, apriSocial, caricaDettagli, caricaDettagliCont, dettagliPoster, dettMappa, dettSm, vistaCasa, zoomA: (lon, lat, k) => { const xy = proiezione([lon, lat]); svg.call(comportamentoZoom.transform, vincola(GV.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-xy[0], -xy[1]))); }, social: () => socialPronto, preparaSocial };
 })();
