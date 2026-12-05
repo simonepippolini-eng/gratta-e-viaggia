@@ -43,6 +43,22 @@
   </div>
   <div class="didascalia" id="didascalia" hidden></div>
   <div class="legenda" id="legenda" hidden aria-label="Colori per numero di visite"></div>
+  <section class="sottomappa" id="sottomappa" hidden aria-labelledby="sm-titolo">
+    <div class="sm-testa">
+      <button class="tondo" id="sm-indietro" aria-label="Torna al mondo">←</button>
+      <div class="sm-tit"><h2 id="sm-titolo"></h2><small id="sm-sotto"></small></div>
+      <button class="tondo" id="sm-info" aria-label="Scheda del paese">ⓘ</button>
+    </div>
+    <div class="sm-corpo">
+      <svg id="mappa-paese" role="img" aria-label="Mappa delle regioni del paese"></svg>
+      <div class="zoom-btns">
+        <button class="tondo" id="sm-piu" aria-label="Ingrandisci">+</button>
+        <button class="tondo" id="sm-meno" aria-label="Rimpicciolisci">−</button>
+        <button class="tondo" id="sm-reset" aria-label="Tutto il paese">⤢</button>
+      </div>
+      <div class="legenda" id="sm-legenda" aria-label="Colori per numero di visite"></div>
+    </div>
+  </section>
 </main>
 
 <nav class="barra">

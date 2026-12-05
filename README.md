@@ -7,7 +7,7 @@ La mappa del mondo da grattare, con i posti visitati.
 ## Come funziona
 
 - I paesi sono coperti d'oro: tocchi un paese e lo gratti con il dito o con il mouse.
-- Un paese grattato diventa d'argento e si divide in regioni (in Italia le 20 regioni, in Ungheria le contee e Budapest, negli Stati Uniti gli stati…): ogni regione si gratta a sua volta.
+- La mappa del mondo mostra i paesi, colorati per numero di visite. Toccando un paese grattato si apre la sua mappa: le regioni d'argento da grattare (in Italia le 20 regioni, in Ungheria le contee e Budapest, negli Stati Uniti gli stati…), con i nomi e i segnaposto.
 - Dopo una grattata ti chiede che posto hai visitato, mette il segnaposto e ti fa grattare la sua regione.
 - I colori dicono quante volte ci sei stato: 1 rosso, 2 verde, 3 blu, 4 viola, da 5 in su olografico. Un viaggio nuovo nello stesso posto aggiunge una volta da solo; puoi correggere con − e +.
 - Con «Posto» cerchi una città o un monumento, oppure usi la tua posizione.
