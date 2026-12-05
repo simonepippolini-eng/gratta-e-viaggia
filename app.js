@@ -17,15 +17,16 @@
   ];
   const VOLTE = METALLI.map((x) => x.st);
   const OFFSET_METALLO = [0, 0.42, 1];
-  // Il tempo senza visite ossida come l'argento vero: ingiallisce, si fa bruno, poi viola-bluastro e infine annerisce.
+  // Il tempo senza visite ossida come l'argenteria lasciata in vetrina: perde lucentezza e diventa un dorato sporco.
   // Una tappa per ogni anno: [base, riflesso, ombra] e quanto pesa sul metallo.
   const OSSIDO = [
-    { st: ['#c9bc94', '#efe5c6', '#8f8566'], peso: 0.45 },
-    { st: ['#b49b6b', '#dcc79c', '#73603f'], peso: 0.7 },
-    { st: ['#8e6c55', '#bf9a81', '#553e30'], peso: 0.85 },
-    { st: ['#5d4c63', '#9184a6', '#30283a'], peso: 0.93 },
-    { st: ['#35353d', '#6a6f86', '#1a1a20'], peso: 1 },
+    { st: ['#c2b493', '#e2d6b6', '#8b7f62'], peso: 0.5 },
+    { st: ['#ae9a70', '#d2bd8c', '#76643f'], peso: 0.72 },
+    { st: ['#9b8458', '#c1a671', '#66512f'], peso: 0.86 },
+    { st: ['#887048', '#ab915f', '#55432a'], peso: 0.94 },
+    { st: ['#765f3c', '#988058', '#463621'], peso: 1 },
   ];
+  const OPACITA_PATINA = [0, 0.25, 0.4, 0.55, 0.7, 0.85];
   const mescola = (a, b, t) => {
     const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const A = p(a), B = p(b);
@@ -80,7 +81,7 @@
   const info = (k) => PAESI[k] || { n: String(k).replace(/^n:/, ''), a: '', c: 'EU', f: '🏳️' };
   const volteDi = (k) => Math.max(1, (dati.paesi[k] && dati.paesi[k].volte) || 1);
   const livelloDi = (k) => Math.min(volteDi(k), VOLTE.length) - 1;
-  // Ultima visita e ossidazione: ogni anno senza visite il metallo si ossida come l'argento; dopo 5 anni è annerito (il platino no)
+  // Ultima visita e ossidazione: ogni anno senza visite il metallo si opacizza verso un dorato sporco; dopo 5 anni è ossidato (il platino no)
   // Sfondo scelto nelle impostazioni (vale per questo dispositivo)
   const SFONDI = { nero: { nome: 'Nero', meta: '#060607' }, blu: { nome: 'Blu notte', meta: '#0b1a2e' }, grafite: { nome: 'Grafite', meta: '#16181b' } };
   function applicaSfondo(nome) {
@@ -119,7 +120,7 @@
   function descriviAspetto(a) {
     const m = METALLI[a.liv].nome + (a.liv === METALLI.length - 1 ? ' · masterato 👑' : '');
     if (!a.oss) return m;
-    return m + (a.oss >= 5 ? ' · annerito: oltre 5 anni senza visite' : ` · si sta ossidando: ${a.oss} ${a.oss === 1 ? 'anno' : 'anni'} senza visite`);
+    return m + (a.oss >= 5 ? ' · ossidato: oltre 5 anni senza visite' : ` · si sta ossidando: ${a.oss} ${a.oss === 1 ? 'anno' : 'anni'} senza visite`);
   }
   // Sfumatura su canvas lungo la diagonale del paese (o di un rettangolo)
   function sfumaturaCanvas(x, b, a) {
@@ -428,6 +429,27 @@
     tileCache = c;
     return c;
   }
+  function tilePatina() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d');
+    const rnd = (() => { let a = 99; return () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; })();
+    for (let i = 0; i < 70; i++) {
+      const px = rnd() * 128, py = rnd() * 128, r = 4 + rnd() * 16;
+      for (const [ox, oy] of [[0, 0], [128, 0], [-128, 0], [0, 128], [0, -128]]) {
+        const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r);
+        g.addColorStop(0, `rgba(52,36,14,${(0.12 + rnd() * 0.25).toFixed(2)})`);
+        g.addColorStop(1, 'rgba(52,36,14,0)');
+        x.fillStyle = g; x.fillRect(px + ox - r, py + oy - r, r * 2, r * 2);
+      }
+    }
+    for (let i = 0; i < 380; i++) {
+      x.fillStyle = rnd() < 0.8 ? `rgba(38,26,10,${(0.2 + rnd() * 0.4).toFixed(2)})` : `rgba(240,225,190,${(0.15 + rnd() * 0.2).toFixed(2)})`;
+      const d = 0.5 + rnd() * 1.4;
+      x.fillRect(rnd() * 128, rnd() * 128, d, d);
+    }
+    return c.toDataURL();
+  }
   function gradienteMetallo(x, x0, y0, x1, y1, tema) {
     const g = x.createLinearGradient(x0, y0, x1, y1);
     (tema === 'argento' ? ARGENTO : tema === 'argento-mappa' ? ARGENTO_MAPPA : tema === 'carta' ? RAME : ORO).forEach(([o, col]) => g.addColorStop(o, col));
@@ -459,12 +481,18 @@
   ARGENTO_MAPPA.forEach(([o, c]) => gradArgento.append('stop').attr('offset', o).attr('stop-color', c));
   const pattern = defs.append('pattern').attr('id', 'scaglie').attr('patternUnits', 'userSpaceOnUse').attr('width', 96).attr('height', 96);
   pattern.append('image').attr('width', 96).attr('height', 96).attr('href', tileScaglie().toDataURL());
+  const urlPatina = tilePatina();
+  const patina = defs.append('pattern').attr('id', 'patina').attr('patternUnits', 'userSpaceOnUse').attr('width', 128).attr('height', 128);
+  patina.append('image').attr('width', 128).attr('height', 128).attr('href', urlPatina);
+  const patinaSm = defs.append('pattern').attr('id', 'patina-sm').attr('patternUnits', 'userSpaceOnUse').attr('width', 128).attr('height', 128);
+  patinaSm.append('image').attr('width', 128).attr('height', 128).attr('href', urlPatina);
 
   const gZoom = svg.append('g');
   const pOceano = gZoom.append('path').datum({ type: 'Sphere' }).attr('class', 'oceano');
   const pReticolo = gZoom.append('path').datum(GV.geoGraticule10()).attr('class', 'reticolo');
   const gPaesi = gZoom.append('g');
   const gRegioni = gZoom.append('g');
+  const gPatina = gZoom.append('g');
   const gLucido = gZoom.append('g');
   const gLucidoR = gZoom.append('g');
   const pBordo = gZoom.append('path').datum({ type: 'Sphere' }).attr('class', 'bordo-mondo');
@@ -481,7 +509,7 @@
   const comportamentoZoom = GV.zoom().scaleExtent([1, 200]).on('zoom', (ev) => {
     gZoom.attr('transform', ev.transform);
     if (ev.sourceEvent) { toccatoDaUtente = true; inCasa = false; }
-    if (ev.transform.k !== kZoom) { kZoom = ev.transform.k; aggiornaSpilli(); pattern.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); gradFoil.attr('gradientTransform', `scale(${(1 / kZoom).toFixed(4)})`); }
+    if (ev.transform.k !== kZoom) { kZoom = ev.transform.k; aggiornaSpilli(); pattern.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); gradFoil.attr('gradientTransform', `scale(${(1 / kZoom).toFixed(4)})`); patina.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); }
   });
   svg.call(comportamentoZoom).on('dblclick.zoom', null);
 
@@ -494,6 +522,7 @@
     pOceano.attr('d', percorso); pReticolo.attr('d', percorso); pBordo.attr('d', percorso);
     percorsiPaesi.attr('d', percorso);
     gLucido.selectAll('path').attr('d', percorso);
+    gPatina.selectAll('path').attr('d', percorso);
     gRegioni.selectAll('path').attr('d', percorso);
     gLucidoR.selectAll('path').attr('d', percorso);
     limitiMondo = percorso.bounds({ type: 'Sphere' });
@@ -570,6 +599,10 @@
     gLucidoR.selectAll('path')
       .data(regs.filter((f) => !dati.regioni[f.key]), (f) => f.key)
       .join((entra) => entra.append('path').attr('class', 'lucido').attr('d', percorso));
+    gPatina.selectAll('path')
+      .data(features.filter((f) => dati.paesi[f.key] && aspettoPaese(f.key).oss), (f) => f.idx)
+      .join((e) => e.append('path').attr('class', 'patina').attr('fill', 'url(#patina)').attr('d', percorso))
+      .attr('opacity', (f) => OPACITA_PATINA[aspettoPaese(f.key).oss]);
     gLucido.selectAll('path')
       .data(features.filter((f) => !dati.paesi[f.key]), (f) => f.idx)
       .join('path').attr('class', 'lucido').attr('d', percorso);
@@ -609,6 +642,7 @@
   const smG = smSvg.append('g');
   const smVicini = smG.append('g');
   const smRegioni = smG.append('g');
+  const smPatina = smG.append('g');
   const smLucido = smG.append('g');
   const smBordo = smG.append('path').attr('class', 'bordo-paese');
   const smEtichette = smG.append('g');
@@ -616,6 +650,7 @@
   const smZoom = GV.zoom().scaleExtent([1, 80]).on('zoom', (ev) => {
     smG.attr('transform', ev.transform);
     SM.kz = ev.transform.k;
+    patinaSm.attr('patternTransform', `scale(${(1 / SM.kz).toFixed(4)})`);
     smScala();
   });
   smSvg.call(smZoom).on('dblclick.zoom', null);
@@ -659,7 +694,7 @@
       SM.path = GV.geoPath(SM.proj);
       smZoom.extent([[0, 0], [w, h]]).translateExtent([[-w, -h], [2 * w, 2 * h]]);
       smSvg.call(smZoom.transform, GV.zoomIdentity);
-      smVicini.selectAll('path').remove(); smRegioni.selectAll('path').remove(); smLucido.selectAll('path').remove(); smEtichette.selectAll('text').remove();
+      smVicini.selectAll('path').remove(); smRegioni.selectAll('path').remove(); smLucido.selectAll('path').remove(); smPatina.selectAll('path').remove(); smEtichette.selectAll('text').remove();
     }
     const pth = SM.path;
     smVicini.selectAll('path')
@@ -675,6 +710,10 @@
       .attr('class', (f) => 'regione ' + (dati.regioni[f.key] ? 'vista' : 'foil-r'))
       .attr('fill', (f) => (dati.regioni[f.key] ? riempiSvg(aspettoRegione(f.key)) : 'url(#oro-r)'))
       .on('click', (ev, f) => { ev.stopPropagation(); apriRegione(f.key); });
+    smPatina.selectAll('path')
+      .data(rs.filter((f) => dati.regioni[f.key] && aspettoRegione(f.key).oss), (f) => f.key)
+      .join((e) => e.append('path').attr('class', 'patina').attr('fill', 'url(#patina-sm)').attr('d', pth))
+      .attr('opacity', (f) => OPACITA_PATINA[aspettoRegione(f.key).oss]);
     smLucido.selectAll('path')
       .data(rs.filter((f) => !dati.regioni[f.key]), (f) => f.key)
       .join((e) => e.append('path').attr('class', 'lucido').attr('d', pth));
@@ -1889,12 +1928,15 @@
       data: data ? dataLunga(data) : '',
       posti: (b.posto ? [b.posto] : []).concat(posti.filter((p) => !b.posto || p.id !== b.posto.id)).slice(0, 3),
       volte: n === 1 ? 'Prima volta' : `${n}ª volta`,
-      metallo: METALLI[a.liv].nome + (a.liv === METALLI.length - 1 ? ' · masterato 👑' : '') + (a.oss >= 5 ? ' · annerito' : a.oss ? ' · si ossida' : ''),
+      metallo: METALLI[a.liv].nome + (a.liv === METALLI.length - 1 ? ' · masterato 👑' : '') + (a.oss >= 5 ? ' · ossidato' : a.oss ? ' · si ossida' : ''),
       numeri,
     };
   }
-  function preparaSocial(w, h, bersaglio) {
+  function preparaSocial(w, h, bersaglio, opz = {}) {
     const D = datiSocial(bersaglio);
+    const modo = opz.sfondo || 'tema';
+    const foto = modo === 'foto' ? opz.foto : null;
+    const ombra = modo !== 'tema';
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const x = c.getContext('2d');
@@ -1963,15 +2005,29 @@
       x.font = font;
       let fs = parseFloat(font);
       while (x.measureText(t).width > max && fs > 10) { fs *= 0.92; x.font = font.replace(/[\d.]+px/, fs + 'px'); }
+      if (ombra) { x.shadowColor = 'rgba(0,0,0,0.75)'; x.shadowBlur = U * 1.4; x.shadowOffsetY = U * 0.2; }
       x.fillStyle = colore; x.textAlign = 'center'; x.fillText(t, cx, y);
       x.restore();
+    }
+    // la foto riempie il fotogramma e si avvicina piano piano
+    function fondoFoto(t) {
+      const z = 1 + 0.07 * Math.min(1, t / 8.5);
+      const sc = Math.max(w / foto.width, h / foto.height) * z;
+      const fw = foto.width * sc, fh = foto.height * sc;
+      x.drawImage(foto, (w - fw) / 2, (h - fh) / 2, fw, fh);
+      const v = x.createLinearGradient(0, 0, 0, h);
+      v.addColorStop(0, 'rgba(0,0,0,0.6)'); v.addColorStop(0.28, 'rgba(0,0,0,0.15)');
+      v.addColorStop(0.62, 'rgba(0,0,0,0.2)'); v.addColorStop(1, 'rgba(0,0,0,0.78)');
+      x.fillStyle = v; x.fillRect(0, 0, w, h);
     }
     function disegna(t) {
       const dt = Math.max(0, t - tPrec);
       tPrec = t;
       x.setTransform(1, 0, 0, 1, 0, 0);
       x.globalAlpha = 1;
-      x.fillStyle = sfondo; x.fillRect(0, 0, w, h);
+      if (modo === 'trasparente') x.clearRect(0, 0, w, h);
+      else if (foto) fondoFoto(t);
+      else { x.fillStyle = sfondo; x.fillRect(0, 0, w, h); }
       const ingresso = facile(t / T1);
       // testata
       x.globalAlpha = Math.min(1, t / 0.5);
@@ -1981,18 +2037,21 @@
       }
       testo('G R A T T A   &   V I A G G I A', h * 0.085, `600 ${U * 2.3}px ${SANS}`, '#d9b56a');
       testo(`${D.bandiera} ${D.nome}`, h * 0.158, `${U * 8.6}px ${SERIF}`, '#f6efe0');
-      testo(D.sopra, h * 0.158 + U * 5.2, `${U * 3}px ${SANS}`, '#a3a7ae');
+      testo(D.sopra, h * 0.158 + U * 5.2, `${U * 3}px ${SANS}`, ombra ? '#e4e6ea' : '#a3a7ae');
       x.globalAlpha = 1;
       // la forma
       x.save();
       const sc = 0.92 + 0.08 * ingresso;
       x.translate(cx, cy); x.scale(sc, sc); x.translate(-S / 2, -S / 2);
       x.globalAlpha = ingresso;
-      x.fillStyle = 'rgba(255,255,255,0.045)'; x.fill(vicini);
-      x.lineWidth = 1; x.strokeStyle = 'rgba(255,255,255,0.1)'; x.stroke(vicini);
-      if (D.regione) { x.fillStyle = 'rgba(217,181,106,0.12)'; x.fill(altreReg); x.stroke(altreReg); }
+      if (modo === 'tema') {
+        x.fillStyle = 'rgba(255,255,255,0.045)'; x.fill(vicini);
+        x.lineWidth = 1; x.strokeStyle = 'rgba(255,255,255,0.1)'; x.stroke(vicini);
+        if (D.regione) { x.fillStyle = 'rgba(217,181,106,0.12)'; x.fill(altreReg); x.stroke(altreReg); }
+      }
       const dopo = facile((t - T3) / 0.8);
       x.save();
+      if (ombra) { x.shadowColor = 'rgba(0,0,0,0.65)'; x.shadowBlur = S * 0.035; x.shadowOffsetY = S * 0.01; x.fillStyle = riempi; x.fill(forma); }
       x.shadowColor = tinte[1]; x.shadowBlur = S * (0.02 + 0.05 * dopo * (0.75 + 0.25 * Math.sin(t * 3)));
       x.fillStyle = riempi; x.fill(forma);
       x.restore();
@@ -2097,7 +2156,7 @@
         x.fillText(etichetta, bxp + U * 6, byp + bh / 2 + U * 0.15);
         x.restore();
       }
-      testo(D.numeri, yb + U * 21, `${U * 2.5}px ${SANS}`, '#a3a7ae', riga(3));
+      testo(D.numeri, yb + U * 21, `${U * 2.5}px ${SANS}`, ombra ? '#e4e6ea' : '#a3a7ae', riga(3));
     }
     return { canvas: c, disegna };
   }
@@ -2107,22 +2166,47 @@
   let dopoSocial = null;
   let generazioneSocial = 0;
   function apriSocial(b) {
+    if (!bersaglioSocial || bersaglioSocial.k !== b.k || bersaglioSocial.r !== b.r) { fotoSocial = null; $('so-scegli').textContent = 'Scegli la foto…'; }
     bersaglioSocial = b;
     const m = info(b.k);
     $('so-occhiello').textContent = `${m.f} ${b.tipo === 'regione' ? nomeRegione(b.r) : m.n}`;
     apri('f-social');
     generaSocial();
   }
+  let fotoSocial = null;
   async function generaSocial() {
     const mio = ++generazioneSocial;
     const [w, h] = $('so-formato').value.split('x').map(Number);
-    $('so-condividi').hidden = true; $('so-scarica').hidden = true; $('so-anteprima').hidden = true;
+    const modo = $('so-sfondo').value;
+    $('so-condividi').hidden = true; $('so-scarica').hidden = true; $('so-anteprima').hidden = true; $('so-img').hidden = true; $('so-copia').hidden = true;
+    $('so-scegli').hidden = modo !== 'foto';
     $('so-barra').style.width = '0';
-    $('so-stato').textContent = 'Preparo il video…';
+    if (modo === 'foto' && !fotoSocial) { $('so-stato').textContent = 'Scegli una foto del posto: il video ci va sopra.'; return; }
+    $('so-stato').textContent = modo === 'trasparente' ? 'Preparo l\'adesivo…' : 'Preparo il video…';
     try {
       await caricaRegioni(bersaglioSocial.k);
-      const scena = preparaSocial(w, h, bersaglioSocial);
-      const nome = `gratta-e-viaggia-${String(bersaglioSocial.tipo === 'regione' ? nomeRegione(bersaglioSocial.r) : info(bersaglioSocial.k).n).toLowerCase().replace(/[^a-z0-9]+/gi, '-')}-${oggi()}`;
+      const scena = preparaSocial(w, h, bersaglioSocial, { sfondo: modo, foto: fotoSocial });
+      const nomeBase = `gratta-e-viaggia-${String(bersaglioSocial.tipo === 'regione' ? nomeRegione(bersaglioSocial.r) : info(bersaglioSocial.k).n).toLowerCase().replace(/[^a-z0-9]+/gi, '-')}-${oggi()}`;
+      if (modo === 'trasparente') {
+        // l'ultimo fotogramma, senza sfondo: un adesivo da mettere sopra una foto
+        for (let t = 0; t <= 7.4; t += 1 / 30) scena.disegna(t);
+        const blob = await new Promise((ok) => scena.canvas.toBlob(ok, 'image/png'));
+        if (mio !== generazioneSocial) return;
+        socialPronto = new File([blob], nomeBase + '.png', { type: 'image/png' });
+        const im = $('so-img');
+        if (im.src) URL.revokeObjectURL(im.src);
+        im.src = URL.createObjectURL(socialPronto);
+        im.hidden = false;
+        $('so-barra').style.width = '100%';
+        $('so-stato').textContent = 'Pronto: incollalo sopra una foto nella storia, come un adesivo.';
+        $('so-scarica').hidden = false;
+        $('so-scarica').textContent = 'Scarica l\'adesivo';
+        $('so-copia').hidden = !(navigator.clipboard && window.ClipboardItem);
+        $('so-condividi').hidden = !(navigator.canShare && navigator.canShare({ files: [socialPronto] }));
+        return;
+      }
+      $('so-scarica').textContent = 'Scarica il video';
+      const nome = nomeBase;
       socialPronto = await codificaVideo(scena, 8.5, (p) => {
         if (mio !== generazioneSocial) return;
         $('so-barra').style.width = Math.round(p * 100) + '%';
@@ -2141,6 +2225,26 @@
     }
   }
   $('so-formato').addEventListener('change', () => { if (bersaglioSocial && aperto === 'f-social') generaSocial(); });
+  $('so-sfondo').addEventListener('change', () => {
+    if (!bersaglioSocial || aperto !== 'f-social') return;
+    if ($('so-sfondo').value === 'foto' && !fotoSocial) { $('so-foto').click(); }
+    generaSocial();
+  });
+  $('so-scegli').addEventListener('click', () => $('so-foto').click());
+  $('so-foto').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      fotoSocial = await createImageBitmap(f);
+      $('so-scegli').textContent = 'Cambia foto';
+      generaSocial();
+    } catch (err) { toast('Non riesco ad aprire questa foto'); }
+  });
+  $('so-copia').addEventListener('click', async () => {
+    if (!socialPronto) return;
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': socialPronto })]); toast('Adesivo copiato: incollalo nella storia'); } catch (e) { toast('Non riesco a copiarlo: usa Condividi o Scarica'); }
+  });
   $('so-scarica').addEventListener('click', () => { if (socialPronto) scarica(socialPronto); });
   $('so-condividi').addEventListener('click', async () => {
     if (!socialPronto) return;

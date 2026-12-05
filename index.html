@@ -300,12 +300,23 @@
           <option value="1080x1080">Quadrato (1:1)</option>
         </select>
       </label>
+      <label>Sfondo
+        <select id="so-sfondo">
+          <option value="tema">Scuro</option>
+          <option value="foto">Una tua foto del posto</option>
+          <option value="trasparente">Trasparente: adesivo PNG</option>
+        </select>
+      </label>
+      <button type="button" class="secondario" id="so-scegli" hidden>Scegli la foto…</button>
+      <input type="file" id="so-foto" accept="image/*" hidden>
     </div>
     <div class="progresso"><div id="so-barra"></div></div>
     <p class="piccolo muted" id="so-stato"></p>
     <video id="so-anteprima" hidden muted loop autoplay playsinline controls></video>
+    <img id="so-img" class="adesivo" hidden alt="Anteprima dell'adesivo">
     <div class="riga-btn">
       <button class="primario" id="so-condividi" hidden>Condividi…</button>
+      <button class="secondario" id="so-copia" hidden>Copia l'adesivo</button>
       <button class="secondario" id="so-scarica" hidden>Scarica il video</button>
     </div>
   </div>

@@ -239,6 +239,9 @@ input[type="date"] { color-scheme: dark; }
 
 #so-anteprima { display: block; max-height: 52vh; max-width: 100%; margin: 10px auto 0; border-radius: 14px; background: #000; }
 #f-social .progresso { margin-top: 10px; }
+.adesivo { display: block; max-height: 52vh; max-width: 100%; margin: 10px auto 0; border-radius: 14px;
+  background: repeating-conic-gradient(#2a2a2e 0% 25%, #1a1a1d 0% 50%) 50% / 24px 24px; }
+.patina { pointer-events: none; }
 
 /* Video */
 .video-box { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linea); }
