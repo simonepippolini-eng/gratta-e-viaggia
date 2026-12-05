@@ -42,6 +42,7 @@
     <button class="tondo" id="zoom-reset" aria-label="Mostra tutto il mondo">⤢</button>
   </div>
   <div class="didascalia" id="didascalia" hidden></div>
+  <div class="legenda" id="legenda" hidden aria-label="Colori per numero di visite"></div>
 </main>
 
 <nav class="barra">
@@ -110,6 +111,13 @@
     <p class="occhiello" id="p-continente"></p>
     <h2 id="t-paese"><span id="p-bandiera"></span> <span id="p-nome"></span></h2>
     <p class="muted" id="p-quando"></p>
+    <div class="volte-riga">
+      <i class="campione" id="p-campione"></i>
+      <span>Ci sei stato</span>
+      <button class="tondo" id="p-meno" aria-label="Una volta in meno">−</button>
+      <b id="p-volte">una volta</b>
+      <button class="tondo" id="p-piu" aria-label="Una volta in più">+</button>
+    </div>
     <ul class="lista" id="p-posti"></ul>
     <div class="riga-btn">
       <button class="primario" id="p-aggiungi">Aggiungi un posto qui</button>

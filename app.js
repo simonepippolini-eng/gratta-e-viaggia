@@ -7,13 +7,15 @@
   const PAESI = window.GV_PAESI;
   const WORLD = window.GV_WORLD;
   const CONTINENTI = { EU: 'Europa', AS: 'Asia', AF: 'Africa', NA: 'Nord America', SA: 'Sud America', OC: 'Oceania', AN: 'Antartide' };
-  const COLORI = { EU: '#E76F51', AS: '#2A9D8F', AF: '#F4A261', NA: '#7B9ACC', SA: '#9BC53D', OC: '#C77DFF', AN: '#DCE8F2' };
-  const SFUMATURE = {
-    EU: ['#E76F51', '#EE8959', '#D9604A', '#F09C77'], AS: ['#2A9D8F', '#3BB3A3', '#23887C', '#52C2B2'],
-    AF: ['#F4A261', '#F7B57C', '#E8914F', '#F9C48F'], NA: ['#7B9ACC', '#8FAAD6', '#6A89BE', '#A3BBE0'],
-    SA: ['#9BC53D', '#AED45A', '#88B12E', '#BFDD73'], OC: ['#C77DFF', '#D396FF', '#B465F0', '#DDAAFF'],
-    AN: ['#DCE8F2', '#C9DAE8', '#E8F0F7', '#BFD2E2'],
-  };
+  // Colori per numero di visite: ogni livello è una sfumatura (chiaro → scuro); da 5 in su, olografico.
+  const VOLTE = [
+    ['#ff8f7e', '#e5383b', '#9d0208'],
+    ['#9be8b0', '#2fb36d', '#11643d'],
+    ['#9fd8ff', '#3a86ff', '#1b3fa6'],
+    ['#dcc0ff', '#9d4edd', '#4c1489'],
+    ['#ff7eb3', '#ffd166', '#7cf29c', '#6ecbff', '#b388ff'],
+  ];
+  const ETICHETTE_VOLTE = ['1', '2', '3', '4', '5+'];
   const ORO = [[0, '#7d5f28'], [0.1, '#d9b56a'], [0.2, '#f6e4b0'], [0.3, '#b88f40'], [0.42, '#e8cc85'], [0.55, '#8a6a2e'], [0.68, '#f0d89a'], [0.82, '#c39a4a'], [1, '#7d5f28']];
   const RAME = [[0, '#7a4a2a'], [0.15, '#c98a5a'], [0.3, '#f0c9a0'], [0.45, '#a86a3e'], [0.6, '#e0b086'], [0.78, '#8c5532'], [1, '#c98a5a']];
   const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
@@ -52,7 +54,19 @@
   const areaPaese = (k) => (perChiave.get(k) || []).reduce((s, f) => s + f.area, 0);
   const principale = (k) => (perChiave.get(k) || []).reduce((a, b) => (!a || b.area > a.area ? b : a), null);
   const info = (k) => PAESI[k] || { n: String(k).replace(/^n:/, ''), a: '', c: 'EU', f: '🏳️' };
-  const coloreDi = (k) => { const c = info(k).c; let h = 0; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const l = SFUMATURE[c] || [COLORI.EU]; return l[h % l.length]; };
+  const volteDi = (k) => Math.max(1, (dati.paesi[k] && dati.paesi[k].volte) || 1);
+  const livelloDi = (k) => Math.min(volteDi(k), VOLTE.length) - 1;
+  const coloreDi = (k) => VOLTE[livelloDi(k)][1];
+  // Sfumatura su canvas lungo la diagonale del paese (o di un rettangolo)
+  function sfumaturaCanvas(x, b, liv) {
+    const [[x0, y0], [x1, y1]] = b;
+    const g = x.createLinearGradient(x0, y0, x1, y1);
+    const st = VOLTE[liv];
+    st.forEach((c, i) => g.addColorStop(i / (st.length - 1), c));
+    return g;
+  }
+  const sfumaturaCss = (liv) => `linear-gradient(135deg, ${VOLTE[liv].join(', ')})`;
+  const volteTesto = (n) => (n === 1 ? 'una volta' : n + ' volte');
   const paeseDi = (lon, lat) => { const f = features.find((g) => GV.geoContains(g, [lon, lat])); return f ? f.key : ''; };
 
   // ---------- Dati ----------
@@ -63,7 +77,10 @@
     v.nome = typeof d.nome === 'string' ? d.nome.slice(0, 30) : '';
     if (d.paesi && typeof d.paesi === 'object') {
       for (const [k, p] of Object.entries(d.paesi)) {
-        if (perChiave.has(k) && p) v.paesi[k] = { data: String(p.data || ''), nota: String(p.nota || '').slice(0, 140) };
+        if (perChiave.has(k) && p) {
+          v.paesi[k] = { data: String(p.data || ''), nota: String(p.nota || '').slice(0, 140) };
+          if (+p.volte > 1) v.paesi[k].volte = Math.min(99, Math.floor(+p.volte));
+        }
       }
     }
     if (Array.isArray(d.posti)) {
@@ -81,13 +98,17 @@
     switch (op.t) {
       case 'gratta': d.paesi[op.k] = { data: op.data || '', nota: op.nota || '' }; break;
       case 'ricopri': delete d.paesi[op.k]; break;
+      case 'volte': if (d.paesi[op.k]) { const n = Math.max(1, Math.min(99, Math.floor(+op.n) || 1)); if (n > 1) d.paesi[op.k].volte = n; else delete d.paesi[op.k].volte; } break;
       case 'posto': { const i = d.posti.findIndex((p) => p.id === op.p.id); if (i >= 0) d.posti[i] = op.p; else d.posti.push(op.p); break; }
       case 'togli': d.posti = d.posti.filter((p) => p.id !== op.id); break;
       case 'nome': d.nome = op.nome; break;
       case 'tutto': d = normalizza(op.dati); break;
       case 'unisci': {
         const o = normalizza(op.dati);
-        for (const [k, v] of Object.entries(o.paesi)) if (!d.paesi[k]) d.paesi[k] = v;
+        for (const [k, v] of Object.entries(o.paesi)) {
+          if (!d.paesi[k]) d.paesi[k] = v;
+          else if ((v.volte || 1) > (d.paesi[k].volte || 1)) d.paesi[k].volte = v.volte;
+        }
         for (const p of o.posti) if (!d.posti.some((q) => q.id === p.id)) d.posti.push(p);
         if (!d.nome && o.nome) d.nome = o.nome;
         break;
@@ -272,6 +293,10 @@
   gradOceano.append('stop').attr('offset', '100%').attr('stop-color', '#0a1a2e');
   const gradFoil = defs.append('linearGradient').attr('id', 'foil').attr('gradientUnits', 'userSpaceOnUse');
   ORO.forEach(([o, c]) => gradFoil.append('stop').attr('offset', o).attr('stop-color', c));
+  VOLTE.forEach((st, i) => {
+    const g = defs.append('linearGradient').attr('id', 'volte-' + (i + 1)).attr('x1', 0).attr('y1', 0).attr('x2', 1).attr('y2', i === VOLTE.length - 1 ? 0.6 : 1);
+    st.forEach((c, j) => g.append('stop').attr('offset', j / (st.length - 1)).attr('stop-color', c));
+  });
   const pattern = defs.append('pattern').attr('id', 'scaglie').attr('patternUnits', 'userSpaceOnUse').attr('width', 96).attr('height', 96);
   pattern.append('image').attr('width', 96).attr('height', 96).attr('href', tileScaglie().toDataURL());
 
@@ -341,7 +366,7 @@
   function disegna() {
     percorsiPaesi
       .attr('class', (f) => 'paese ' + (dati.paesi[f.key] ? 'visto' : 'foil'))
-      .attr('fill', (f) => (dati.paesi[f.key] ? coloreDi(f.key) : null));
+      .attr('fill', (f) => (dati.paesi[f.key] ? `url(#volte-${livelloDi(f.key) + 1})` : null));
     gLucido.selectAll('path')
       .data(features.filter((f) => !dati.paesi[f.key]), (f) => f.idx)
       .join('path').attr('class', 'lucido').attr('d', percorso);
@@ -358,6 +383,7 @@
       .select('title').text((p) => p.nome);
     aggiornaSpilli(true);
     aggiornaStatistiche();
+    aggiornaLegenda();
     if (aperto === 'f-diario') disegnaDiario();
     if (aperto === 'f-altro') riempiAltro();
     if (aperto === 'f-cerca-paese') disegnaListaPaesi();
@@ -366,6 +392,23 @@
   function evidenzia(k) {
     percorsiPaesi.filter((f) => f.key === k).classed('appena', false).each(function () { void this.getBoundingClientRect(); }).classed('appena', true);
     setTimeout(() => percorsiPaesi.classed('appena', false), 1700);
+  }
+
+  // ---------- Legenda delle visite ----------
+  function aggiornaLegenda() {
+    const lg = $('legenda');
+    const chiavi = Object.keys(dati.paesi);
+    lg.hidden = !chiavi.length;
+    if (!chiavi.length) return;
+    const conta = VOLTE.map(() => 0);
+    chiavi.forEach((k) => conta[livelloDi(k)]++);
+    lg.replaceChildren(el('span', 'legenda-tit', 'Volte'), ...VOLTE.map((_, i) => {
+      const v = el('span', 'legenda-voce' + (conta[i] ? '' : ' spenta'));
+      const c = el('i'); c.style.background = sfumaturaCss(i);
+      v.append(c, document.createTextNode(ETICHETTE_VOLTE[i]));
+      v.title = conta[i] + (conta[i] === 1 ? ' paese' : ' paesi');
+      return v;
+    }));
   }
 
   // ---------- Statistiche ----------
@@ -440,6 +483,15 @@
     $('p-nome').textContent = m.n;
     $('p-continente').textContent = CONTINENTI[m.c] || '';
     $('p-quando').textContent = (p.data ? 'Grattato il ' + dataLunga(p.data) : 'Grattato') + (p.nota ? ' · ' + p.nota : '');
+    const mostraVolte = () => {
+      const n = volteDi(k);
+      $('p-volte').textContent = volteTesto(n);
+      $('p-campione').style.background = sfumaturaCss(livelloDi(k));
+      $('p-meno').disabled = n <= 1;
+    };
+    mostraVolte();
+    $('p-meno').onclick = () => { cambia({ t: 'volte', k, n: volteDi(k) - 1 }); mostraVolte(); };
+    $('p-piu').onclick = () => { cambia({ t: 'volte', k, n: volteDi(k) + 1 }); mostraVolte(); evidenzia(k); };
     const ul = $('p-posti');
     ul.replaceChildren();
     const posti = dati.posti.filter((x) => x.paese === k).sort(perData);
@@ -493,7 +545,7 @@
     bc.lineWidth = 0.7; bc.strokeStyle = 'rgba(255,255,255,0.14)'; bc.stroke();
     bc.save();
     bc.beginPath(); bp(f);
-    bc.fillStyle = coloreDi(k); bc.shadowColor = 'rgba(0,0,0,0.5)'; bc.shadowBlur = 20; bc.fill();
+    bc.fillStyle = sfumaturaCanvas(bc, bp.bounds(f), livelloDi(k)); bc.shadowColor = 'rgba(0,0,0,0.5)'; bc.shadowBlur = 20; bc.fill();
     bc.restore();
     const lucentezza = bc.createLinearGradient(0, 0, w, h);
     lucentezza.addColorStop(0, 'rgba(255,255,255,0.28)'); lucentezza.addColorStop(0.5, 'rgba(255,255,255,0)'); lucentezza.addColorStop(1, 'rgba(0,0,0,0.18)');
@@ -741,7 +793,13 @@
       nota: $('ps-nota').value.trim(),
     };
     scriviLS(LS.viaggio, p.viaggio);
+    let nuovaVolta = 0;
+    if (!modifica && p.paese && dati.paesi[p.paese] && p.viaggio) {
+      const viaggiQui = new Set(dati.posti.filter((q) => q.paese === p.paese && q.viaggio).map((q) => semplifica(q.viaggio)));
+      if (viaggiQui.size && !viaggiQui.has(semplifica(p.viaggio))) nuovaVolta = volteDi(p.paese) + 1;
+    }
     cambia({ t: 'posto', p });
+    if (nuovaVolta) cambia({ t: 'volte', k: p.paese, n: nuovaVolta });
     chiudi();
     if (p.paese && !dati.paesi[p.paese]) {
       toast(`Nuovo paese: ${info(p.paese).n}! Grattalo`);
@@ -749,7 +807,8 @@
       zoomSuPaese(p.paese);
       setTimeout(() => apriGratta(p.paese), 700);
     } else {
-      toast(modifica ? 'Posto aggiornato' : 'Posto salvato');
+      if (nuovaVolta) { toast(`${info(p.paese).f} ${info(p.paese).n}: ${nuovaVolta}ª volta ✦`, 4000); evidenzia(p.paese); }
+      else toast(modifica ? 'Posto aggiornato' : 'Posto salvato');
       zoomSuPunto(p);
       setTimeout(() => mostraDidascalia(p), 800);
     }
@@ -885,7 +944,7 @@
     const proj = GV.geoNaturalEarth1().fitExtent([[m, top], [w - m - colonnaW, bottom]], { type: 'Sphere' });
     const p = GV.geoPath(proj, x);
     const L = laterale
-      ? { x: w - m - colonnaW + u * 3, y: top + u * 2, w: colonnaW - u * 3, h: bottom - top - u * 2 }
+      ? { x: w - m - colonnaW + u * 3, y: top + u * 2, w: colonnaW - u * 3, h: bottom - top - u * 7 }
       : { x: m, y: h - m - elencoH + u * 1.5, w: w - 2 * m, h: elencoH - u * 1.5 };
 
     const cx = (m + w - m - colonnaW) / 2;
@@ -904,7 +963,7 @@
     x.globalAlpha = 0.6; x.fillStyle = pat; x.fill();
     x.restore();
 
-    features.filter((f) => dati.paesi[f.key]).forEach((f) => { x.beginPath(); p(f); x.fillStyle = coloreDi(f.key); x.fill(); });
+    features.filter((f) => dati.paesi[f.key]).forEach((f) => { x.beginPath(); p(f); x.fillStyle = sfumaturaCanvas(x, p.bounds(f), livelloDi(f.key)); x.fill(); });
     x.beginPath(); p(GV.mesh(WORLD, WORLD.objects.countries, (a, b) => a !== b));
     x.lineWidth = u * 0.05; x.strokeStyle = T.bordi; x.stroke();
     x.beginPath(); features.filter((f) => dati.paesi[f.key]).forEach((f) => p(f));
@@ -942,10 +1001,9 @@
       const anno = (dati.paesi[k].data || '').slice(0, 4);
       x.fillStyle = T.testo;
       x.fillText(`${info(k).f} ${info(k).n}`, tx, ty);
-      if (anno) {
-        const lw = x.measureText(`${info(k).f} ${info(k).n} `).width;
-        x.fillStyle = T.muto; x.fillText(anno, tx + lw, ty);
-      }
+      let lw = x.measureText(`${info(k).f} ${info(k).n} `).width;
+      if (anno) { x.fillStyle = T.muto; x.fillText(anno, tx + lw, ty); lw += x.measureText(anno + ' ').width; }
+      if (volteDi(k) > 1) { x.fillStyle = VOLTE[livelloDi(k)][1]; x.fillText('×' + volteDi(k), tx + lw, ty); }
     });
     if (chiavi.length > capienza) {
       const [tx, ty] = posizione(capienza - 1);
@@ -953,6 +1011,26 @@
       x.fillText(`e altri ${chiavi.length - capienza + 1}…`, tx, ty);
     }
     if (!chiavi.length) { x.fillStyle = T.muto; x.fillText('Gratta il primo paese', L.x, L.y + u * 2.8); }
+
+    // Legenda delle visite
+    if (chiavi.length) {
+      const q = u * 1.3, passo = u * 4.2;
+      x.font = `600 ${u * 1.2}px ${SANS}`;
+      const tit = 'VOLTE';
+      const larg = x.measureText(tit).width + u * 1.2 + passo * VOLTE.length;
+      let lx = laterale ? L.x : L.x + L.w - larg;
+      const ly = laterale ? h - m - u * 3.4 : L.y;
+      x.fillStyle = T.accento; x.fillText(tit, lx, ly);
+      lx += x.measureText(tit).width + u * 1.2;
+      VOLTE.forEach((_, i) => {
+        x.beginPath();
+        if (x.roundRect) x.roundRect(lx, ly - q, q * 1.3, q * 1.3, q * 0.3); else x.rect(lx, ly - q, q * 1.3, q * 1.3);
+        x.fillStyle = sfumaturaCanvas(x, [[lx, ly - q], [lx + q * 1.3, ly + q * 0.3]], i); x.fill();
+        x.fillStyle = T.testo; x.font = `${u * 1.3}px ${SANS}`;
+        x.fillText(ETICHETTE_VOLTE[i], lx + q * 1.3 + u * 0.5, ly);
+        lx += passo;
+      });
+    }
 
     x.textAlign = 'right';
     x.fillStyle = T.muto;
@@ -1128,7 +1206,15 @@
   async function avviaCornice() {
     document.body.classList.add('cornice');
     piedeCornice = el('div', 'cornice-piede');
-    document.body.append(piedeCornice);
+    const esci = el('button', 'esci-cornice', '✕  Esci dalla cornice');
+    const fuori = () => location.replace(location.pathname + location.search);
+    esci.addEventListener('click', fuori);
+    document.body.append(piedeCornice, esci);
+    let timerEsci = 0;
+    const mostraEsci = () => { esci.classList.add('visibile'); document.body.classList.add('mano'); clearTimeout(timerEsci); timerEsci = setTimeout(() => { esci.classList.remove('visibile'); document.body.classList.remove('mano'); }, 5000); };
+    document.addEventListener('pointerdown', mostraEsci);
+    document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') mostraEsci(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fuori(); });
     aggiornaStatistiche();
     try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (e) { /* non supportato */ }
     let i = 0;
@@ -1172,5 +1258,5 @@
   if (CORNICE) avviaCornice();
 
   // Per i test automatici
-  window.__gev = { stato: () => ({ cfg: cfg && { modo: cfg.modo }, dati, coda: coda.length }), disegnaPoster, rivela: () => rivela(), apriGratta };
+  window.__gev = { stato: () => ({ cfg: cfg && { modo: cfg.modo }, dati, coda: coda.length }), disegnaPoster, rivela: () => rivela(), apriGratta, apriPaese };
 })();
