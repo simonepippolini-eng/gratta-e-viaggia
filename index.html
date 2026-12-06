@@ -34,7 +34,7 @@
 </header>
 
 <main id="mappa-wrap">
-  <svg id="mappa" role="img" aria-label="Mappa del mondo da grattare"></svg>
+  <div id="mappa-scena"><svg id="mappa" role="img" aria-label="Mappa del mondo da grattare"></svg></div>
   <div class="hint" id="hint">Tocca un paese dorato per grattarlo</div>
   <div class="zoom-btns">
     <button class="tondo" id="zoom-piu" aria-label="Ingrandisci">+</button>
@@ -50,7 +50,7 @@
       <button class="tondo" id="sm-info" aria-label="Scheda del paese">ⓘ</button>
     </div>
     <div class="sm-corpo">
-      <svg id="mappa-paese" role="img" aria-label="Mappa delle regioni del paese"></svg>
+      <div id="sm-scena"><svg id="mappa-paese" role="img" aria-label="Mappa delle regioni del paese"></svg></div>
       <div class="zoom-btns">
         <button class="tondo" id="sm-piu" aria-label="Ingrandisci">+</button>
         <button class="tondo" id="sm-meno" aria-label="Rimpicciolisci">−</button>
@@ -328,13 +328,13 @@
         <select id="so-sfondo">
           <option value="tema">Scuro</option>
           <option value="foto">Una tua foto del posto</option>
-          <option value="trasparente">Trasparente: adesivo PNG</option>
-          <option value="verde">Verde per il chroma key (video)</option>
+          <option value="video-trasparente">Trasparente: video</option>
+          <option value="trasparente">Trasparente: adesivo PNG (fermo)</option>
         </select>
       </label>
       <button type="button" class="secondario" id="so-scegli" hidden>Scegli la foto…</button>
       <input type="file" id="so-foto" accept="image/*" hidden>
-      <p class="piccolo muted" id="so-nota-verde" hidden>Mettilo sopra il tuo video o la tua foto in CapCut, InShot o un altro editor e togli il verde con «Chroma key» (o «Rimuovi sfondo»).</p>
+      <p class="piccolo muted" id="so-nota-alfa" hidden>Video WebM con il canale alfa: lo sfondo è davvero trasparente. Mettilo sopra una foto o un video in un editor che legge la trasparenza dei WebM (Kdenlive, Shotcut, OBS, Chrome). Instagram da solo non la usa, e iPhone non legge questo formato.</p>
     </div>
     <div class="progresso"><div id="so-barra"></div></div>
     <p class="piccolo muted" id="so-stato"></p>

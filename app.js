@@ -1036,6 +1036,30 @@
   let W = 0;
   let H = 0;
   const svg = GV.select('#mappa');
+  const scena = GV.select('#mappa-scena');
+  // Zoom fluido sul telefono: mentre trascini o allarghi le dita si sposta l'immagine già disegnata
+  // (lo fa la scheda grafica, senza ridisegnare la mappa). La mappa vera si ridisegna ogni tanto e quando ti fermi.
+  function zoomFluido(el, disegna, ogniMs = 280) {
+    let fatta = GV.zoomIdentity, ultima = GV.zoomIdentity, attesa = null, quando = 0, gesto = false, riposo = null;
+    const applica = (t) => {
+      if (attesa) { cancelAnimationFrame(attesa); attesa = null; }
+      el.style.transform = ''; fatta = t; quando = performance.now(); disegna(t);
+    };
+    return {
+      inizio() { gesto = true; quando = performance.now(); },
+      passo(t) {
+        ultima = t;
+        if (!gesto) { applica(t); return; }
+        const s = t.k / fatta.k;
+        el.style.transform = `translate(${t.x - fatta.x * s}px,${t.y - fatta.y * s}px) scale(${s})`;
+        if (!attesa && performance.now() - quando > ogniMs) attesa = requestAnimationFrame(() => { attesa = null; applica(ultima); });
+        // se le dita restano ferme, ridisegno comunque
+        clearTimeout(riposo);
+        riposo = setTimeout(() => { if (el.style.transform) applica(ultima); }, 400);
+      },
+      fine() { gesto = false; clearTimeout(riposo); applica(ultima); },
+    };
+  }
   const proiezione = GV.geoNaturalEarth1();
   const percorso = GV.geoPath(proiezione);
   let tileCache = null;
@@ -1147,23 +1171,25 @@
   let kZoom = 1;
   let toccatoDaUtente = false;
   let inCasa = false;
-  const comportamentoZoom = GV.zoom().scaleExtent([1, 200]).on('zoom', (ev) => {
-    gZoom.attr('transform', ev.transform);
-    if (ev.sourceEvent) { toccatoDaUtente = true; inCasa = false; }
-    if (ev.transform.k !== kZoom) { kZoom = ev.transform.k; aggiornaSpilli(); pattern.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); gradFoil.attr('gradientTransform', `scale(${(1 / kZoom).toFixed(4)})`); patina.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); dettMappa.zoom(kZoom); const lont = kZoom < 2; if (lont !== confLontano) { confLontano = lont; gConfOmbra.classed('lontano', lont); gConfLuce.classed('lontano', lont); } }
-  }).on('start.movimento', (ev) => { if (ev.sourceEvent) svg.classed('muove', true); })
-    .on('end.dettagli', () => { svg.classed('muove', false); fineDettagli(); });
+  const fluido = zoomFluido(svg.node(), (t) => {
+    gZoom.attr('transform', t);
+    if (t.k !== kZoom) { kZoom = t.k; aggiornaSpilli(); pattern.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); gradFoil.attr('gradientTransform', `scale(${(1 / kZoom).toFixed(4)})`); patina.attr('patternTransform', `scale(${(1 / kZoom).toFixed(4)})`); dettMappa.zoom(kZoom); const lont = kZoom < 2; if (lont !== confLontano) { confLontano = lont; gConfOmbra.classed('lontano', lont); gConfLuce.classed('lontano', lont); } }
+  });
+  const comportamentoZoom = GV.zoom().scaleExtent([1, 200])
+    .on('start', () => fluido.inizio())
+    .on('zoom', (ev) => { if (ev.sourceEvent) { toccatoDaUtente = true; inCasa = false; } fluido.passo(ev.transform); })
+    .on('end', () => { fluido.fine(); fineDettagli(); });
   function fineDettagli() {
     if (!W) return;
-    const t = GV.zoomTransform(svg.node());
+    const t = GV.zoomTransform(scena.node());
     dettMappa.fine([-t.x / t.k, -t.y / t.k, (W - t.x) / t.k, (H - t.y) / t.k]);
   }
   caricaDettagli().then((m) => { if (m && W) { dettMappa.imposta(percorso, proiezione); fineDettagli(); } });
-  svg.call(comportamentoZoom).on('dblclick.zoom', null);
+  scena.call(comportamentoZoom).on('dblclick.zoom', null);
 
   let limitiMondo = [[0, 0], [1, 1]];
   function ridimensiona() {
-    const r = $('mappa').getBoundingClientRect();
+    const r = $('mappa-scena').getBoundingClientRect();
     W = Math.max(200, r.width); H = Math.max(200, r.height);
     proiezione.fitExtent([[10, 10], [W - 10, H - 10]], { type: 'Sphere' });
     gradFoil.attr('x1', 0).attr('y1', 0).attr('x2', 420).attr('y2', 300);
@@ -1186,13 +1212,13 @@
     const [[x0, y0], [x1, y1]] = b;
     const k = Math.max(1, Math.min(maxK, 0.82 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
     const t = vincola(GV.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2));
-    if (durata) svg.transition().duration(durata).call(comportamentoZoom.transform, t);
-    else svg.call(comportamentoZoom.transform, t);
+    if (durata) scena.transition().duration(durata).call(comportamentoZoom.transform, t);
+    else scena.call(comportamentoZoom.transform, t);
   }
   const zoomSuPaese = (k, maxK = 6) => { const f = principale(k); if (f) zoomSuLimiti(percorso.bounds(f), maxK); };
   const zoomSuRegione = (r, maxK = 16) => { const f = infoRegione(r); if (f) zoomSuLimiti(percorso.bounds(f), maxK); };
   const zoomSuPunto = (p, k = 7) => { const xy = proiezione([p.lon, p.lat]); if (xy) zoomSuLimiti([[xy[0] - 1, xy[1] - 1], [xy[0] + 1, xy[1] + 1]], k); };
-  const zoomMondo = (durata = 800) => svg.transition().duration(durata).call(comportamentoZoom.transform, GV.zoomIdentity);
+  const zoomMondo = (durata = 800) => scena.transition().duration(durata).call(comportamentoZoom.transform, GV.zoomIdentity);
   // Vista «casa»: al centro il baricentro dei posti visitati, con lo zoom che li comprende tutti
   function vistaCasa(durata = 0) {
     let pts = dati.posti.map((p) => proiezione([p.lon, p.lat])).filter(Boolean);
@@ -1204,8 +1230,8 @@
     const dy = Math.max(0.5, ...pts.map((p) => Math.abs(p[1] - cy)));
     const k = Math.max(1, Math.min(14, (W / 2 - Math.min(64, W * 0.12)) / dx, (H / 2 - Math.min(84, H * 0.14)) / dy));
     const t = vincola(GV.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-cx, -cy));
-    if (durata) svg.transition().duration(durata).call(comportamentoZoom.transform, t);
-    else svg.call(comportamentoZoom.transform, t);
+    if (durata) scena.transition().duration(durata).call(comportamentoZoom.transform, t);
+    else scena.call(comportamentoZoom.transform, t);
     inCasa = true;
     return true;
   }
@@ -1214,7 +1240,7 @@
     const [[x0, y0], [x1, y1]] = percorso.bounds({ type: 'MultiPoint', coordinates: [[-14, 35], [38, 35], [-14, 63], [38, 63]] });
     const altezzaMondo = limitiMondo[1][1] - limitiMondo[0][1];
     const k = Math.min(8, Math.max(H / altezzaMondo, 0.82 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
-    svg.call(comportamentoZoom.transform, vincola(GV.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2)));
+    scena.call(comportamentoZoom.transform, vincola(GV.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2)));
   }
 
   function aggiornaSpilli(forza) {
@@ -1290,6 +1316,7 @@
   // ---------- Mappa del paese: le sue regioni ----------
   const SM = { k: null, kz: 1, proj: null, path: null, w: 0, h: 0 };
   const smSvg = GV.select('#mappa-paese');
+  const smScena = GV.select('#sm-scena');
   const smG = smSvg.append('g');
   const smVicini = smG.append('g');
   const smRegioni = smG.append('g');
@@ -1318,17 +1345,23 @@
   const smConfLuce = smG.insert('path', () => smBordo.node()).attr('class', 'confine-stato-luce dettagli');
   function fineSm() {
     if (!SM.k || !SM.w) return;
-    const t = GV.zoomTransform(smSvg.node());
+    const t = GV.zoomTransform(smScena.node());
     dettSm.fine([-t.x / t.k, -t.y / t.k, (SM.w - t.x) / t.k, (SM.h - t.y) / t.k]);
   }
-  const smZoom = GV.zoom().scaleExtent([1, 80]).on('zoom', (ev) => {
-    smG.attr('transform', ev.transform);
-    SM.kz = ev.transform.k;
-    patinaSm.attr('patternTransform', `scale(${(1 / SM.kz).toFixed(4)})`);
-    smScala();
-    dettSm.zoom(SM.kz);
-  }).on('end.dettagli', () => fineSm());
-  smSvg.call(smZoom).on('dblclick.zoom', null);
+  const smFluido = zoomFluido(smSvg.node(), (t) => {
+    smG.attr('transform', t);
+    if (t.k !== SM.kz) {
+      SM.kz = t.k;
+      patinaSm.attr('patternTransform', `scale(${(1 / SM.kz).toFixed(4)})`);
+      smScala();
+      dettSm.zoom(SM.kz);
+    }
+  });
+  const smZoom = GV.zoom().scaleExtent([1, 80])
+    .on('start', () => smFluido.inizio())
+    .on('zoom', (ev) => smFluido.passo(ev.transform))
+    .on('end', () => { smFluido.fine(); fineSm(); });
+  smScena.call(smZoom).on('dblclick.zoom', null);
   // la parte principale del paese (senza territori lontani, come la Guyana per la Francia)
   const memoCorpo = new Map();
   function corpoPaese(k, stretto) {
@@ -1364,7 +1397,7 @@
     const k = SM.k;
     if (!k) return;
     const rs = regioniDi(k) || [];
-    const box = $('mappa-paese').getBoundingClientRect();
+    const box = $('sm-scena').getBoundingClientRect();
     const w = Math.max(200, box.width);
     const h = Math.max(200, box.height);
     if (nuova || !SM.proj || w !== SM.w || h !== SM.h) {
@@ -1374,7 +1407,7 @@
       SM.proj = GV.geoAzimuthalEqualArea().rotate([-c[0], -c[1]]).clipAngle(80).fitExtent([[18, 18], [w - 18, h - 54]], corpo);
       SM.path = GV.geoPath(SM.proj);
       smZoom.extent([[0, 0], [w, h]]).translateExtent([[-w, -h], [2 * w, 2 * h]]);
-      smSvg.call(smZoom.transform, GV.zoomIdentity);
+      smScena.call(smZoom.transform, GV.zoomIdentity);
       smVicini.selectAll('path').remove(); smRegioni.selectAll('path').remove(); smLucido.selectAll('path').remove(); smPatina.selectAll('path').remove(); smEtichette.selectAll('text').remove();
       const [[la0, lb0], [la1, lb1]] = GV.geoBounds(corpo);
       opzSm.limiti = la0 <= la1 ? [la0 - 12, lb0 - 10, la1 + 12, lb1 + 10] : null;
@@ -1438,16 +1471,16 @@
     const [[x0, y0], [x1, y1]] = b;
     const k = Math.max(1, Math.min(maxK, 0.8 / Math.max((x1 - x0) / SM.w, (y1 - y0) / SM.h)));
     const t = GV.zoomIdentity.translate(SM.w / 2, SM.h / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
-    if (durata) smSvg.transition().duration(durata).call(smZoom.transform, t);
-    else smSvg.call(smZoom.transform, t);
+    if (durata) smScena.transition().duration(durata).call(smZoom.transform, t);
+    else smScena.call(smZoom.transform, t);
   }
   const smZoomSuRegione = (r) => { const f = infoRegione(r); if (f && SM.path) smZoomSuLimiti(SM.path.bounds(f), 10); };
   const smZoomSuPunto = (p) => { const xy = SM.proj && SM.proj([p.lon, p.lat]); if (xy) smZoomSuLimiti([[xy[0] - 1, xy[1] - 1], [xy[0] + 1, xy[1] + 1]], 6); };
   $('sm-indietro').addEventListener('click', () => { const k = SM.k; chiudiSottomappa(); if (k) zoomSuPaese(k, 4); });
   $('sm-info').addEventListener('click', () => { if (SM.k) apriPaese(SM.k); });
-  $('sm-piu').addEventListener('click', () => smSvg.transition().duration(300).call(smZoom.scaleBy, 1.7));
-  $('sm-meno').addEventListener('click', () => smSvg.transition().duration(300).call(smZoom.scaleBy, 1 / 1.7));
-  $('sm-reset').addEventListener('click', () => smSvg.transition().duration(500).call(smZoom.transform, GV.zoomIdentity));
+  $('sm-piu').addEventListener('click', () => smScena.transition().duration(300).call(smZoom.scaleBy, 1.7));
+  $('sm-meno').addEventListener('click', () => smScena.transition().duration(300).call(smZoom.scaleBy, 1 / 1.7));
+  $('sm-reset').addEventListener('click', () => smScena.transition().duration(500).call(smZoom.transform, GV.zoomIdentity));
 
   // ---------- Legenda delle visite ----------
   function aggiornaLegenda() {
@@ -2835,6 +2868,83 @@
     const mp4 = tipo.startsWith('video/mp4');
     return new File(pezzi, `${nome}.${mp4 ? 'mp4' : 'webm'}`, { type: mp4 ? 'video/mp4' : 'video/webm' });
   }
+  // ---------- Video con lo sfondo trasparente (WebM con canale alfa) ----------
+  // Il colore e la trasparenza si codificano come due video gemelli: il secondo (in scala di grigi)
+  // va nel WebM come «BlockAdditional», lo stesso modo in cui lo fa Chrome. Lo leggono Chrome, Kdenlive, Shotcut, OBS…
+  let webmPronto = null;
+  function caricaWebm() {
+    if (!webmPronto) {
+      webmPronto = new Promise((ok, ko) => {
+        const sc = document.createElement('script');
+        sc.src = 'webm.js';
+        sc.onload = () => ok(window.GVW);
+        sc.onerror = () => { webmPronto = null; ko(new Error('Non riesco a caricare il modulo video')); };
+        document.head.append(sc);
+      });
+    }
+    return webmPronto;
+  }
+  async function codificaVideoAlfa(giro, durata, avanzamento, nome, annulla = () => false) {
+    if (!window.VideoEncoder || !window.VideoFrame) throw new Error('questo browser non sa creare video trasparenti: prova con Chrome');
+    const W2 = await caricaWebm();
+    const fps = 30;
+    const w = giro.canvas.width, h = giro.canvas.height;
+    let codec = null;
+    for (const c of ['vp09.00.10.08', 'vp8']) {
+      try { if ((await VideoEncoder.isConfigSupported({ codec: c, width: w, height: h, bitrate: 8e6, framerate: fps })).supported) { codec = c; break; } } catch (e) { /* provo il prossimo */ }
+    }
+    if (!codec) throw new Error('questo browser non sa creare video WebM');
+    const tela = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const cCol = tela(), cAlf = tela(), cMask = tela();
+    const xCol = cCol.getContext('2d'), xAlf = cAlf.getContext('2d'), xMask = cMask.getContext('2d');
+    const col = [], alf = [];
+    let errore = null;
+    const eCol = new VideoEncoder({ output: (ch, meta) => col.push({ ch, meta }), error: (e) => { errore = e; } });
+    const eAlf = new VideoEncoder({ output: (ch) => alf.push(ch), error: (e) => { errore = e; } });
+    eCol.configure({ codec, width: w, height: h, bitrate: 8e6, framerate: fps });
+    eAlf.configure({ codec, width: w, height: h, bitrate: 3e6, framerate: fps });
+    const chiudi = () => { try { eCol.close(); } catch (e) { /* già chiuso */ } try { eAlf.close(); } catch (e) { /* già chiuso */ } };
+    const tot = Math.round(durata * fps);
+    for (let i = 0; i < tot; i++) {
+      if (errore) { chiudi(); throw errore; }
+      if (annulla()) { chiudi(); throw new Error('annullato'); }
+      giro.disegna(i / fps);
+      const src = giro.canvas;
+      // colore: ridisegno il fotogramma su sé stesso, così i bordi sfumati tengono il loro colore pieno
+      xCol.globalCompositeOperation = 'copy'; xCol.drawImage(src, 0, 0);
+      xCol.globalCompositeOperation = 'source-over';
+      for (let k = 0; k < 4; k++) xCol.drawImage(cCol, 0, 0);
+      xCol.globalCompositeOperation = 'destination-over'; xCol.fillStyle = '#000'; xCol.fillRect(0, 0, w, h);
+      xCol.globalCompositeOperation = 'source-over';
+      // trasparenza: bianco dove c'è il disegno, nero dove non c'è
+      xMask.globalCompositeOperation = 'source-over'; xMask.fillStyle = '#fff'; xMask.fillRect(0, 0, w, h);
+      xMask.globalCompositeOperation = 'destination-in'; xMask.drawImage(src, 0, 0);
+      xMask.globalCompositeOperation = 'source-over';
+      xAlf.fillStyle = '#000'; xAlf.fillRect(0, 0, w, h); xAlf.drawImage(cMask, 0, 0);
+      const ts = Math.round((i * 1e6) / fps), dur = Math.round(1e6 / fps), chiave = i % (fps * 2) === 0;
+      const f1 = new VideoFrame(cCol, { timestamp: ts, duration: dur });
+      const f2 = new VideoFrame(cAlf, { timestamp: ts, duration: dur });
+      eCol.encode(f1, { keyFrame: chiave }); eAlf.encode(f2, { keyFrame: chiave });
+      f1.close(); f2.close();
+      while (eCol.encodeQueueSize > 4 || eAlf.encodeQueueSize > 4) await pausa(4);
+      if (i % 8 === 0) { avanzamento((i / tot) * 0.97); await pausa(0); }
+    }
+    await eCol.flush(); await eAlf.flush();
+    if (errore) throw errore;
+    chiudi();
+    const muxer = new W2.Muxer({ target: new W2.ArrayBufferTarget(), video: { codec: codec === 'vp8' ? 'V_VP8' : 'V_VP9', width: w, height: h, frameRate: fps, alpha: true } });
+    const alfaPer = new Map(alf.map((a) => [a.timestamp, a]));
+    for (const { ch, meta } of col) {
+      const a = alfaPer.get(ch.timestamp);
+      const dati = new Uint8Array(ch.byteLength); ch.copyTo(dati);
+      const m = Object.assign({}, meta || {});
+      if (a) { const ab = new Uint8Array(a.byteLength); a.copyTo(ab); m.alphaSideData = ab; }
+      muxer.addVideoChunkRaw(dati, ch.type, ch.timestamp, m);
+    }
+    muxer.finalize();
+    avanzamento(1);
+    return new File([muxer.target.buffer], `${nome}.webm`, { type: 'video/webm' });
+  }
   // ---------- Video social della grattata (storie, reel, post) ----------
   const imgMarchio = new Image();
   imgMarchio.src = 'marchio.svg';
@@ -3119,11 +3229,13 @@
     $('so-scegli').hidden = modo !== 'foto';
     $('so-barra').style.width = '0';
     if (modo === 'foto' && !fotoSocial) { $('so-stato').textContent = 'Scegli una foto del posto: il video ci va sopra.'; return; }
-    $('so-nota-verde').hidden = modo !== 'verde';
+    const alfa = modo === 'video-trasparente';
+    $('so-nota-alfa').hidden = !alfa;
+    $('so-anteprima').classList.toggle('adesivo', alfa);
     $('so-stato').textContent = modo === 'trasparente' ? 'Preparo l\'adesivo…' : 'Preparo il video…';
     try {
       await caricaRegioni(bersaglioSocial.k);
-      const scena = preparaSocial(w, h, bersaglioSocial, { sfondo: modo, foto: fotoSocial });
+      const scena = preparaSocial(w, h, bersaglioSocial, { sfondo: alfa ? 'trasparente' : modo, foto: fotoSocial });
       const nomeBase = `gratta-e-viaggia-${String(bersaglioSocial.tipo === 'regione' ? nomeRegione(bersaglioSocial.r) : info(bersaglioSocial.k).n).toLowerCase().replace(/[^a-z0-9]+/gi, '-')}-${oggi()}`;
       if (modo === 'trasparente') {
         // l'ultimo fotogramma, senza sfondo: un adesivo da mettere sopra una foto
@@ -3145,7 +3257,7 @@
       }
       $('so-scarica').textContent = 'Scarica il video';
       const nome = nomeBase;
-      socialPronto = await codificaVideo(scena, 8.5, (p) => {
+      socialPronto = await (alfa ? codificaVideoAlfa : codificaVideo)(scena, 8.5, (p) => {
         if (mio !== generazioneSocial) return;
         $('so-barra').style.width = Math.round(p * 100) + '%';
         $('so-stato').textContent = `Creo il video… ${Math.round(p * 100)}%`;
@@ -3155,7 +3267,7 @@
       if (v.src) URL.revokeObjectURL(v.src);
       v.src = URL.createObjectURL(socialPronto);
       v.hidden = false;
-      $('so-stato').textContent = 'Pronto: condividilo nelle storie, nei reel o dove vuoi.';
+      $('so-stato').textContent = alfa ? 'Pronto: video WebM con lo sfondo trasparente, da mettere sopra una tua foto o un tuo video.' : 'Pronto: condividilo nelle storie, nei reel o dove vuoi.';
       $('so-scarica').hidden = false;
       $('so-condividi').hidden = !(navigator.canShare && navigator.canShare({ files: [socialPronto] }));
     } catch (e) {
@@ -3311,8 +3423,8 @@
   });
 
   // ---------- Zoom ----------
-  $('zoom-piu').addEventListener('click', () => svg.transition().duration(300).call(comportamentoZoom.scaleBy, 1.7));
-  $('zoom-meno').addEventListener('click', () => svg.transition().duration(300).call(comportamentoZoom.scaleBy, 1 / 1.7));
+  $('zoom-piu').addEventListener('click', () => scena.transition().duration(300).call(comportamentoZoom.scaleBy, 1.7));
+  $('zoom-meno').addEventListener('click', () => scena.transition().duration(300).call(comportamentoZoom.scaleBy, 1 / 1.7));
   // ⤢: i tuoi viaggi; se sei già lì, tutto il mondo
   $('zoom-reset').addEventListener('click', () => { if (inCasa || !vistaCasa(700)) { zoomMondo(); inCasa = false; } });
 
@@ -3380,5 +3492,5 @@
   if (CORNICE) avviaCornice();
 
   // Per i test automatici
-  window.__gev = { stato: () => ({ cfg: cfg && { modo: cfg.modo }, dati, coda: coda.length }), disegnaPoster, rivela: () => rivela(), apriGratta, apriPaese, apriRegione, apriGrattaRegione, caricaRegioni, regioneDi, apriSottomappa, toccaPaese, importa: (d) => cambia({ t: 'unisci', dati: d }), creaVideo, preparaGiro, video: () => videoPronto, posterVettoriale, disegnaPoster, apriSocial, caricaDettagli, caricaDettagliCont, dettagliPoster, dettMappa, dettSm, vistaCasa, zoomA: (lon, lat, k) => { const xy = proiezione([lon, lat]); svg.call(comportamentoZoom.transform, vincola(GV.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-xy[0], -xy[1]))); }, social: () => socialPronto, preparaSocial };
+  window.__gev = { stato: () => ({ cfg: cfg && { modo: cfg.modo }, dati, coda: coda.length }), disegnaPoster, rivela: () => rivela(), apriGratta, apriPaese, apriRegione, apriGrattaRegione, caricaRegioni, regioneDi, apriSottomappa, toccaPaese, importa: (d) => cambia({ t: 'unisci', dati: d }), creaVideo, preparaGiro, video: () => videoPronto, posterVettoriale, disegnaPoster, apriSocial, caricaDettagli, caricaDettagliCont, dettagliPoster, dettMappa, dettSm, vistaCasa, zoomA: (lon, lat, k) => { const xy = proiezione([lon, lat]); scena.call(comportamentoZoom.transform, vincola(GV.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-xy[0], -xy[1]))); }, social: () => socialPronto, preparaSocial };
 })();

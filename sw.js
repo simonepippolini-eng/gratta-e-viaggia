@@ -1,6 +1,6 @@
 /* Gratta & Viaggia: funziona anche offline. I dati (GitHub) e la ricerca non passano mai dalla cache. */
-const CACHE = 'gev-v14';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'vendor.js', 'world.js', 'paesi.js', 'dettagli.json', 'bandiere.woff2', 'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
+const CACHE = 'gev-v15';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'vendor.js', 'webm.js', 'world.js', 'paesi.js', 'dettagli.json', 'bandiere.woff2', 'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim()));

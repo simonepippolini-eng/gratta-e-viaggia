@@ -71,8 +71,10 @@ code { font-size: 0.9em; background: rgba(255,255,255,.08); padding: 1px 5px; bo
 
 /* Mappa */
 #mappa-wrap { position: relative; flex: 1; min-height: 0; }
-#mappa { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-#mappa:active { cursor: grabbing; }
+#mappa-scena, #sm-scena { width: 100%; height: 100%; overflow: hidden; touch-action: none; cursor: grab; }
+#mappa-scena:active, #sm-scena:active { cursor: grabbing; }
+/* la mappa è uno strato a sé: durante i gesti si sposta senza ridisegnarla */
+#mappa, #mappa-paese { width: 100%; height: 100%; display: block; transform-origin: 0 0; will-change: transform; }
 .paese { stroke: rgba(8, 18, 32, .55); stroke-width: .5; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .6s ease; }
 .paese.foil { fill: url(#foil); }
 .paese.foil:hover { filter: brightness(1.18); }
@@ -246,6 +248,7 @@ input[type="date"] { color-scheme: dark; }
 .ultima-riga input { width: auto; flex: none; }
 
 #so-anteprima { display: block; max-height: 52vh; max-width: 100%; margin: 10px auto 0; border-radius: 14px; background: #000; }
+#so-anteprima.adesivo { background: repeating-conic-gradient(#2a2a2e 0% 25%, #1a1a1d 0% 50%) 50% / 24px 24px; }
 #f-social .progresso { margin-top: 10px; }
 .adesivo { display: block; max-height: 52vh; max-width: 100%; margin: 10px auto 0; border-radius: 14px;
   background: repeating-conic-gradient(#2a2a2e 0% 25%, #1a1a1d 0% 50%) 50% / 24px 24px; }
@@ -268,7 +271,6 @@ input[type="date"] { color-scheme: dark; }
 .sm-tit small { display: block; color: var(--muto); font-size: 12px; }
 .sm-testa .tondo { flex: none; color: var(--oro-chiaro); }
 .sm-corpo { position: relative; flex: 1; min-height: 0; }
-#mappa-paese { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .vicino { stroke: rgba(255,255,255,.1); stroke-width: .5; vector-effect: non-scaling-stroke; cursor: pointer; }
 .bordo-paese { fill: none; stroke: rgba(246,228,176,.85); stroke-width: 1.3; vector-effect: non-scaling-stroke; pointer-events: none; }
 .etichetta { fill: rgba(255,255,255,.92); font-family: var(--sans); text-anchor: middle; dominant-baseline: middle; pointer-events: none; paint-order: stroke; stroke: rgba(var(--pannello),.75); stroke-linejoin: round; }
@@ -294,8 +296,8 @@ input[type="date"] { color-scheme: dark; }
 
 /* Modalità cornice */
 body.cornice .top, body.cornice .barra, body.cornice .zoom-btns, body.cornice .hint { display: none; }
-body.cornice #mappa { cursor: none; pointer-events: none; }
-body.cornice.mano #mappa { cursor: default; }
+body.cornice #mappa, body.cornice #mappa-scena { cursor: none; pointer-events: none; }
+body.cornice.mano #mappa-scena { cursor: default; }
 body.cornice .legenda { left: auto; right: 3vw; bottom: 3vh; font-size: 1.7vh; padding: 1vh 1.6vh; gap: 1.2vh; }
 body.cornice .legenda-tit { font-size: 1.3vh; }
 body.cornice .legenda-voce i { width: 1.6vh; height: 1.6vh; }
@@ -361,5 +363,3 @@ body.cornice .didascalia b { font-size: 3vh; }
 .et-vetta { font-family: var(--sans); fill: rgba(52,32,6,.78); }
 .et-fuso { font-family: var(--sans); letter-spacing: .12em; fill: rgba(217,181,106,.42); }
 
-/* mentre trascini o zoomi: niente tratteggi (si disegnano più in fretta) */
-.muove .confine-stato-luce, .muove .confine-regione, .muove .fusi, .muove .paralleli-notevoli { display: none; }
