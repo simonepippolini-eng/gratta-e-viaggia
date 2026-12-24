@@ -12,7 +12,8 @@ import { apriVedute, avviaVedute, scelta } from './vedute.js';
 import { apriPaese, apriRegione, schedaPosto, apriCerca, apriLegenda, dopoPaese } from './schede.js';
 import { apriGrattata } from './grattata.js';
 import { apriViaggi, prossimoViaggio, tra, nomeTra, apriViaggio, viaggioRicevuto, mappaRicevuta, viaggioInCorso, toccoConfronto } from './viaggi.js';
-import { apriRicordi, controllaTraguardi, unAnnoFa } from './ricordi.js';
+import { apriRicordi, controllaTraguardi, unAnnoFa, anniConDati } from './ricordi.js';
+import { daSpotify } from './musica.js';
 import { apriAltro, applicaSfondo, sfondoScelto, bottoneGoogle } from './altro.js';
 import { avviaDrive, daSalvare, stato, sincronizzaConTocco, collegato, configurato, serveTocco } from './drive.js';
 import { mandaFoto } from './foto.js';
@@ -66,6 +67,21 @@ async function daLink() {
   catch (e) { avviso(e.message === 'browser' ? 'Questo browser è troppo vecchio per aprire il link: aggiornalo.' : 'Il link è incompleto: fattelo mandare di nuovo.', { ms: 6000 }); return false; }
 }
 
+// Scorciatoie dell'icona (#gratta, #viaggi, #anno) e musica mandata da Spotify con «Condividi» (?testo=…&link=…)
+const riepilogo = (fai) => import('./riepilogo.js').then(fai).catch(() => avviso('Non riesco a caricare il riepilogo: controlla la connessione'));
+function daIcona() {
+  const via = location.hash.slice(1), par = new URLSearchParams(location.search), ricevuto = ['link', 'testo', 'titolo'].map((k) => par.get(k)).filter(Boolean).join(' ');
+  if (!['gratta', 'viaggi', 'anno'].includes(via) && !ricevuto) return false;
+  history.replaceState(history.state, '', location.pathname); if (!cfg) mettiCfg({ modo: 'locale' }); chiudiTutti();
+  const anno = anniConDati()[0];
+  if (ricevuto) {
+    const id = daSpotify(ricevuto);
+    if (!id) avviso('Qui puoi mandare solo la musica di Spotify, per il riepilogo dell\'anno', { ms: 6000 }); else if (!anno) avviso('Prima segna un viaggio con la data: poi la musica va nel suo riepilogo', { ms: 6000 });
+    else riepilogo((m) => { const annulla = m.mettiCanzone(anno, id); avviso(tx`Ora è la musica del ${anno}`, { azione: 'Annulla', fai: annulla, ms: 8000 }); return m.apriRiepilogo(anno); });
+  } else if (via === 'gratta') apriCerca(); else if (via === 'viaggi') apriViaggi(); else if (anno) riepilogo((m) => m.apriRiepilogo(anno)); else apriRicordi();
+  return true;
+}
+
 async function avvia() {
   // la pagina non si ingrandisce mai: lo zoom è solo della mappa
   document.addEventListener('gesturestart', (e) => e.preventDefault());
@@ -96,8 +112,8 @@ async function avvia() {
   if (cfg && cfg.modo === 'github') import('./da-github.js').then((m) => m.lasciaGithub()).then((ok) => { if (ok) { mostraConto(); if (configurato()) avviso('Ora i viaggi vanno nel tuo Google Drive', { azione: 'Collega', fai: apriAltro, ms: 12000 }); } }).catch(() => {});
   avviaDrive();
   if (CORNICE) { import('./cornice.js').then((m) => m.avviaCornice()); return; }
-  window.addEventListener('hashchange', () => { if (location.hash === '#cornice') location.reload(); else daLink(); });
-  const link = await daLink();
+  window.addEventListener('hashchange', () => { if (location.hash === '#cornice') location.reload(); else if (!daIcona()) daLink(); });
+  const link = daIcona() || await daLink();
   if (!link && !cfg && !haDati()) benvenuto(); else if (!cfg) mettiCfg({ modo: 'locale' });
   if (leggiLS('gev.posizione', false) && !link) setTimeout(() => import('./cronologia.js').then((m) => m.controllaPosizione()).catch(() => {}), 2500);
   if ('serviceWorker' in navigator && location.protocol === 'https:') registraSw();

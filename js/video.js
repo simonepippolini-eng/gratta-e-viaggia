@@ -13,38 +13,42 @@ import { preparaDettagli, script } from './poster.js';
 import { elenco } from './base.js';
 
 // ---------- Codifica ----------
-async function h264(w, hh, fps) {
+async function h264(w, hh, fps, qualita) {
   if (!window.VideoEncoder) return null;
-  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.640032', 'avc1.42002a']) { try { const r = await VideoEncoder.isConfigSupported({ codec, width: w, height: hh, bitrate: Math.round(w * hh * fps * 0.13), framerate: fps, avc: { format: 'avc' } }); if (r.supported) return r.config; } catch (e) { /* provo il prossimo */ } }
+  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.640032', 'avc1.42002a']) { try { const r = await VideoEncoder.isConfigSupported({ codec, width: w, height: hh, bitrate: Math.round(w * hh * fps * qualita), framerate: fps, avc: { format: 'avc' } }); if (r.supported) return r.config; } catch (e) { /* provo il prossimo */ } }
   return null;
 }
 const ANNULLATO = 'annullato';
-export async function codifica(scena, durata, passo, nome, annulla = () => false) {
-  const fps = 30, w = scena.canvas.width, hh = scena.canvas.height, conf = await h264(w, hh, fps);
+
+// musica: { traccia, AUDIO, AUDIO_META, flusso } da musica.js, se il video ha l'audio
+export async function codifica(scena, durata, passo, nome, annulla = () => false, { musica = null, qualita = 0.13 } = {}) {
+  const fps = 30, w = scena.canvas.width, hh = scena.canvas.height, conf = await h264(w, hh, fps, qualita);
   if (conf) {
-    const M = await script('lib/mp4.js', 'GV4'), mux = new M.Muxer({ target: new M.ArrayBufferTarget(), video: { codec: 'avc', width: w, height: hh, frameRate: fps }, fastStart: 'in-memory' });
+    const M = await script('lib/mp4.js', 'GV4'), mux = new M.Muxer({ target: new M.ArrayBufferTarget(), video: { codec: 'avc', width: w, height: hh, frameRate: fps }, ...(musica ? { audio: musica.AUDIO } : {}), fastStart: 'in-memory' }), note = musica ? await musica.traccia(durata) : [];
+    let suonate = 0; const suona = (t) => { while (suonate < note.length && note[suonate].t <= t) { const q = note[suonate++]; mux.addAudioChunkRaw(q.dati, 'key', q.t, q.d, musica.AUDIO_META); } };
     let errore = null; const enc = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: (e) => { errore = e; } }), tot = Math.round(durata * fps); enc.configure(conf);
     try {
       for (let i = 0; i < tot; i++) {
         if (errore) throw errore; if (annulla()) throw new Error(ANNULLATO);
-        scena.disegna(i / fps);
+        scena.disegna(i / fps); suona((i * 1e6) / fps);
         const f = new VideoFrame(scena.canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) }); enc.encode(f, { keyFrame: i % 60 === 0 }); f.close();
         while (enc.encodeQueueSize > 6) await pausa(4);
         if (i % 4 === 0) { passo(i / tot); await pausa(0); }
       }
-      await enc.flush(); if (errore) throw errore;
+      await enc.flush(); if (errore) throw errore; suona(Infinity);
     } finally { if (enc.state !== 'closed') enc.close(); }
     mux.finalize(); passo(1);
     return new File([mux.target.buffer], nome + '.mp4', { type: 'video/mp4' });
   }
   // browser senza codificatore: registra in tempo reale
   if (!window.MediaRecorder || !scena.canvas.captureStream) throw new Error('questo browser non sa creare video');
-  const tipo = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)); if (!tipo) throw new Error('questo browser non sa creare video');
+  const tipo = (musica ? ['video/mp4', 'video/webm'] : ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']).find((t) => MediaRecorder.isTypeSupported(t)); if (!tipo) throw new Error('questo browser non sa creare video');
   scena.disegna(0);
-  const fl = scena.canvas.captureStream(fps), rec = new MediaRecorder(fl, { mimeType: tipo, videoBitsPerSecond: Math.round(w * hh * 4) }), pezzi = []; rec.ondataavailable = (e) => { if (e.data.size) pezzi.push(e.data); };
-  const fine = new Promise((ok) => { rec.onstop = ok; }); rec.start(500); const t0 = performance.now(); let via = false;
+  const fl = scena.canvas.captureStream(fps), voce = musica ? await musica.flusso(durata) : null; if (voce) fl.addTrack(voce.traccia);
+  const rec = new MediaRecorder(fl, { mimeType: tipo, videoBitsPerSecond: Math.round(w * hh * 4) }), pezzi = []; rec.ondataavailable = (e) => { if (e.data.size) pezzi.push(e.data); };
+  const fine = new Promise((ok) => { rec.onstop = ok; }); rec.start(500); if (voce) voce.parti(); const t0 = performance.now(); let via = false;
   await new Promise((ok) => { const f = () => { const t = (performance.now() - t0) / 1000; if (annulla()) { via = true; ok(); return; } scena.disegna(Math.min(t, durata)); passo(Math.min(1, t / durata)); if (t < durata) requestAnimationFrame(f); else ok(); }; requestAnimationFrame(f); });
-  rec.stop(); await fine; fl.getTracks().forEach((t) => t.stop()); if (via) throw new Error(ANNULLATO);
+  rec.stop(); await fine; if (voce) voce.ferma(); fl.getTracks().forEach((t) => t.stop()); if (via) throw new Error(ANNULLATO);
   const mp4 = tipo.startsWith('video/mp4'); return new File(pezzi, `${nome}.${mp4 ? 'mp4' : 'webm'}`, { type: mp4 ? 'video/mp4' : 'video/webm' });
 }
 // WebM con sfondo trasparente: colore e trasparenza sono due video gemelli dentro lo stesso file

@@ -34,5 +34,52 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "Gratta un paese",
+      "short_name": "Gratta",
+      "url": "./#gratta",
+      "icons": [
+        {
+          "src": "scorciatoia-gratta.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Il mio anno in viaggio",
+      "short_name": "Il mio anno",
+      "url": "./#anno",
+      "icons": [
+        {
+          "src": "scorciatoia-anno.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "I miei viaggi",
+      "short_name": "Viaggi",
+      "url": "./#viaggi",
+      "icons": [
+        {
+          "src": "scorciatoia-viaggi.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "./",
+    "method": "GET",
+    "params": {
+      "title": "titolo",
+      "text": "testo",
+      "url": "link"
+    }
+  }
 }

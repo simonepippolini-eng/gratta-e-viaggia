@@ -1,7 +1,7 @@
 /* Gratta & Viaggia: funziona anche senza rete. Google e la ricerca dei posti non passano mai dalla cache. */
-const CACHE = 'gev-v18';
+const CACHE = 'gev-v19';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'marchio.svg', 'icon-192.png',
-  ...['app', 'base', 'geo', 'motore', 'dettagli', 'scene', 'metalli', 'dati', 'nomi', 'fogli', 'icone', 'vista', 'schede', 'viaggi', 'grattata', 'ricordi', 'altro', 'drive', 'config', 'foto', 'link', 'riepilogo', 'cronologia', 'cornice', 'poster', 'tela', 'video', 'da-github', 'vedute', 'stili', 'satellite', 'globo', 'antica', 'leggende', 'retro', 'lingua', 'en', 'en-leggende'].map((n) => `js/${n}.js`),
+  ...['app', 'base', 'geo', 'motore', 'dettagli', 'scene', 'metalli', 'dati', 'nomi', 'fogli', 'icone', 'vista', 'schede', 'viaggi', 'grattata', 'ricordi', 'altro', 'drive', 'config', 'foto', 'link', 'riepilogo', 'musica', 'cronologia', 'cornice', 'poster', 'tela', 'video', 'da-github', 'vedute', 'stili', 'satellite', 'globo', 'antica', 'leggende', 'retro', 'lingua', 'en', 'en-leggende'].map((n) => `js/${n}.js`),
   'dati/mondo.json', 'dati/paesi.json', 'dati/dettagli.json', 'caratteri/onest.woff2', 'caratteri/onest-ext.woff2', 'caratteri/unbounded.woff2', 'caratteri/bandiere.woff2'];
 // La versione nuova si installa in silenzio e parte quando chi usa l'app tocca «Aggiorna» (o alla prossima apertura),
 // così i pezzi di due versioni non si mescolano mai.

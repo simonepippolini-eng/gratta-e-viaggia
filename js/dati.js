@@ -12,7 +12,8 @@ const data = (v) => (dataOk(v) ? v : '');
 const volte = (v) => Math.max(1, Math.min(99, Math.floor(+v) || 1));
 
 export const MAX_FOTO = 5;
-export const vuoto = () => ({ versione: 2, nome: '', casa: '', paesi: {}, regioni: {}, posti: [], viaggi: [], persone: [], desideri: [], aggiornato: null });
+export const vuoto = () => ({ versione: 2, nome: '', casa: '', paesi: {}, regioni: {}, posti: [], viaggi: [], persone: [], desideri: [], canzoni: {}, aggiornato: null });
+const canzoneOk = (a, c) => /^\d{4}$/.test(a) && /^(track|album|playlist|artist):[A-Za-z0-9]{22}$/.test(c); // la musica del riepilogo di un anno, da Spotify
 function pulisciVisita(x) {
   const o = { data: data(x.data), nota: testo(x.nota, 140) };
   if (volte(x.volte) > 1) o.volte = volte(x.volte);
@@ -68,6 +69,7 @@ export function normalizza(d) {
   for (const p of Array.isArray(d.posti) ? d.posti : []) if (postoValido(p)) { const q = pulisciPosto(v, p); if (!visti.has(q.id)) { visti.add(q.id); v.posti.push(q); } }
   for (const q of Array.isArray(d.persone) ? d.persone : []) if (q) { const p = pulisciPersona(q); if (!visti.has(p.id)) { visti.add(p.id); v.persone.push(p); } }
   v.desideri = [...new Set((Array.isArray(d.desideri) ? d.desideri : []).map(String).filter(paeseEsiste))];
+  for (const [a, c] of Object.entries(d.canzoni || {})) if (canzoneOk(a, c)) v.canzoni[a] = c;
   v.aggiornato = typeof d.aggiornato === 'string' ? d.aggiornato : null;
   return v;
 }
@@ -104,6 +106,7 @@ function applica(d, op) {
     case 'persona': metti(d.persone, pulisciPersona(op.q)); break;
     case 'togli-persona': d.persone = d.persone.filter((q) => q.id !== op.id); d.viaggi.forEach((v) => { v.con = v.con.filter((q) => q !== op.id); }); break;
     case 'desiderio': d.desideri = d.desideri.filter((k) => k !== op.k); if (op.si && paeseEsiste(op.k)) d.desideri.push(op.k); break;
+    case 'canzone': d.canzoni = { ...d.canzoni }; if (canzoneOk(op.anno, op.id)) d.canzoni[op.anno] = op.id; else delete d.canzoni[op.anno]; break;
     case 'nome': d.nome = testo(op.nome, 30); break;
     case 'casa':
       d.casa = op.k && paeseEsiste(op.k) ? op.k : '';
@@ -133,6 +136,7 @@ function unisci(d, o) {
   for (const [r, x] of Object.entries(o.regioni)) if (d.regioni[r]) unisciVisita(d.regioni[r], x); else d.regioni[r] = x;
   for (const l of ['viaggi', 'persone', 'posti']) for (const x of o[l]) if (!d[l].some((q) => q.id === x.id)) d[l].push(x);
   for (const k of o.desideri) if (!d.desideri.includes(k)) d.desideri.push(k);
+  d.canzoni = { ...o.canzoni, ...d.canzoni };
   if (!d.nome) d.nome = o.nome;
   if (!d.casa) d.casa = o.casa;
 }
@@ -178,7 +182,7 @@ function differenza(prima, dopo) {
     const a = new Map(prima[l].map((x) => [x.id, x])), b = new Map(dopo[l].map((x) => [x.id, x]));
     for (const id of new Set([...a.keys(), ...b.keys()])) if (diverso(a.get(id), b.get(id))) op.liste[l][id] = a.get(id) || null;
   }
-  for (const c of ['nome', 'casa', 'desideri']) if (diverso(prima[c], dopo[c])) op.campi[c] = prima[c];
+  for (const c of ['nome', 'casa', 'desideri', 'canzoni']) if (diverso(prima[c], dopo[c])) op.campi[c] = prima[c];
   return op;
 }
 // Come cambia(), ma restituisce la funzione che annulla solo questa modifica
