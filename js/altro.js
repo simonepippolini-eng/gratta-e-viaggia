@@ -47,7 +47,7 @@ export function apriAltro() {
     } });
     metti(c, [sezioneAccount(f),
       h('section.sezione', h('h3', 'Da stampare e condividere'), h('div.lista', riga('quadro', 'Poster', 'Stampa, quadro o cornice Frameo', () => carica('./poster.js', (m) => m.apriPoster())), riga('video', 'Video della mappa', 'Il giro dei tuoi viaggi, per la cornice', () => carica('./video.js', (m) => m.apriVideoGiro())), riga('condividi', 'Manda la mia mappa', 'Per confrontarla con quella di un amico', mandaMappa), riga('mondo', 'Modalità cornice', 'La mappa gira da sola a tutto schermo', () => { location.hash = 'cornice'; location.reload(); }))),
-      h('section.sezione', h('h3', 'Aggiungi in blocco'), h('div.lista', riga('cronologia', 'Dagli Spostamenti di Google Maps', 'Trova i paesi dove sei già stato', () => carica('./cronologia.js', (m) => m.apriCronologia())))),
+      h('section.sezione', h('h3', 'Aggiungi in blocco'), h('div.lista', riga('cronologia', 'Dagli Spostamenti di Google Maps', 'Paesi, viaggi e come ti sei mosso', () => carica('./cronologia.js', (m) => m.apriCronologia())))),
       h('section.sezione', h('h3', 'Preferenze'), h('label.campo', h('span', 'Il tuo nome, per poster e viaggi condivisi'), h('input', { type: 'text', maxlength: 30, value: dati.nome, onchange: (e) => { if (e.target.value.trim() !== dati.nome) cambia({ t: 'nome', nome: e.target.value.trim() }); } })), h('label.campo', h('span', 'Dove vivi: non si ossida mai'), casa), h('label.campo', h('span', 'Sfondo'), sf), h('label.campo', h('span', 'Lingua'), lin),
         h('div', { style: 'margin-top:10px' }, interruttore('Suono mentre gratti', preferenze.suono, (v) => mettiPreferenza('suono', v)), navigator.vibrate ? interruttore('Vibrazione', preferenze.vibra, (v) => { mettiPreferenza('vibra', v); vibra(30); }) : null, interruttore('Proponi i posti nuovi quando apro l\'app', leggiLS('gev.posizione', false), (v) => { scriviLS('gev.posizione', v); if (v) import('./cronologia.js').then((m) => m.controllaPosizione(true)).catch(() => {}); }))),
       h('section.sezione', h('h3', 'I tuoi dati'), imp, h('div.lista', riga('scarica', 'Scarica una copia', 'Un file con paesi, viaggi e posti', () => scarica(new File([JSON.stringify(dati, null, 1)], `gratta-e-viaggia-${oggi()}.json`, { type: 'application/json' }))), riga('copia', 'Ripristina da una copia', '', () => imp.click())),
@@ -57,6 +57,6 @@ export function apriAltro() {
           esci(); await svuotaFoto(); azzera(); chiudiTutti(); mettiCfg({ modo: 'locale' });
         }) : null),
       h('p.piccolo-testo', { style: 'margin-top:26px' }, h('a', { href: 'privacy.html' }, 'Privacy: dove finiscono i tuoi dati')),
-      h('p.piccolo-testo', { style: 'margin-top:10px' }, 'Confini, fiumi e strade: Natural Earth. Ricerca dei posti: OpenStreetMap. Bandiere: Twemoji. Foto della Terra e rilievi: NASA. Carattere della carta antica: IM Fell English, di Igino Marini.')]);
+      h('p.piccolo-testo', { style: 'margin-top:10px' }, 'Confini, fiumi e strade: Natural Earth. Ricerca dei posti: OpenStreetMap e GeoNames. Bandiere: Twemoji. Foto della Terra e rilievi: NASA. Carattere della carta antica: IM Fell English, di Igino Marini.')]);
   } });
 }

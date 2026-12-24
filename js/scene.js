@@ -197,23 +197,23 @@ class Scena {
     if (this.percorso) { vivo = this.disegnaPercorso(x, m, t) || vivo; }
     return vivo;
   }
-  mettiPercorso(m, punti) { this.percorso = punti && punti.length > 1 ? { archi: archiPiatti(punti, this.proj), t0: performance.now() } : null; m.disegnaSopra(); }
+  mettiPercorso(m, punti, tratte = null) { const a = tratte ? trattePiatte(tratte, this.proj) : punti && punti.length > 1 ? archiPiatti(punti, this.proj) : []; this.percorso = a.length ? { archi: a, t0: performance.now() } : null; m.disegnaSopra(); }
   disegnaPercorso(x, m, t) {
     const { archi, t0 } = this.percorso, px = 1 / m.v0.k, tot = archi.reduce((s, a) => s + a.lun, 0), dur = Math.min(4200, 900 + archi.length * 420);
     const v = movimentoRidotto() ? 1 : Math.min(1, (t - t0) / dur);
     let resta = tot * (1 - (1 - v) ** 2);
     x.lineCap = 'round'; x.lineJoin = 'round';
     let testa = null;
-    const s = new Path2D();
+    const s = new Path2D(), terra = new Path2D(); // tratteggio in volo, linea piena a terra
     archi.forEach((a) => {
       if (resta <= 0) return;
       const n = resta >= a.lun ? a.p.length : Math.max(2, Math.ceil((a.p.length * resta) / a.lun));
-      a.p.slice(0, n).forEach((q, i) => (i ? s.lineTo(q[0], q[1]) : s.moveTo(q[0], q[1])));
+      const w = a.terra ? terra : s; a.p.slice(0, n).forEach((q, i) => (i ? w.lineTo(q[0], q[1]) : w.moveTo(q[0], q[1])));
       testa = a.p[n - 1]; resta -= a.lun;
     });
     const T = (this.stile && this.stile.percorso) || { c: '#ffd76f', alone: 'rgba(8,9,12,.55)', testa: '#fff' };
-    x.lineWidth = 5 * px; x.strokeStyle = T.alone; x.stroke(s);
-    x.lineWidth = 2.4 * px; x.strokeStyle = T.c; x.setLineDash([7 * px, 6 * px]); x.stroke(s); x.setLineDash([]);
+    x.lineWidth = 5 * px; x.strokeStyle = T.alone; x.stroke(s); x.stroke(terra);
+    x.lineWidth = 2.4 * px; x.strokeStyle = T.c; x.stroke(terra); x.setLineDash([7 * px, 6 * px]); x.stroke(s); x.setLineDash([]);
     if (testa && v < 1) { x.beginPath(); x.arc(testa[0], testa[1], 6 * px, 0, 7); x.fillStyle = T.testa; x.fill(); }
     return v < 1;
   }
@@ -227,6 +227,14 @@ export function archiPiatti(punti, proj) {
     pezzi[pezzi.length - 1].push(b);
   }
   return pezzi.flatMap((l) => percorsoCurvo(l.map((q) => proj.p(q[0], q[1]))));
+}
+// Le tratte vere di un viaggio: i voli sono archi, il resto segue la strada
+export function trattePiatte(tratte, proj) {
+  return tratte.flatMap((q) => {
+    if (q.volo) return archiPiatti(q.punti, proj);
+    const pezzi = [[]]; q.punti.forEach((p, i) => { if (i && Math.abs(p[0] - q.punti[i - 1][0]) > 180) pezzi.push([]); pezzi[pezzi.length - 1].push(proj.p(p[0], p[1])); });
+    return pezzi.filter((l) => l.length > 1).map((l) => ({ p: l, terra: true, lun: Math.max(1e-6, l.reduce((s, b, i) => s + (i ? Math.hypot(b[0] - l[i - 1][0], b[1] - l[i - 1][1]) : 0), 0)) }));
+  });
 }
 export function percorsoCurvo(pt) {
   const o = [];

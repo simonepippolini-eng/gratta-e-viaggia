@@ -5,6 +5,7 @@ import { dico } from './lingua.js';
 import { clona, uid, leggiLS, scriviLS, dataOk, oggi, piuRecente, piuVecchia, semplifica, avvisa } from './base.js';
 import { paeseEsiste, regioneDi, regioniDi, info } from './geo.js';
 import { aspetto } from './metalli.js';
+import { MEZZI, MAX_TRATTE, tracciatoBuono } from './mosse.js';
 
 export const LS = { cfg: 'gev.cfg', dati: 'gev.dati', coda: 'gev.coda', viaggio: 'gev.viaggio' };
 const testo = (v, n) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, n);
@@ -41,6 +42,10 @@ function pulisciPosto(d, p) {
   return o;
 }
 const postoValido = (p) => p && p.lat != null && p.lon != null && isFinite(+p.lat) && isFinite(+p.lon) && Math.abs(+p.lat) <= 90 && Math.abs(+p.lon) <= 180;
+// come ci si è mossi: tratte { m mezzo, g giorno, km, min, p tracciato }
+export function pulisciMosse(l) {
+  return (Array.isArray(l) ? l : []).filter((q) => q && MEZZI[q.m] && +q.km > 0 && +q.km < 45000).slice(0, MAX_TRATTE).map((q) => ({ m: q.m, g: data(q.g), km: Math.round(+q.km * 10) / 10, min: Math.max(0, Math.min(99999, Math.round(+q.min) || 0)), ...(q.p && tracciatoBuono(q.p) ? { p: q.p } : {}) }));
+}
 function pulisciViaggio(v) {
   const o = {
     id: testo(v.id, 80) || uid('v'), nome: testo(v.nome, 60).trim() || 'Viaggio', dal: data(v.dal), al: data(v.al), nota: testo(v.nota, 2000),
@@ -51,6 +56,7 @@ function pulisciViaggio(v) {
   if (v.condiviso) o.condiviso = testo(v.condiviso, 80); // id del viaggio in comune con chi c'era
   const foto = (Array.isArray(v.foto) ? v.foto : []).filter((f) => f && f.id).slice(0, MAX_FOTO).map((f) => ({ id: testo(f.id, 60), ...(f.drive ? { drive: testo(f.drive, 120) } : {}) }));
   if (foto.length) o.foto = foto;
+  const mosse = v.mosse ? pulisciMosse(v.mosse) : []; if (mosse.length) o.mosse = mosse;
   return o;
 }
 const pulisciPersona = (q) => { const o = { id: testo(q.id, 80) || uid('a'), nome: testo(q.nome, 40).trim() || 'Senza nome' }; if (q.mappa && typeof q.mappa === 'object') { // la sua mappa, se me l'ha mandata: { paese: visite }

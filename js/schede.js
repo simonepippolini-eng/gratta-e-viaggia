@@ -134,13 +134,27 @@ async function grattaRegione(p) {
 }
 
 // ---------- Ricerca unica: paesi, città, i tuoi viaggi, i tuoi posti, persone ----------
-let indiceCitta = null;
+let indiceCitta = null, indiceTutte = null, leggeTutte = null;
+const abitanti = (c) => 1000 * 2 ** ((c.charCodeAt(0) - 97) / 1.6); // in dati/citta.json la grandezza è una lettera
 async function citta() {
   if (indiceCitta) return indiceCitta;
   await caricaDettagli();
   if (!DET.m) return [];
-  indiceCitta = DET.m.citta.map(([lon, lat, n, lv, cap]) => ({ lon, lat, n, s: semplifica(n), lv: cap === 2 ? -1 : lv }));
+  indiceCitta = DET.m.citta.map(([lon, lat, n, lv, cap]) => ({ lon, lat, n, s: semplifica(n), cap: cap === 2, ab: cap === 2 ? 5e5 : 3e5 / (1 + (lv || 0)) }));
   return indiceCitta;
+}
+// L'elenco lungo (anche le città che sulla mappa non ci stanno): si scarica alla prima ricerca. Senza rete resta quello corto.
+export function cittaTutte() {
+  if (!leggeTutte) leggeTutte = (async () => {
+    const base = await citta(); if (!base.length) { leggeTutte = null; return base; }
+    try {
+      const r = await fetch('dati/citta.json'); if (!r.ok) throw new Error('rete'); const j = await r.json(), nomi = j.n.split('|'), o = base.slice(); let x = 0, y = 0;
+      if (j.mappa.length === base.length) base.forEach((q, i) => { q.ab = abitanti(j.mappa[i]); });
+      for (let i = 0; i < nomi.length; i++) { x += j.x[i]; y += j.y[i]; o.push({ lon: x / 100, lat: y / 100, n: nomi[i], s: semplifica(nomi[i]), cap: false, ab: abitanti(j.p[i]) }); }
+      indiceTutte = o; return o;
+    } catch (e) { leggeTutte = null; return base; }
+  })();
+  return leggeTutte;
 }
 const NOM = 'https://nominatim.openstreetmap.org/';
 async function cercaOnline(q, paese) {
@@ -156,19 +170,20 @@ export async function doveSono() {
   const lat = pos.coords.latitude, lon = pos.coords.longitude;
   let nome = '', desc = '';
   try { const j = await (await fetch(`${NOM}reverse?format=jsonv2&zoom=13&accept-language=${LINGUA}&lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`)).json(), a = j.address || {}; nome = a.city || a.town || a.village || a.municipality || a.suburb || j.name || ''; desc = j.display_name || ''; } catch (e) { /* senza rete: uso la città più vicina */ }
-  if (!nome) { const v = cittaVicina(await citta(), lon, lat, 40); nome = v ? v.n : 'Qui'; }
+  if (!nome) { const v = cittaVicina(await cittaTutte(), lon, lat, 40); nome = v ? v.n : 'Qui'; }
   return conPaese({ lat, lon, nome, desc });
 }
-export function cittaVicina(l, lon, lat, km) {
-  const c = Math.cos((lat * Math.PI) / 180); let b = null, d = (km / 111.2) ** 2;
-  for (const q of l) { const y = q.lat - lat; if (y > 1.5 || y < -1.5) continue; const x = (q.lon - lon) * c, e = x * x + y * y; if (e < d) { d = e; b = q; } }
-  return b;
+// La città di un punto: conta la distanza dal suo bordo, così un albergo in periferia resta nella città grande.
+// Con k si resta nello stesso paese, anche vicino al confine.
+export function cittaVicina(l, lon, lat, km, k = '') {
+  const c = Math.cos((lat * Math.PI) / 180), dy = km / 111.2, r2 = dy * dy, v = [];
+  for (const q of l) { const y = q.lat - lat; if (y > dy || y < -dy) continue; const x = (q.lon - lon) * c, e = x * x + y * y; if (e < r2) v.push([Math.sqrt(e) * 111.2 - Math.min(25, 0.014 * Math.sqrt(q.ab)), q]); }
+  v.sort((a, b) => a[0] - b[0]);
+  return ((k && v.slice(0, 40).find((z) => paeseDi(z[1].lon, z[1].lat, 15) === k)) || v[0] || [0, null])[1];
 }
-export const cittaTutte = citta;
-
 export function apriCerca({ soloPosti = false, paese = '', titolo = '', scelto = null } = {}) {
   let turno = 0, online = null;
-  apriFoglio({ nome: 'cerca', titolo: titolo || 'Dove sei stato?', vivo: false, corpo: (c, f) => {
+  apriFoglio({ nome: 'cerca', classe: 'alto', titolo: titolo || 'Dove sei stato?', vivo: false, corpo: (c, f) => {
     const campo = h('input', { type: 'search', enterkeyhint: 'search', placeholder: soloPosti ? 'Città, monumento, indirizzo' : 'Un paese, una città, un viaggio, una persona', 'aria-label': 'Cerca', autocomplete: 'off', spellcheck: 'false', autofocus: true }), lista = h('div', { 'aria-live': 'polite' });
     const prendi = (s) => { const q = conPaese(s); if (scelto) { chiudiFoglio(f); scelto(q); } else apriPosto({ scelta: q }); };
     const voce = (segno, b, s, fai, fine) => h('button.voce', { type: 'button', onclick: fai }, h('span.segno', segno), h('span.testi', h('b', b), s ? h('small', s) : null), fine || null);
@@ -183,9 +198,10 @@ export function apriCerca({ soloPosti = false, paese = '', titolo = '', scelto =
     const aggiorna = async () => {
       const q = campo.value, s = semplifica(q), mio = ++turno;
       if (!s) { online = null; inizio(); return; }
-      const cs = await citta(); if (mio !== turno) return;
-      const dentro = (t) => t.startsWith(s) ? 0 : t.split(/[\s'-]+/).some((w) => w.startsWith(s)) ? 1 : 9;
-      const cc = cs.map((x) => [dentro(x.s), x]).filter((x) => x[0] < 9).sort((a, b) => a[0] - b[0] || a[1].lv - b[1].lv || a[1].n.length - b[1].n.length).map((x) => x[1]);
+      const cs = indiceTutte || await citta(); if (mio !== turno) return;
+      if (!indiceTutte) cittaTutte().then(() => { if (indiceTutte && mio === turno) aggiorna(); });
+      const dentro = (t) => t === s ? -1 : t.startsWith(s) ? 0 : t.split(/[\s'-]+/).some((w) => w.startsWith(s)) ? 1 : 9;
+      const cc = cs.map((x) => [dentro(x.s), x]).filter((x) => x[0] < 9).sort((a, b) => a[0] - b[0] || b[1].cap - a[1].cap || b[1].ab - a[1].ab || a[1].n.length - b[1].n.length).map((x) => x[1]);
       const cit = []; for (const x of cc) { const k = paeseDi(x.lon, x.lat, 20); if (paese && k !== paese) continue; cit.push({ ...x, k }); if (cit.length >= (soloPosti ? 9 : 6)) break; }
       const parti = [];
       if (!soloPosti) {
@@ -206,10 +222,10 @@ export function apriCerca({ soloPosti = false, paese = '', titolo = '', scelto =
       aggiorna();
     };
     let t = 0;
-    campo.addEventListener('input', () => { clearTimeout(t); t = setTimeout(aggiorna, 90); });
+    campo.addEventListener('input', () => { clearTimeout(t); c.scrollTop = 0; t = setTimeout(aggiorna, 90); });
     campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(t); cercaFuori(); } });
     metti(c, [h('div', { style: 'position:sticky;top:-4px;background:var(--piano);padding:4px 0 8px;z-index:1' }, campo), lista]);
-    inizio(); citta();
+    inizio(); cittaTutte();
   } });
 }
 

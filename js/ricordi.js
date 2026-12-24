@@ -7,16 +7,17 @@ import { dati, statistiche, personaDi, paesiDelViaggio, dateViaggio, visto, volt
 import { info, CONTINENTI, distanzaKm, PAESI, corpoPaese } from './geo.js';
 import { METALLI, PLATINO, css } from './metalli.js';
 import { LUOGHI } from './leggende.js';
-import { apriViaggio, apriPersona, faccia, puntiPercorso, puntoCasa, durataViaggio } from './viaggi.js';
+import { apriViaggio, apriPersona, faccia, puntiPercorso, puntoCasa, durataViaggio, righeMezzi } from './viaggi.js';
+import { kmMosse } from './mosse.js';
 import { schedaPosto, apriPaese } from './schede.js';
 
 const fatto = (v) => { const d = dateViaggio(v); return !d.dal || d.dal <= oggi(); };
 // Numeri su tutti i viaggi, o su quelli di un anno
 export function numeri(anno = '') {
   const vs = dati.viaggi.filter((v) => fatto(v) && (!anno || (dateViaggio(v).dal || dateViaggio(v).al || '').startsWith(anno)));
-  let km = 0; const giorni = new Set(), con = new Map(), casa = puntoCasa();
+  let km = 0; const mosse = [], giorni = new Set(), con = new Map(), casa = puntoCasa();
   vs.forEach((v) => {
-    const p = puntiPercorso(v.id); for (let i = 1; i < p.length; i++) km += distanzaKm(p[i - 1], p[i]);
+    if (kmMosse(v) > 1) { km += kmMosse(v); mosse.push(...v.mosse); } else { const p = puntiPercorso(v.id); for (let i = 1; i < p.length; i++) km += distanzaKm(p[i - 1], p[i]); }
     const d = dateViaggio(v), n = Math.min(400, durataViaggio(v)); for (let i = 0; i < n; i++) { const g = new Date(d.dal + 'T12:00:00'); g.setDate(g.getDate() + i); if (g <= new Date()) giorni.add(g.toISOString().slice(0, 10)); }
     v.con.forEach((id) => con.set(id, (con.get(id) || 0) + 1));
   });
@@ -25,7 +26,7 @@ export function numeri(anno = '') {
   const compagno = [...con].map(([id, n]) => ({ q: personaDi(id), n })).filter((x) => x.q).sort((a, b) => b.n - a.n)[0] || null;
   const paesi = anno ? [...new Set([...vs.flatMap(paesiDelViaggio), ...posti.map((p) => p.paese), ...Object.keys(dati.paesi).filter((k) => [dati.paesi[k].data, dati.paesi[k].ultima].some((d) => d && d.startsWith(anno)))])].filter((k) => k && visto(k)) : Object.keys(dati.paesi);
   const nuovi = anno ? paesi.filter((k) => dati.paesi[k].data.startsWith(anno)) : paesi;
-  return { vs, km: Math.round(km), giorni: giorni.size, compagno, lontano, posti, paesi, nuovi, nord: posti.slice().sort((a, b) => b.lat - a.lat)[0], sud: posti.slice().sort((a, b) => a.lat - b.lat)[0] };
+  return { vs, mosse, km: Math.round(km), giorni: giorni.size, compagno, lontano, posti, paesi, nuovi, nord: posti.slice().sort((a, b) => b.lat - a.lat)[0], sud: posti.slice().sort((a, b) => a.lat - b.lat)[0] };
 }
 export const anniConDati = () => [...new Set([...dati.viaggi.map((v) => dateViaggio(v).dal), ...dati.posti.map((p) => p.data), ...Object.values(dati.paesi).flatMap((x) => [x.data, x.ultima])].filter((d) => d && d <= oggi()).map((d) => d.slice(0, 4)))].sort().reverse();
 
@@ -73,9 +74,10 @@ export function apriRicordi() {
     if (anni.length) c.append(h('button.grande-invito', { type: 'button', onclick: () => import('./riepilogo.js').then((m) => m.apriRiepilogo(anni[0])).catch(() => avviso('Non riesco a caricare il riepilogo: controlla la connessione')) }, tx`Il tuo ${anni[0]}`, h('small', 'Un racconto da guardare e condividere')));
     if (anni.length > 1) c.append(h('div.etichette', anni.slice(1).map((a) => h('button.etichetta', { type: 'button', onclick: () => import('./riepilogo.js').then((m) => m.apriRiepilogo(a)).catch(() => avviso('Non riesco a caricare il riepilogo: controlla la connessione')) }, a))));
     const num = (b, t) => h('div.numero', h('b', b), h('span', t));
-    c.append(h('section.sezione', h('h3', 'I tuoi numeri'), h('div.numeri', num(s.paesi, s.paesi === 1 ? 'paese' : 'paesi'), num(percTesto(s.perc), 'delle terre emerse'), num(s.regioni, s.regioni === 1 ? 'regione' : 'regioni'), num(n.giorni.toLocaleString(LOC), n.giorni === 1 ? 'giorno in viaggio' : 'giorni in viaggio'), num(n.km.toLocaleString(LOC), 'km in linea d\'aria'), num(n.vs.length, n.vs.length === 1 ? 'viaggio' : 'viaggi'),
+    c.append(h('section.sezione', h('h3', 'I tuoi numeri'), h('div.numeri', num(s.paesi, s.paesi === 1 ? 'paese' : 'paesi'), num(percTesto(s.perc), 'delle terre emerse'), num(s.regioni, s.regioni === 1 ? 'regione' : 'regioni'), num(n.giorni.toLocaleString(LOC), n.giorni === 1 ? 'giorno in viaggio' : 'giorni in viaggio'), num(n.km.toLocaleString(LOC), n.mosse.length ? 'km in viaggio' : 'km in linea d\'aria'), num(n.vs.length, n.vs.length === 1 ? 'viaggio' : 'viaggi'),
       n.compagno ? h('button.numero.largo', { type: 'button', style: 'text-align:left', onclick: () => apriPersona(n.compagno.q.id) }, h('span', h('b', n.compagno.q.nome), tx`Con chi viaggi di più: ${plurale(n.compagno.n, 'viaggio', 'viaggi')}`), faccia(n.compagno.q)) : null,
       n.lontano && n.lontano.km > 300 ? h('button.numero.largo', { type: 'button', style: 'text-align:left', onclick: () => schedaPosto(n.lontano.p.id) }, h('span', h('b', n.lontano.p.nome), tx`Il punto più lontano da casa: ${Math.round(n.lontano.km).toLocaleString(LOC)} km`)) : null)));
+    if (n.mosse.length) c.append(h('section.sezione', h('h3', 'Come ti sei mosso'), righeMezzi(n.mosse)));
     const tr = traguardi().sort((a, b) => b.preso - a.preso || b.ora / b.serve - a.ora / a.serve);
     c.append(h('section.sezione', h('h3', 'Traguardi', h('small', tx`${tr.filter((t) => t.preso).length} su ${tr.length}`)), h('div.traguardi', tr.map((t) => h('div.traguardo' + (t.preso ? '.preso' : ''), h('span.medaglia' + (t.preso ? '.presa-si' : ''), { 'aria-hidden': 'true' }, t.segno), h('span', t.nome, t.preso ? null : h('small', { style: 'display:block' }, t.serve > 1 ? tx`${t.ora.toLocaleString(LOC)} di ${t.serve.toLocaleString(LOC)}` : 'Da fare')))))));
     const tot = {}, miei = {}; Object.keys(PAESI).forEach((k) => { const q = PAESI[k].c; if (q) tot[q] = (tot[q] || 0) + 1; }); Object.keys(dati.paesi).forEach((k) => { const q = info(k).c; if (q) miei[q] = (miei[q] || 0) + 1; });

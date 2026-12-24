@@ -210,16 +210,17 @@ export async function vaiRegione(r) {
 export function lampoPaese(k) { if (paeseS) return; if (suGlobo()) globo.lampo(k); else mondoS.lampo(k, mappa); }
 export function lampoRegione(r) { if (paeseS) paeseS.lampo(r, mappa); }
 // Percorso di un viaggio, disegnato tappa dopo tappa
-export async function mostraPercorso(punti) {
+export async function mostraPercorso(punti, tratte = null) {
+  if (tratte) punti = tratte.flatMap((q) => q.punti);
   if (paeseS) esciPaese({ su: false });
   mondoS.confronto = null; if (globo) globo.mettiConfronto(null);
   conIndietro(chiudiSopra);
-  if (suGlobo()) { globo.mettiPercorso(null); await globo.vai(globo.veduta(punti, { maxK: 20, aria: 0.78 })); if (suGlobo()) globo.mettiPercorso(punti); return; }
+  if (suGlobo()) { globo.mettiPercorso(null); await globo.vai(globo.veduta(punti, { maxK: 20, aria: 0.78 })); if (suGlobo()) globo.mettiPercorso(punti, tratte); return; }
   const l = punti.map((q) => mondoS.proj.p(q[0], q[1])), r = unisciRiquadri(l.map((q) => [q[0], q[1], q[0], q[1]]));
-  const m = Math.max(5, (r[2] - r[0]) * 0.12, (r[3] - r[1]) * 0.12);
+  const m = Math.max(tratte ? 1.5 : 5, (r[2] - r[0]) * 0.12, (r[3] - r[1]) * 0.12);
   mondoS.mettiPercorso(mappa, null);
   await mappa.vai(mappa.vedutaPer([r[0] - m, r[1] - m, r[2] + m, r[3] + m], { maxK: 26, aria: 0.9 }));
-  mondoS.mettiPercorso(mappa, punti);
+  mondoS.mettiPercorso(mappa, punti, tratte);
 }
 // toglie percorso e confronto, con il loro cartellino
 export function chiudiSopra() {

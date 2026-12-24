@@ -1,14 +1,16 @@
 // Cronologia di Google Maps e posizione attuale: trova paesi, regioni e città dove sei già stato e chiede conferma.
 import { LOC, dico, tx } from './lingua.js';
-import { oggi, dataLunga, plurale, pausa, uid, isoDi, leggiLS, scriviLS } from './base.js';
-import { h, metti, bottone, apriFoglio, chiudiFoglio, avviso } from './fogli.js';
+import { oggi, dataLunga, periodo, plurale, pausa, uid, isoDi, leggiLS, scriviLS } from './base.js';
+import { h, metti, bottone, apriFoglio, chiudiFoglio, avviso, chiudiTutti } from './fogli.js';
 import { info, paeseDi, caricaRegioni, regioneDi } from './geo.js';
 import { dati, visto, vistaR, cambiaAnnullabile } from './dati.js';
 import { nomeRegione } from './nomi.js';
 import { cittaTutte, cittaVicina, apriPosto } from './schede.js';
 import { apriGrattata } from './grattata.js';
+import { MEZZI, perMezzo } from './mosse.js';
+import { leggiFile, trovaViaggi, confrontaViaggi, applicaViaggi } from './spostamenti.js';
 
-const punto = (v) => { // «48.85°, 2.29°», «geo:48.85,2.29», { latitudeE7, longitudeE7 }
+export const punto = (v) => { // «48.85°, 2.29°», «geo:48.85,2.29», { latitudeE7, longitudeE7 }
   if (!v) return null;
   if (typeof v === 'string') { const m = /(-?\d+(?:\.\d+)?)\s*°?\s*,\s*(-?\d+(?:\.\d+)?)/.exec(v); return m ? [+m[2], +m[1]] : null; }
   if (v.latLng) return punto(v.latLng);
@@ -16,7 +18,7 @@ const punto = (v) => { // «48.85°, 2.29°», «geo:48.85,2.29», { latitudeE7,
   if (v.latitude != null && v.longitude != null) return [+v.longitude, +v.latitude];
   return null;
 };
-const ms = (t) => { if (t == null) return NaN; if (typeof t === 'number' || /^\d{12,}$/.test(t)) return +t; return Date.parse(t); };
+export const ms = (t) => { if (t == null) return NaN; if (typeof t === 'number' || /^\d{12,}$/.test(t)) return +t; return Date.parse(t); };
 // Legge tutti i formati conosciuti: telefono Android, iPhone, vecchio Takeout. Ritorna soste { p, a, b } (a, b in ms)
 export function leggiSoste(j) {
   const o = [], sosta = (p, a, b) => { if (p && isFinite(a) && Math.abs(p[1]) <= 90 && Math.abs(p[0]) <= 180 && (p[0] || p[1])) o.push({ p, a, b: isFinite(b) && b >= a ? b : a }); };
@@ -44,7 +46,7 @@ export async function proponi(soste, avanti = () => {}) {
   const lc = await cittaTutte(), o = [];
   for (const q of [...paesi.values()].sort((a, b) => b.a - a.a)) {
     await caricaRegioni(q.k); const reg = new Map(), cit = new Map();
-    q.celle.forEach((c) => { const r = regioneDi(c.p[0], c.p[1], q.k); if (r) { const z = reg.get(r) || { r, ore: 0, da: c.da, a: c.a }; z.ore += c.ore; z.da = Math.min(z.da, c.da); z.a = Math.max(z.a, c.a); reg.set(r, z); } const v = c.ore >= 1 ? cittaVicina(lc, c.p[0], c.p[1], 12) : null; if (v) { const ch = v.n + v.lat, z = cit.get(ch) || { c: v, ore: 0, da: c.da, r }; z.ore += c.ore; z.da = Math.min(z.da, c.da); cit.set(ch, z); } });
+    q.celle.forEach((c) => { const r = regioneDi(c.p[0], c.p[1], q.k); if (r) { const z = reg.get(r) || { r, ore: 0, da: c.da, a: c.a }; z.ore += c.ore; z.da = Math.min(z.da, c.da); z.a = Math.max(z.a, c.a); reg.set(r, z); } const v = c.ore >= 1 ? cittaVicina(lc, c.p[0], c.p[1], 15, q.k) : null; if (v) { const ch = v.n + v.lat, z = cit.get(ch) || { c: v, ore: 0, da: c.da, r }; z.ore += c.ore; z.da = Math.min(z.da, c.da); cit.set(ch, z); } });
     const posti = [...cit.values()].filter((z) => z.ore >= 3 && !dati.posti.some((p) => p.paese === q.k && Math.abs(p.lat - z.c.lat) < 0.12 && Math.abs(p.lon - z.c.lon) < 0.15)).sort((a, b) => b.ore - a.ore).slice(0, q.k === dati.casa ? 0 : 6);
     const regs = [...reg.values()].filter((z) => !vistaR(z.r) && z.ore >= 1), nuovo = !visto(q.k), ultima = giorno(q.a), piuTardi = visto(q.k) && q.k !== dati.casa && ultima > ([dati.paesi[q.k].ultima, dati.paesi[q.k].data].filter(Boolean).sort().pop() || '');
     if (nuovo || regs.length || posti.length || piuTardi) o.push({ k: q.k, nuovo, passaggio: q.ore < 5, da: giorno(q.da), a: ultima, ore: q.ore, regioni: regs, posti, piuTardi });
@@ -66,19 +68,22 @@ export function apriCronologia() {
   apriFoglio({ nome: 'cronologia', titolo: 'Dagli Spostamenti di Google Maps', vivo: false, corpo: (c, f) => {
     const st = h('p.vuoto', { role: 'status' }), campo = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return; st.textContent = dico('Leggo il file…'); await pausa(50);
-      try { const s = leggiSoste(JSON.parse(await file.text())); if (!s.length) { st.textContent = dico('Nel file non c\'è nessuna sosta. Controlla che Spostamenti sia attivo su Google Maps.'); return; } const l = await proponi(s, (v) => { st.textContent = tx`Cerco i paesi: ${Math.round(v * 100)}%`; }); st.textContent = ''; mostraProposte(l, s.length, f); }
+      try { const j = JSON.parse(await file.text()), s = leggiSoste(j); if (!s.length) { st.textContent = dico('Nel file non c\'è nessuna sosta. Controlla che Spostamenti sia attivo su Google Maps.'); return; } const l = await proponi(s, (v) => { st.textContent = tx`Cerco i paesi: ${Math.round(v * 100)}%`; }); const vg = confrontaViaggi(await trovaViaggi(leggiFile(j), (v) => { st.textContent = tx`Rimetto in fila i viaggi: ${Math.round(v * 100)}%`; })); st.textContent = ''; mostraProposte(l, vg, s.length); }
       catch (er) { st.textContent = dico('Questo file non viene dagli Spostamenti di Google Maps.'); }
     } }), passi = (t, l) => h('section.sezione', h('h3', t), h('ol', { style: 'list-style:decimal;padding-left:1.3em;display:grid;gap:6px' }, l.map((x) => h('li', x))));
-    metti(c, [h('p.testo', 'Google tiene gli Spostamenti solo sul telefono, quindi serve un file. L\'app lo legge qui sul dispositivo, non lo manda a nessuno e ti propone solo i posti nuovi.'), campo, bottone('.primario', 'scarica', 'Scegli il file', () => campo.click()), st,
+    metti(c, [h('p.testo', 'Google tiene gli Spostamenti solo sul telefono, quindi serve un file. L\'app lo legge qui sul dispositivo, non lo manda a nessuno e ti propone paesi, viaggi e come ti sei mosso.'), campo, bottone('.primario', 'scarica', 'Scegli il file', () => campo.click()), st,
       passi('Su Android', ['Apri Impostazioni, Posizione, Servizi di geolocalizzazione, Spostamenti (su alcuni telefoni si chiama Cronologia o Timeline).', 'Tocca la voce per esportare i dati e salva il file.', 'Torna qui e scegli quel file.']), passi('Su iPhone', ['Apri Google Maps e tocca la tua foto, poi Impostazioni.', 'In «Posizione e privacy» tocca la voce per esportare i dati di Spostamenti e salva su File.', 'Torna qui e scegli quel file.']), h('p.piccolo-testo', { style: 'margin-top:18px' }, 'Puoi rifarlo quando vuoi: quello che hai già segnato non viene toccato.')]);
   } });
 }
-function mostraProposte(l, n, dietro) {
-  if (!l.length) { avviso('Niente di nuovo: la tua mappa è già aggiornata', { ms: 5000 }); return; }
-  const si = new Set(l.filter((q) => !(q.nuovo && q.passaggio)).map((q) => q.k));
-  apriFoglio({ nome: 'proposte', titolo: 'Ci sei stato davvero?', sotto: tx`Trovate ${plurale(l.length, 'novità', 'novità')} in ${n.toLocaleString(LOC)} soste`, vivo: false, corpo: (c, f) => {
+function mostraProposte(l, vg, n) {
+  if (!l.length && !vg.length) { avviso('Niente di nuovo: la tua mappa è già aggiornata', { ms: 5000 }); return; }
+  const si = new Set(l.filter((q) => !(q.nuovo && q.passaggio)).map((q) => q.k)), siV = new Set(vg.filter((q) => q.estero || q.v)); // i viaggi vicini a casa partono spenti: possono essere tanti
+  apriFoglio({ nome: 'proposte', titolo: 'Ci sei stato davvero?', sotto: tx`Trovate ${plurale(l.length + vg.length, 'novità', 'novità')} in ${n.toLocaleString(LOC)} soste`, vivo: false, corpo: (c, f) => {
     const sez = (t, r) => (r.length ? h('section.sezione', h('h3', t), r.map((q) => h('label.interruttore', { style: 'padding:8px 0' }, h('span', h('b', { style: 'font-weight:500;display:block' }, `${info(q.k).f} ${info(q.k).n}`), h('small.piccolo-testo', [q.passaggio ? tx`solo ${Math.max(1, Math.round(q.ore))} ore, forse uno scalo` : q.da === q.a ? dataLunga(q.da) : tx`dal ${dataLunga(q.da)} al ${dataLunga(q.a)}`, q.regioni.length ? plurale(q.regioni.length, 'regione', 'regioni') : '', q.posti.length ? q.posti.map((z) => z.c.n).join(', ') : ''].filter(Boolean).join('; '))), h('input', { type: 'checkbox', checked: si.has(q.k), onchange: (e) => { if (e.target.checked) si.add(q.k); else si.delete(q.k); } })))) : null);
-    metti(c, [h('p.testo', 'Lascia acceso quello che vuoi aggiungere.'), sez('Paesi nuovi', l.filter((q) => q.nuovo)), sez('Già grattati, con qualcosa in più', l.filter((q) => !q.nuovo)), h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => { const ops = applicaProposte(l, si); if (!ops.length) { avviso('Non hai scelto niente'); return; } const an = cambiaAnnullabile({ t: 'insieme', ops }); chiudiFoglio(f); chiudiFoglio(dietro); avviso(`${plurale([...si].length, 'paese aggiornato', 'paesi aggiornati')}`, { azione: 'Annulla', fai: an, ms: 9000 }); } }, 'Aggiungi alla mappa'), h('button.secondario', { type: 'button', onclick: () => chiudiFoglio(f) }, 'Annulla'))]);
+    const mezzi = (q) => perMezzo(q.mosse).filter((z) => z.km >= 1).slice(0, 3).map((z) => `${dico(MEZZI[z.m]).toLowerCase()} ${Math.round(z.km).toLocaleString(LOC)} km`).join(', ');
+    const sezV = (t, r, tutti) => { if (!r.length) return null; const box = r.map((q) => h('label.interruttore', { style: 'padding:8px 0' }, h('span', h('b', { style: 'font-weight:500;display:block' }, `${[...new Set(q.paesi)].slice(0, 4).map((k) => info(k).f).join(' ')} ${q.v ? q.v.nome : q.nome}`), h('small.piccolo-testo', [periodo(q.dal, q.al), mezzi(q)].filter(Boolean).join('; '))), h('input', { type: 'checkbox', checked: siV.has(q), onchange: (e) => { if (e.target.checked) siV.add(q); else siV.delete(q); } })));
+      return h('section.sezione', h('h3', t, h('small', String(r.length))), tutti ? h('button.testuale', { type: 'button', style: 'padding:4px 0', onclick: (e) => { const on = !r.every((q) => siV.has(q)); r.forEach((q) => (on ? siV.add(q) : siV.delete(q))); box.forEach((b) => { b.querySelector('input').checked = on; }); e.currentTarget.textContent = dico(on ? 'Spegni tutti' : 'Accendi tutti'); } }, 'Accendi tutti') : null, box); };
+    metti(c, [h('p.testo', 'Lascia acceso quello che vuoi aggiungere.'), sezV('Viaggi trovati', vg.filter((q) => !q.v && q.estero)), sezV('Viaggi che hai già: aggiungo come ti sei mosso', vg.filter((q) => q.v)), sezV('Viaggi nel tuo paese', vg.filter((q) => !q.v && !q.estero), true), sez('Paesi nuovi', l.filter((q) => q.nuovo)), sez('Già grattati, con qualcosa in più', l.filter((q) => !q.nuovo)), h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => { const vs = [...siV], ops = applicaViaggi(vs, applicaProposte(l, si)); if (!ops.length) { avviso('Non hai scelto niente'); return; } const an = cambiaAnnullabile({ t: 'insieme', ops }); chiudiTutti(); avviso([si.size ? plurale(si.size, 'paese aggiornato', 'paesi aggiornati') : '', vs.length ? plurale(vs.length, 'viaggio aggiornato', 'viaggi aggiornati') : ''].filter(Boolean).join(', '), { azione: 'Annulla', fai: an, ms: 9000 }); } }, 'Aggiungi alla mappa'), h('button.secondario', { type: 'button', onclick: () => chiudiFoglio(f) }, 'Annulla'))]);
   } });
 }
 // All'apertura: se sei in un paese o in una regione nuova, te lo propone (una volta al giorno per posto)

@@ -129,3 +129,17 @@ export function conferma({ titolo, testo, si = 'Conferma', no = 'Annulla', peric
     const f = apriFoglio({ nome: 'conferma', titolo, classe: 'piccolo', alChiudere: () => ok(r), corpo: (c) => metti(c, [h('p.testo', testo), h('div.righe-bottoni', h('button.primario' + (pericolo ? '.pericolo' : ''), { type: 'button', onclick: () => { r = true; chiudiFoglio(f); } }, si), h('button.secondario', { type: 'button', onclick: () => chiudiFoglio(f) }, no))]) });
   });
 }
+
+// ---------- Tastiera del telefono ----------
+// La tastiera copre la pagina senza accorciarla: misuro quanto copre e alzo i pannelli, così il campo dove si scrive si vede sempre
+const vv = window.visualViewport;
+if (vv) {
+  const fondo = h('i', { 'aria-hidden': 'true', style: 'position:fixed;left:0;bottom:0;width:0;height:0;visibility:hidden' }), radice = document.documentElement.style; document.body.append(fondo); let ora = 0, su = 0;
+  const misura = () => {
+    if (vv.scale > 1.05) return;
+    const t = Math.round(fondo.getBoundingClientRect().bottom - vv.offsetTop - vv.height), n = t > 90 ? t : 0, s = n ? Math.max(0, Math.round(vv.offsetTop)) : 0; if (n === ora && s === su) return;
+    ora = n; su = s; radice.setProperty('--tast', n + 'px'); radice.setProperty('--vsu', s + 'px');
+    const a = document.activeElement; if (n && a && a.closest && a.closest('.foglio')) requestAnimationFrame(() => a.scrollIntoView({ block: 'nearest' }));
+  };
+  vv.addEventListener('resize', misura); vv.addEventListener('scroll', misura);
+}

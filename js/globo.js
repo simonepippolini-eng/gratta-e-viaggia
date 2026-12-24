@@ -6,6 +6,7 @@ import { ScenaMondo, TEMI } from './scene.js';
 import { DET, elencoScritte, scegliScritte, scrivi, caricaDettagli } from './dettagli.js';
 import { finta, disegnaScena } from './tela.js';
 import { mondo, paeseDi, corpoPaese, distanzaKm } from './geo.js';
+import { lunghezza } from './mosse.js';
 import { dati } from './dati.js';
 
 const RAD = Math.PI / 180, PG = Math.PI;
@@ -251,14 +252,14 @@ export class Globo {
     return vivo;
   }
   // ---------- percorso di un viaggio: archi nel cielo ----------
-  mettiPercorso(punti) { this.percorso = punti && punti.length > 1 ? { a: archi(punti), t0: performance.now() } : null; this.chiedi(); }
+  mettiPercorso(punti, tratte = null) { const a = tratte ? tratte.flatMap((q) => (q.volo ? archi(q.punti) : [{ p: q.punti.map((p) => [p[0], p[1], 0.0015]), km: Math.max(0.01, lunghezza(q.punti)), terra: true }])) : punti && punti.length > 1 ? archi(punti) : []; this.percorso = a.length ? { a, t0: performance.now() } : null; this.chiedi(); }
   disegnaPercorso(x, q, ora) {
     const { a, t0 } = this.percorso, tot = a.reduce((s, r) => s + r.km, 0), dur = Math.min(5200, 1000 + a.length * 520), t = movimentoRidotto() ? 1 : Math.min(1, (ora - t0) / dur); let resta = tot * (1 - (1 - t) ** 2), testa = null;
-    const tratto = (col, l, tratti) => { x.lineWidth = l; x.strokeStyle = col; x.setLineDash(tratti || []); x.stroke(); x.setLineDash([]); };
-    x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath();
-    a.forEach((r) => { if (resta <= 0) return; const n = resta >= r.km ? r.p.length : Math.max(2, Math.ceil((r.p.length * resta) / r.km)); let su = false; for (let i = 0; i < n; i++) { const s = this.punto(r.p[i][0], r.p[i][1], r.p[i][2], q); if (s[2]) { if (su) x.lineTo(s[0], s[1]); else x.moveTo(s[0], s[1]); testa = s; } su = s[2]; } resta -= r.km; });
+    const aria = new Path2D(), terra = new Path2D(), tratto = (g, col, l, tratti) => { x.lineWidth = l; x.strokeStyle = col; x.setLineDash(tratti || []); x.stroke(g); x.setLineDash([]); };
+    x.lineCap = 'round'; x.lineJoin = 'round';
+    a.forEach((r) => { if (resta <= 0) return; const n = resta >= r.km ? r.p.length : Math.max(2, Math.ceil((r.p.length * resta) / r.km)); const w = r.terra ? terra : aria; let su = false; for (let i = 0; i < n; i++) { const s = this.punto(r.p[i][0], r.p[i][1], r.p[i][2], q); if (s[2]) { if (su) w.lineTo(s[0], s[1]); else w.moveTo(s[0], s[1]); testa = s; } su = s[2]; } resta -= r.km; });
     const T = (this.scena.stile && this.scena.stile.percorso) || { c: '#ffd76f', alone: 'rgba(8,9,12,.55)', testa: '#fff' };
-    tratto(T.alone, 5); tratto(T.c, 2.4, [7, 6]);
+    tratto(aria, T.alone, 5); tratto(terra, T.alone, 5); tratto(terra, T.c, 2.4); tratto(aria, T.c, 2.4, [7, 6]);
     if (t < 1 && testa) { x.beginPath(); x.arc(testa[0], testa[1], 5.5, 0, 7); x.fillStyle = T.testa; x.fill(); }
     return t < 1;
   }

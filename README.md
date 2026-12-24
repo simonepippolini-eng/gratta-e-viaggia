@@ -12,7 +12,7 @@ La mappa del mondo da grattare, con i posti dove sei stato e con chi c'eri.
 - **Viaggi condivisi.** Mandi un link: chi lo apre aggiunge il viaggio al suo mappamondo, nel suo Drive. Il viaggio sta tutto dentro il link, senza server. Le foto viaggiano in un file a parte. Con la mappa di un amico vedi dove siete stati tutti e due.
 - **Ricordi.** Numeri, traguardi, «un anno fa» e il racconto dell'anno, con la sua musica: si condivide a immagini o in un video verticale. Al posto della colonna sonora si può mettere una canzone o una playlist di Spotify, incollando il link (o, su Android con l'app installata, da Spotify con Condividi).
 - **Cinque vedute, piatte o sul globo:** Lamina (l'oro), Terra (foto dal satellite), Carta antica (pergamena, velieri, mostri marini, 50 luoghi storici, legenda sul retro, bandiere che si accendono), Atlante (politica) e Notte (le luci delle città). La carta antica sul globo ha un piede di legno che si può spegnere.
-- **Da Google Maps.** Legge il file degli Spostamenti sul dispositivo e propone i posti nuovi; se vuoi, propone anche quello dove sei ora.
+- **Da Google Maps.** Legge sul dispositivo il file degli Spostamenti esportato dal telefono (Google non li dà alle app in nessun altro modo) e propone paesi, regioni e viaggi interi: date, tappe, mezzi, chilometri e percorso vero sulla mappa. Se vuoi, propone anche il posto dove sei ora.
 - **Da stampare e condividere.** Poster in PDF, SVG e immagine (da A4 ad A0, quadri, cornici Frameo), video della grattata, adesivo trasparente, video del giro per la cornice.
 - **Modalità cornice.** Con `#cornice` alla fine dell'indirizzo la mappa gira da sola a tutto schermo.
 - **Italiano e inglese**, installabile come app, funziona anche senza rete. Tenendo premuta l'icona si va dritti a «Gratta», «Il mio anno» o «Viaggi».
@@ -57,6 +57,8 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `js/stili.js`, `antica.js`, `leggende.js`, `retro.js`, `vedute.js` | Le vedute e la carta antica |
 | `js/dati.js`, `drive.js`, `foto.js`, `link.js` | Dati, salvataggio su Drive, foto, condivisione |
 | `js/viaggi.js`, `schede.js`, `grattata.js`, `ricordi.js`, `riepilogo.js`, `cronologia.js` | Le schermate |
+| `js/spostamenti.js`, `mosse.js` | Dal file di Google Maps ai viaggi; mezzi, chilometri e percorsi |
+| `dati/citta.json` | Città per la ricerca e per dare un nome alle tappe (si scarica solo quando serve) |
 | `js/poster.js`, `video.js`, `tela.js` | Poster e video |
 | `js/musica.js`, `musica/` | Colonna sonora del riepilogo (120 battiti: le schermate durano un numero pari di secondi) e lettore di Spotify |
 | `js/lingua.js`, `en.js`, `en-leggende.js` | Traduzione: i testi nel codice sono in italiano, l'inglese è un dizionario |
@@ -65,4 +67,4 @@ A ogni rilascio si aumenta la versione della cache in `sw.js`.
 
 ## Crediti
 
-Musica del riepilogo: «Giro del mondo», scritta per quest'app; suoni di FluidR3 GM e MuseScore General (licenza MIT). Confini, regioni, fiumi, monti e nomi: Natural Earth (pubblico dominio). Ricerca dei posti: OpenStreetMap Nominatim. Foto della Terra: NASA Blue Marble e NASA GIBS. Bandiere: Twemoji Country Flags (codice MIT, disegni CC-BY 4.0). Caratteri: Onest, Unbounded e IM Fell English di Igino Marini (OFL). Video: mp4-muxer e webm-muxer (MIT). PDF: jsPDF e svg2pdf.js (MIT). Incisioni, pergamena e mappamondo della carta antica sono originali.
+Musica del riepilogo: «Giro del mondo», scritta per quest'app; suoni di FluidR3 GM e MuseScore General (licenza MIT). Confini, regioni, fiumi, monti e nomi: Natural Earth (pubblico dominio). Ricerca dei posti: OpenStreetMap Nominatim; città: GeoNames (CC BY 4.0). Foto della Terra: NASA Blue Marble e NASA GIBS. Bandiere: Twemoji Country Flags (codice MIT, disegni CC-BY 4.0). Caratteri: Onest, Unbounded e IM Fell English di Igino Marini (OFL). Video: mp4-muxer e webm-muxer (MIT). PDF: jsPDF e svg2pdf.js (MIT). Incisioni, pergamena e mappamondo della carta antica sono originali.
