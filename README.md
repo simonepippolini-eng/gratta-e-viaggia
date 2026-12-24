@@ -12,7 +12,7 @@ La mappa del mondo da grattare, con i posti dove sei stato e con chi c'eri.
 - **Viaggi condivisi.** Mandi un link: chi lo apre aggiunge il viaggio al suo mappamondo, nel suo Drive. Il viaggio sta tutto dentro il link, senza server. Le foto viaggiano in un file a parte. Con la mappa di un amico vedi dove siete stati tutti e due.
 - **Ricordi.** Numeri, traguardi, «un anno fa» e il racconto dell'anno da guardare e condividere.
 - **Cinque vedute, piatte o sul globo:** Lamina (l'oro), Terra (foto dal satellite), Carta antica (pergamena, velieri, mostri marini, 50 luoghi storici, legenda sul retro, bandiere che si accendono), Atlante (politica) e Notte (le luci delle città). La carta antica sul globo ha un piede di legno che si può spegnere.
-- **Da Google Maps.** Legge il file della Cronologia sul dispositivo e propone i posti nuovi; se vuoi, propone anche quello dove sei ora.
+- **Da Google Maps.** Legge il file degli Spostamenti sul dispositivo e propone i posti nuovi; se vuoi, propone anche quello dove sei ora.
 - **Da stampare e condividere.** Poster in PDF, SVG e immagine (da A4 ad A0, quadri, cornici Frameo), video della grattata, adesivo trasparente, video del giro per la cornice.
 - **Modalità cornice.** Con `#cornice` alla fine dell'indirizzo la mappa gira da sola a tutto schermo.
 - **Italiano e inglese**, installabile come app, funziona anche senza rete.

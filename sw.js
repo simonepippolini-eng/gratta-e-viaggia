@@ -1,5 +1,5 @@
 /* Gratta & Viaggia: funziona anche senza rete. Google e la ricerca dei posti non passano mai dalla cache. */
-const CACHE = 'gev-v17';
+const CACHE = 'gev-v18';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'marchio.svg', 'icon-192.png',
   ...['app', 'base', 'geo', 'motore', 'dettagli', 'scene', 'metalli', 'dati', 'nomi', 'fogli', 'icone', 'vista', 'schede', 'viaggi', 'grattata', 'ricordi', 'altro', 'drive', 'config', 'foto', 'link', 'riepilogo', 'cronologia', 'cornice', 'poster', 'tela', 'video', 'da-github', 'vedute', 'stili', 'satellite', 'globo', 'antica', 'leggende', 'retro', 'lingua', 'en', 'en-leggende'].map((n) => `js/${n}.js`),
   'dati/mondo.json', 'dati/paesi.json', 'dati/dettagli.json', 'caratteri/onest.woff2', 'caratteri/onest-ext.woff2', 'caratteri/unbounded.woff2', 'caratteri/bandiere.woff2'];

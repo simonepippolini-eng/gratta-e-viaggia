@@ -63,14 +63,14 @@ export function applicaProposte(l, si) {
   return ops;
 }
 export function apriCronologia() {
-  apriFoglio({ nome: 'cronologia', titolo: 'Dalla cronologia di Google Maps', vivo: false, corpo: (c, f) => {
+  apriFoglio({ nome: 'cronologia', titolo: 'Dagli Spostamenti di Google Maps', vivo: false, corpo: (c, f) => {
     const st = h('p.vuoto', { role: 'status' }), campo = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return; st.textContent = dico('Leggo il file…'); await pausa(50);
-      try { const s = leggiSoste(JSON.parse(await file.text())); if (!s.length) { st.textContent = dico('Nel file non c\'è nessuna sosta. Controlla che la Cronologia sia attiva su Google Maps.'); return; } const l = await proponi(s, (v) => { st.textContent = tx`Cerco i paesi: ${Math.round(v * 100)}%`; }); st.textContent = ''; mostraProposte(l, s.length, f); }
-      catch (er) { st.textContent = dico('Questo file non è una cronologia di Google Maps.'); }
+      try { const s = leggiSoste(JSON.parse(await file.text())); if (!s.length) { st.textContent = dico('Nel file non c\'è nessuna sosta. Controlla che Spostamenti sia attivo su Google Maps.'); return; } const l = await proponi(s, (v) => { st.textContent = tx`Cerco i paesi: ${Math.round(v * 100)}%`; }); st.textContent = ''; mostraProposte(l, s.length, f); }
+      catch (er) { st.textContent = dico('Questo file non viene dagli Spostamenti di Google Maps.'); }
     } }), passi = (t, l) => h('section.sezione', h('h3', t), h('ol', { style: 'list-style:decimal;padding-left:1.3em;display:grid;gap:6px' }, l.map((x) => h('li', x))));
-    metti(c, [h('p.testo', 'Google tiene la Cronologia solo sul telefono, quindi serve un file. L\'app lo legge qui sul dispositivo, non lo manda a nessuno e ti propone solo i posti nuovi.'), campo, bottone('.primario', 'scarica', 'Scegli il file', () => campo.click()), st,
-      passi('Su Android', ['Apri Impostazioni, Posizione, Servizi di geolocalizzazione, Cronologia.', 'Tocca «Esporta dati di Cronologia» e salva il file.', 'Torna qui e scegli quel file.']), passi('Su iPhone', ['Apri Google Maps e tocca la tua foto, poi Impostazioni.', 'In «Posizione e privacy» tocca «Esporta dati di Cronologia» e salva su File.', 'Torna qui e scegli quel file.']), h('p.piccolo-testo', { style: 'margin-top:18px' }, 'Puoi rifarlo quando vuoi: quello che hai già segnato non viene toccato.')]);
+    metti(c, [h('p.testo', 'Google tiene gli Spostamenti solo sul telefono, quindi serve un file. L\'app lo legge qui sul dispositivo, non lo manda a nessuno e ti propone solo i posti nuovi.'), campo, bottone('.primario', 'scarica', 'Scegli il file', () => campo.click()), st,
+      passi('Su Android', ['Apri Impostazioni, Posizione, Servizi di geolocalizzazione, Spostamenti (su alcuni telefoni si chiama Cronologia o Timeline).', 'Tocca la voce per esportare i dati e salva il file.', 'Torna qui e scegli quel file.']), passi('Su iPhone', ['Apri Google Maps e tocca la tua foto, poi Impostazioni.', 'In «Posizione e privacy» tocca la voce per esportare i dati di Spostamenti e salva su File.', 'Torna qui e scegli quel file.']), h('p.piccolo-testo', { style: 'margin-top:18px' }, 'Puoi rifarlo quando vuoi: quello che hai già segnato non viene toccato.')]);
   } });
 }
 function mostraProposte(l, n, dietro) {
