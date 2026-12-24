@@ -1,0 +1,261 @@
+// I dati di chi usa l'app: paesi, regioni, posti, viaggi e persone.
+// Ogni modifica è un'operazione che entra in una coda. La coda si applica ai dati di base e poi va nell'account:
+// così si lavora anche senza rete e due dispositivi non si cancellano le modifiche a vicenda.
+import { dico } from './lingua.js';
+import { clona, uid, leggiLS, scriviLS, dataOk, oggi, piuRecente, piuVecchia, semplifica, avvisa } from './base.js';
+import { paeseEsiste, regioneDi, regioniDi, info } from './geo.js';
+import { aspetto } from './metalli.js';
+
+export const LS = { cfg: 'gev.cfg', dati: 'gev.dati', coda: 'gev.coda', viaggio: 'gev.viaggio' };
+const testo = (v, n) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, n);
+const data = (v) => (dataOk(v) ? v : '');
+const volte = (v) => Math.max(1, Math.min(99, Math.floor(+v) || 1));
+
+export const MAX_FOTO = 5;
+export const vuoto = () => ({ versione: 2, nome: '', casa: '', paesi: {}, regioni: {}, posti: [], viaggi: [], persone: [], desideri: [], aggiornato: null });
+function pulisciVisita(x) {
+  const o = { data: data(x.data), nota: testo(x.nota, 140) };
+  if (volte(x.volte) > 1) o.volte = volte(x.volte);
+  if (data(x.ultima)) o.ultima = x.ultima;
+  return o;
+}
+// Nella prima versione il viaggio di un posto era solo un nome: diventa un viaggio vero, con lo stesso id su ogni dispositivo.
+function idViaggio(d, v) {
+  const s = testo(v, 60).trim();
+  if (!s) return '';
+  const t = d.viaggi.find((q) => q.id === s) || d.viaggi.find((q) => semplifica(q.nome) === semplifica(s));
+  if (t) return t.id;
+  if (/^(v(?=[a-z]*\d)[a-z0-9]{12,13}$|v:|c_)/.test(s)) return ''; // un id di un viaggio tolto, non un nome
+  const id = 'v:' + (semplifica(s).replace(/[^a-z0-9]+/g, '-') || dico('viaggio'));
+  d.viaggi.push(pulisciViaggio({ id, nome: s }));
+  return id;
+}
+function pulisciPosto(d, p) {
+  const o = {
+    id: testo(p.id, 60) || uid(), nome: testo(p.nome, 80).trim() || 'Posto', lat: +p.lat, lon: +p.lon,
+    paese: paeseEsiste(String(p.paese)) ? String(p.paese) : '', regione: testo(p.regione, 60),
+    data: data(p.data), viaggio: '', nota: testo(p.nota, 500),
+  };
+  o.viaggio = idViaggio(d, p.viaggio);
+  return o;
+}
+const postoValido = (p) => p && p.lat != null && p.lon != null && isFinite(+p.lat) && isFinite(+p.lon) && Math.abs(+p.lat) <= 90 && Math.abs(+p.lon) <= 180;
+function pulisciViaggio(v) {
+  const o = {
+    id: testo(v.id, 80) || uid('v'), nome: testo(v.nome, 60).trim() || 'Viaggio', dal: data(v.dal), al: data(v.al), nota: testo(v.nota, 2000),
+    con: [...new Set((Array.isArray(v.con) ? v.con : []).map((q) => testo(q, 80)).filter(Boolean))].slice(0, 60),
+    paesi: [...new Set((Array.isArray(v.paesi) ? v.paesi : []).map(String).filter(paeseEsiste))],
+  };
+  if (o.dal && o.al && o.al < o.dal) [o.dal, o.al] = [o.al, o.dal];
+  if (v.condiviso) o.condiviso = testo(v.condiviso, 80); // id del viaggio in comune con chi c'era
+  const foto = (Array.isArray(v.foto) ? v.foto : []).filter((f) => f && f.id).slice(0, MAX_FOTO).map((f) => ({ id: testo(f.id, 60), ...(f.drive ? { drive: testo(f.drive, 120) } : {}) }));
+  if (foto.length) o.foto = foto;
+  return o;
+}
+const pulisciPersona = (q) => { const o = { id: testo(q.id, 80) || uid('a'), nome: testo(q.nome, 40).trim() || 'Senza nome' }; if (q.mappa && typeof q.mappa === 'object') { // la sua mappa, se me l'ha mandata: { paese: visite }
+  o.mappa = Object.fromEntries(Object.entries(q.mappa).filter(([k]) => paeseEsiste(k)).map(([k, n]) => [k, volte(n)])); o.mappaDel = data(q.mappaDel); }
+  return o; };
+
+export function normalizza(d) {
+  const v = vuoto();
+  if (!d || typeof d !== 'object') return v;
+  v.nome = testo(d.nome, 30);
+  v.casa = paeseEsiste(String(d.casa)) ? String(d.casa) : '';
+  for (const [k, p] of Object.entries(d.paesi || {})) if (p && paeseEsiste(k)) v.paesi[k] = pulisciVisita(p);
+  for (const [r, x] of Object.entries(d.regioni || {})) if (x && r.length <= 60 && paeseEsiste(String(x.p))) v.regioni[r] = { p: String(x.p), n: testo(x.n, 80), ...pulisciVisita(x) };
+  const visti = new Set();
+  for (const t of Array.isArray(d.viaggi) ? d.viaggi : []) if (t) { const p = pulisciViaggio(t); if (!visti.has(p.id)) { visti.add(p.id); v.viaggi.push(p); } }
+  for (const p of Array.isArray(d.posti) ? d.posti : []) if (postoValido(p)) { const q = pulisciPosto(v, p); if (!visti.has(q.id)) { visti.add(q.id); v.posti.push(q); } }
+  for (const q of Array.isArray(d.persone) ? d.persone : []) if (q) { const p = pulisciPersona(q); if (!visti.has(p.id)) { visti.add(p.id); v.persone.push(p); } }
+  v.desideri = [...new Set((Array.isArray(d.desideri) ? d.desideri : []).map(String).filter(paeseEsiste))];
+  v.aggiornato = typeof d.aggiornato === 'string' ? d.aggiornato : null;
+  return v;
+}
+const metti = (lista, x) => { const i = lista.findIndex((q) => q.id === x.id); if (i >= 0) lista[i] = x; else lista.push(x); };
+const mettiVolte = (x, n) => { if (volte(n) > 1) x.volte = volte(n); else delete x.volte; };
+// Applica un'operazione ai dati (li modifica sul posto)
+function applica(d, op) {
+  switch (op.t) {
+    case 'gratta': { const c = d.paesi[op.k]; if (paeseEsiste(op.k)) d.paesi[op.k] = { ...(c || {}), data: data(op.data), nota: testo(op.nota, 140) }; break; }
+    case 'ricopri': delete d.paesi[op.k]; for (const r of Object.keys(d.regioni)) if (d.regioni[r].p === op.k) delete d.regioni[r]; if (d.casa === op.k) d.casa = ''; break;
+    case 'gratta-r':
+      if (!paeseEsiste(op.p)) break;
+      d.regioni[op.r] = { ...(d.regioni[op.r] || {}), p: op.p, n: testo(op.n, 80), data: data(op.data), nota: testo(op.nota, 140) };
+      if (!d.paesi[op.p]) d.paesi[op.p] = { data: data(op.data), nota: '' };
+      break;
+    case 'ricopri-r': delete d.regioni[op.r]; break;
+    // date e nota di una visita; la prima non può venire dopo l'ultima
+    case 'visita': {
+      const x = op.r ? d.regioni[op.r] : d.paesi[op.k];
+      if (!x) break;
+      if ('data' in op) { x.data = data(op.data); if (x.ultima && x.data > x.ultima) delete x.ultima; }
+      if ('ultima' in op) { if (data(op.ultima)) { x.ultima = op.ultima; if (x.data && x.data > op.ultima) x.data = op.ultima; } else delete x.ultima; }
+      if ('nota' in op) x.nota = testo(op.nota, 140);
+      break;
+    }
+    case 'ultima': case 'ultima-r': applica(d, { t: 'visita', k: op.k, r: op.r, ultima: op.data }); break; // nome usato dalla prima versione
+    case 'volte': if (d.paesi[op.k]) mettiVolte(d.paesi[op.k], op.n); break;
+    case 'volte-r': if (d.regioni[op.r]) mettiVolte(d.regioni[op.r], op.n); break;
+    case 'posto': if (postoValido(op.p)) metti(d.posti, pulisciPosto(d, op.p)); break;
+    case 'togli': d.posti = d.posti.filter((p) => p.id !== op.id); break;
+    case 'viaggio': metti(d.viaggi, pulisciViaggio(op.v)); break;
+    case 'viaggio-paese': { const v = d.viaggi.find((q) => q.id === op.id); if (v && paeseEsiste(op.k) && !v.paesi.includes(op.k)) v.paesi.push(op.k); break; }
+    case 'togli-viaggio': d.viaggi = d.viaggi.filter((v) => v.id !== op.id); d.posti.forEach((p) => { if (p.viaggio === op.id) p.viaggio = ''; }); if (op.posti) d.posti = d.posti.filter((p) => !op.posti.includes(p.id)); break;
+    case 'persona': metti(d.persone, pulisciPersona(op.q)); break;
+    case 'togli-persona': d.persone = d.persone.filter((q) => q.id !== op.id); d.viaggi.forEach((v) => { v.con = v.con.filter((q) => q !== op.id); }); break;
+    case 'desiderio': d.desideri = d.desideri.filter((k) => k !== op.k); if (op.si && paeseEsiste(op.k)) d.desideri.push(op.k); break;
+    case 'nome': d.nome = testo(op.nome, 30); break;
+    case 'casa':
+      d.casa = op.k && paeseEsiste(op.k) ? op.k : '';
+      if (d.casa && !d.paesi[d.casa]) d.paesi[d.casa] = { data: '', nota: '' }; // dove vivi è già grattato
+      break;
+    case 'tutto': { const n = normalizza(op.dati); Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, n); break; }
+    case 'unisci': unisci(d, normalizza(op.dati)); break;
+    case 'rimetti': // annulla: rimette com'erano solo le voci toccate
+      for (const [m, voci] of Object.entries(op.mappe || {})) for (const [k, x] of Object.entries(voci)) if (x) d[m][k] = x; else delete d[m][k];
+      for (const [l, voci] of Object.entries(op.liste || {})) for (const [id, x] of Object.entries(voci)) if (x) metti(d[l], x); else d[l] = d[l].filter((q) => q.id !== id);
+      Object.assign(d, op.campi || {});
+      break;
+    case 'insieme': op.ops.forEach((o) => applica(d, o)); break;
+    default: return d;
+  }
+  d.aggiornato = op.ora || new Date().toISOString();
+  return d;
+}
+function unisciVisita(a, b) {
+  if ((b.volte || 1) > (a.volte || 1)) a.volte = b.volte;
+  const prima = piuVecchia(a.data, b.data), ultima = piuRecente(a.data, a.ultima, b.data, b.ultima);
+  a.data = prima; if (ultima && ultima !== prima) a.ultima = ultima; else delete a.ultima;
+  if (!a.nota) a.nota = b.nota;
+}
+function unisci(d, o) {
+  for (const [k, v] of Object.entries(o.paesi)) if (d.paesi[k]) unisciVisita(d.paesi[k], v); else d.paesi[k] = v;
+  for (const [r, x] of Object.entries(o.regioni)) if (d.regioni[r]) unisciVisita(d.regioni[r], x); else d.regioni[r] = x;
+  for (const l of ['viaggi', 'persone', 'posti']) for (const x of o[l]) if (!d[l].some((q) => q.id === x.id)) d[l].push(x);
+  for (const k of o.desideri) if (!d.desideri.includes(k)) d.desideri.push(k);
+  if (!d.nome) d.nome = o.nome;
+  if (!d.casa) d.casa = o.casa;
+}
+export const conCoda = (base, coda) => coda.reduce(applica, clona(base));
+
+// ---------- Stato ----------
+export let cfg = null;    // { modo: 'locale' } oppure { modo: 'nuvola', uid, email }
+export let base = vuoto();
+export let coda = [];
+export let dati = vuoto();
+export let memoriaPiena = false;
+const persisti = () => { const ok = scriviLS(LS.dati, base) && scriviLS(LS.coda, coda); if (!ok && !memoriaPiena) avvisa('memoria-piena'); memoriaPiena = !ok; return ok; };
+export function apriDati() {
+  cfg = leggiLS(LS.cfg, null);
+  base = normalizza(leggiLS(LS.dati, null));
+  const c = leggiLS(LS.coda, []);
+  coda = Array.isArray(c) ? c : [];
+  try { dati = conCoda(base, coda); } catch (e) { coda = []; dati = clona(base); }
+  indicizza();
+  // un'altra scheda dello stesso browser ha cambiato qualcosa
+  window.addEventListener('storage', (e) => {
+    if (e.key !== null && ![LS.dati, LS.coda, LS.cfg].includes(e.key)) return;
+    cfg = leggiLS(LS.cfg, null); base = normalizza(leggiLS(LS.dati, null)); coda = leggiLS(LS.coda, []) || [];
+    ricalcola();
+  });
+}
+export function mettiCfg(c) { cfg = c; scriviLS(LS.cfg, c); }
+function ricalcola() { dati = conCoda(base, coda); indicizza(); avvisa('dati'); }
+export function cambia(op) {
+  op.ora = new Date().toISOString();
+  coda.push(op);
+  applica(dati, op);
+  indicizza();
+  if (!cfg || cfg.modo === 'locale') { base = clona(dati); coda = []; }
+  persisti();
+  avvisa('dati'); avvisa('da-salvare');
+}
+function differenza(prima, dopo) {
+  const op = { t: 'rimetti', mappe: {}, liste: {}, campi: {} }, diverso = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  for (const m of ['paesi', 'regioni']) { op.mappe[m] = {}; for (const k of new Set([...Object.keys(prima[m]), ...Object.keys(dopo[m])])) if (diverso(prima[m][k], dopo[m][k])) op.mappe[m][k] = prima[m][k] || null; }
+  for (const l of ['posti', 'viaggi', 'persone']) {
+    op.liste[l] = {};
+    const a = new Map(prima[l].map((x) => [x.id, x])), b = new Map(dopo[l].map((x) => [x.id, x]));
+    for (const id of new Set([...a.keys(), ...b.keys()])) if (diverso(a.get(id), b.get(id))) op.liste[l][id] = a.get(id) || null;
+  }
+  for (const c of ['nome', 'casa', 'desideri']) if (diverso(prima[c], dopo[c])) op.campi[c] = prima[c];
+  return op;
+}
+// Come cambia(), ma restituisce la funzione che annulla solo questa modifica
+export function cambiaAnnullabile(op) {
+  const prima = clona(dati);
+  cambia(op);
+  const inversa = differenza(prima, clona(dati));
+  let fatta = false;
+  return () => { if (!fatta) { fatta = true; cambia(inversa); } };
+}
+// Dopo un salvataggio o una lettura dall'account: nuova base, e tolgo dalla coda le operazioni già salvate
+export function nuovaBase(b, salvate = 0) { base = b; coda = coda.slice(salvate); persisti(); ricalcola(); }
+export function azzera() { [LS.dati, LS.coda, LS.cfg, LS.viaggio, 'gev.sha', 'gev.traguardi', 'gev.proposto', 'gev.ricordo-visto'].forEach((k) => scriviLS(k, null)); cfg = null; base = vuoto(); coda = []; ricalcola(); }
+export const haDati = (d = dati) => Object.keys(d.paesi).length > 0 || d.posti.length > 0 || d.viaggi.length > 0;
+
+// ---------- Domande sui dati (con un indice, per non ripassare tutti i posti ogni volta) ----------
+let ind = null;
+function indicizza() {
+  const pp = new Map(), pv = new Map(), rp = new Map();
+  const agg = (m, k, x) => { if (!k) return; if (!m.has(k)) m.set(k, []); m.get(k).push(x); };
+  dati.posti.forEach((p) => { agg(pp, p.paese, p); agg(pv, p.viaggio, p); });
+  Object.entries(dati.regioni).forEach(([r, x]) => agg(rp, x.p, r));
+  ind = { pp, pv, rp, asp: new Map(), vg: new Map(dati.viaggi.map((v) => [v.id, v])), ps: new Map(dati.persone.map((q) => [q.id, q])) };
+}
+export const postiDi = (k) => ind.pp.get(k) || [];
+export const postiDelViaggio = (id) => ind.pv.get(id) || [];
+export const regioniGrattate = (k) => ind.rp.get(k) || [];
+export const viaggioDi = (id) => ind.vg.get(id) || null;
+export const personaDi = (id) => ind.ps.get(id) || null;
+export const visto = (k) => !!dati.paesi[k];
+export const vistaR = (r) => !!dati.regioni[r];
+export const volteDi = (k) => volte(dati.paesi[k] && dati.paesi[k].volte);
+export const volteR = (r) => volte(dati.regioni[r] && dati.regioni[r].volte);
+const cacheReg = new Map();
+export function regioneDiPosto(p) {
+  if (p.regione) return p.regione;
+  if (!p.paese || !regioniDi(p.paese)) return '';
+  const c = `${p.lat}|${p.lon}`;
+  if (!cacheReg.has(c)) cacheReg.set(c, regioneDi(p.lon, p.lat, p.paese));
+  return cacheReg.get(c);
+}
+const adOggi = (d) => (d && d > oggi() ? '' : d); // un viaggio futuro non è ancora una visita
+const ultimoGiorno = (v) => (v.dal && v.dal > oggi() ? '' : v.al && v.al > oggi() ? (v.dal ? oggi() : '') : v.al || v.dal); // in viaggio adesso: vale oggi
+export const paesiDelViaggio = (v) => [...new Set([...v.paesi, ...postiDelViaggio(v.id).map((p) => p.paese).filter(Boolean)])];
+export function dateViaggio(v) {
+  const ds = postiDelViaggio(v.id).map((p) => p.data);
+  return { dal: v.dal || piuVecchia(...ds), al: v.al || piuRecente(...ds, v.dal) };
+}
+export const ultimaPaese = (k) => {
+  if (!visto(k)) return '';
+  if (k === dati.casa) return oggi();
+  const x = dati.paesi[k];
+  return piuRecente(x.data, x.ultima, ...regioniGrattate(k).flatMap((r) => [dati.regioni[r].data, dati.regioni[r].ultima]), ...postiDi(k).map((p) => adOggi(p.data)),
+    ...dati.viaggi.filter((v) => v.paesi.includes(k)).map(ultimoGiorno));
+};
+export const ultimaRegione = (r) => {
+  const x = dati.regioni[r];
+  return x ? piuRecente(x.data, x.ultima, ...postiDi(x.p).filter((p) => regioneDiPosto(p) === r).map((p) => adOggi(p.data))) : '';
+};
+export function aspettoPaese(k) { const c = 'p' + k; if (!ind.asp.has(c)) ind.asp.set(c, aspetto(volteDi(k), ultimaPaese(k))); return ind.asp.get(c); }
+export function aspettoRegione(r) { const c = 'r' + r; if (!ind.asp.has(c)) ind.asp.set(c, aspetto(volteR(r), dati.regioni[r] && dati.regioni[r].p === dati.casa ? oggi() : ultimaRegione(r))); return ind.asp.get(c); }
+// Compagni di viaggio in un paese
+export const compagniIn = (k) => [...new Set(dati.viaggi.filter((v) => paesiDelViaggio(v).includes(k)).flatMap((v) => v.con))].map(personaDi).filter(Boolean);
+export function statistiche(d = dati) {
+  const chiavi = Object.keys(d.paesi);
+  return {
+    paesi: chiavi.length, perc: chiavi.reduce((s, k) => s + info(k).s, 0), continenti: new Set(chiavi.map((k) => info(k).c).filter(Boolean)).size,
+    posti: d.posti.length, regioni: Object.keys(d.regioni).length, viaggi: d.viaggi.length,
+  };
+}
+// Un posto di un viaggio nuovo in un paese già grattato vale una visita in più
+export function visiteInPiu(p) {
+  const ops = [];
+  if (!p.viaggio || !p.paese) return ops;
+  const nuovo = (posti) => { const v = new Set(posti.filter((q) => q.id !== p.id && q.viaggio).map((q) => q.viaggio)); return v.size > 0 && !v.has(p.viaggio); };
+  if (visto(p.paese) && p.paese !== dati.casa && nuovo(postiDi(p.paese))) ops.push({ t: 'volte', k: p.paese, n: volteDi(p.paese) + 1 });
+  if (p.regione && vistaR(p.regione) && nuovo(postiDi(p.paese).filter((q) => regioneDiPosto(q) === p.regione))) ops.push({ t: 'volte-r', r: p.regione, n: volteR(p.regione) + 1 });
+  return ops;
+}
+export const titoloMappa = () => (dati.nome ? dico('Il mondo di ') + dati.nome : 'Il mio mondo grattato');

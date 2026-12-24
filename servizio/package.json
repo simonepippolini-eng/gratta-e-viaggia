@@ -1,0 +1,1 @@
+{ "name": "gratta-e-viaggia-rinnovo", "private": true, "type": "module", "main": "index.mjs", "scripts": { "start": "node index.mjs" }, "engines": { "node": ">=20" } }

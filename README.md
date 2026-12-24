@@ -1,46 +1,67 @@
 # Gratta & Viaggia
 
-La mappa del mondo da grattare, con i posti visitati.
+La mappa del mondo da grattare, con i posti dove sei stato e con chi c'eri.
 
 **Sito:** https://simonepippolini-eng.github.io/gratta-e-viaggia/
 
-## Come funziona
+## Cosa fa
 
-- I paesi sono coperti d'oro: tocchi un paese e lo gratti con il dito o con il mouse.
-- La mappa del mondo mostra i paesi, colorati per numero di visite. Toccando un paese grattato si apre la sua mappa: le regioni d'argento da grattare (in Italia le 20 regioni, in Ungheria le contee e Budapest, negli Stati Uniti gli stati…), con i nomi e i segnaposto.
-- Dopo una grattata ti chiede che posto hai visitato, mette il segnaposto e ti fa grattare la sua regione.
-- Il metallo dice quante volte ci sei stato: 1 titanio, 2 acciaio, 3 argento, 4 oro bianco, da 5 in su platino (paese «masterato»). Ogni anno senza visite il metallo perde lucentezza come l'argenteria in vetrina e diventa un dorato sporco, con le macchie della patina; dopo 5 anni è ossidato. Il platino non si ossida. Un viaggio nuovo lo fa tornare lucido.
-- Dopo ogni grattata (o dalla scheda di un paese o di una regione) crei un video verticale da condividere: la moneta che gratta l'oro, il paese che compare, la data e i posti. Lo sfondo può essere scuro, una tua foto del posto, oppure trasparente: un adesivo PNG da incollare sopra una foto nelle storie, come quelli di Strava. Per montarlo sopra un tuo video c'è il video trasparente: un WebM con il canale alfa (VP9) che si apre già scontornato in Kdenlive, Shotcut, OBS e Chrome.
-- La mappa ha una «skin» incisa, come le mappe online: paralleli e meridiani, fusi orari, laghi, fiumi, catene montuose e strade principali. Guardando il mondo intero vedi pochi dettagli; avvicinandoti compaiono fiumi minori, vette e strade (i dati di strade e fiumi dettagliati si scaricano solo per il continente che stai guardando). Le scritte crescono con lo zoom ma restano poche e leggibili: oceani e mari, poi i nomi dei paesi (quando ci stanno dentro), capitali e grandi città, catene montuose, regioni con i loro confini, fiumi e vette. Le più importanti hanno la precedenza, non si sovrappongono mai e ce n'è al massimo una ogni tanto spazio di schermo.
-- Nelle impostazioni scegli il paese dove vivi: non si ossida mai e nel poster compare per primo, con la scritta «casa» al posto della data.
-- Lo sfondo si sceglie nelle impostazioni: nero, blu notte o grafite.
-- All'apertura la mappa è centrata sui posti che hai visitato; ⤢ ti porta lì o a tutto il mondo.
-- Con «Posto» cerchi una città o un monumento, oppure usi la tua posizione.
-- Nel diario trovi i viaggi, i posti e i paesi grattati, con le date e le note.
-- Con «Poster» scegli l'inquadratura: tutto il mondo oppure «Dove sono stato», dove entrano tutti i paesi grattati, solo con la parte principale (la Francia senza Guyana e isole lontane). L'elenco ha le bandiere, la data dell'ultima visita e la coroncina per i paesi masterati. Scarichi un'immagine, oppure un PDF o un SVG vettoriali per stampare quadri grandi (A2, A1, A0, 50×70, 70×100), nitidi a qualsiasi misura. Ci sono anche i formati o per una cornice digitale (Frameo 16:10, 16:9, 4K, verticale) e, dal telefono, la mandi direttamente all'app Frameo.
-- Sempre da «Poster» crei un video MP4 del giro sulla mappa (15 secondi per Frameo gratis, fino a 2 minuti con Frameo+).
-- Se la cornice ha un browser, apri il sito con `#cornice` alla fine dell'indirizzo: mappa a schermo intero che gira da sola e si aggiorna ogni mezz'ora. Tocca lo schermo per uscire.
-- Si può installare come app: dal telefono «Aggiungi a schermata Home», dal computer l'icona di installazione nella barra degli indirizzi. Funziona anche offline e salva appena torna la rete.
+- **Si gratta.** I paesi sono coperti d'oro. Ne tocchi uno, lo gratti con il dito, segni quando ci sei stato. Dentro ogni paese ci sono le regioni.
+- **Il metallo racconta.** 1 visita titanio, 2 acciaio, 3 argento, 4 oro bianco, da 5 in su platino (paese «masterato»). Senza visite vira verso il rame e, dopo 5 anni, il verderame. Un viaggio nuovo lo fa tornare lucido.
+- **Viaggi, posti, persone.** Un viaggio tiene insieme tappe, percorso, note, chi c'era e fino a 5 foto.
+- **Viaggi condivisi.** Mandi un link: chi lo apre aggiunge il viaggio al suo mappamondo, nel suo Drive. Il viaggio sta tutto dentro il link, senza server. Le foto viaggiano in un file a parte. Con la mappa di un amico vedi dove siete stati tutti e due.
+- **Ricordi.** Numeri, traguardi, «un anno fa» e il racconto dell'anno da guardare e condividere.
+- **Cinque vedute, piatte o sul globo:** Lamina (l'oro), Terra (foto dal satellite), Carta antica (pergamena, velieri, mostri marini, 50 luoghi storici, legenda sul retro, bandiere che si accendono), Atlante (politica) e Notte (le luci delle città). La carta antica sul globo ha un piede di legno che si può spegnere.
+- **Da Google Maps.** Legge il file della Cronologia sul dispositivo e propone i posti nuovi; se vuoi, propone anche quello dove sei ora.
+- **Da stampare e condividere.** Poster in PDF, SVG e immagine (da A4 ad A0, quadri, cornici Frameo), video della grattata, adesivo trasparente, video del giro per la cornice.
+- **Modalità cornice.** Con `#cornice` alla fine dell'indirizzo la mappa gira da sola a tutto schermo.
+- **Italiano e inglese**, installabile come app, funziona anche senza rete.
 
-## Privacy
+## Dati e privacy
 
-Questo repository è pubblico ma contiene **solo il codice**: nessun dato personale.
+Questo repository è pubblico e contiene **solo il codice**: nessun dato personale.
 
-I tuoi paesi e i tuoi posti stanno nel file `viaggi.json` del repository **privato** `gratta-e-viaggia-dati`. Il sito lo legge e lo scrive direttamente da GitHub con una chiave (token) che resta solo sui tuoi dispositivi. Senza la chiave il sito mostra solo una mappa vuota.
+I viaggi stanno sul dispositivo e, dopo «Entra con Google», in una cartella del Google Drive di chi usa l'app. Il permesso richiesto è `drive.file`: l'app vede solo i file che crea lei, non il resto del Drive. Non c'è nessun server in mezzo.
 
-### Creare la chiave (una volta sola)
+Chi usava la vecchia versione con la chiave GitHub non perde niente: alla prima apertura i dati si copiano sul dispositivo e la chiave si cancella da lì.
 
-1. Apri https://github.com/settings/personal-access-tokens/new
-2. **Token name:** Gratta e Viaggia. **Expiration:** quella che preferisci.
-3. **Repository access:** «Only select repositories» → `gratta-e-viaggia-dati`.
-4. **Permissions → Repository permissions → Contents:** «Read and write». Nient'altro.
-5. **Generate token**, copia la chiave e incollala nel sito su ogni dispositivo.
+## Attivare l'accesso con Google (una volta sola)
 
-Se perdi un dispositivo, cancella la chiave da GitHub (Settings → Developer settings → Personal access tokens) e creane una nuova.
+Già fatto per questo sito. Serve di nuovo solo se cambia indirizzo o progetto.
+
+1. Su https://console.cloud.google.com crea un progetto e abilita **Google Drive API**.
+2. **Google Auth Platform**: nome dell'app, email, pubblico **Esterno**. In «Branding» indica la pagina iniziale e `privacy.html`. In «Accesso ai dati» aggiungi solo `.../auth/drive.file` (non è un permesso sensibile, quindi non serve la verifica).
+3. Dopo le prove, in «Pubblico», premi **Pubblica app**: in produzione non c'è limite di utenti.
+4. **Client → Crea client → Applicazione web.** Origine JavaScript autorizzata: `https://simonepippolini-eng.github.io`.
+5. Copia l'ID client in `js/config.js`, alla voce `GOOGLE_CLIENT_ID`. È pubblico per natura: vale solo per l'origine registrata.
+
+Senza ID l'app funziona lo stesso, ma salva solo sul dispositivo.
+
+### Facoltativo: non riaprire mai la finestra di Google
+
+Il permesso di Google dura un'ora. Finito, basta un tocco per rinnovarlo. Per farlo da solo c'è il piccolo servizio nella cartella `servizio/`, da mettere su Cloud Run (stesso progetto; Google chiede un account di fatturazione, l'uso resta nella fascia gratuita):
+
+1. `gcloud run deploy rinnovo --source servizio --region europe-west8 --allow-unauthenticated --set-env-vars ORIGINE=https://simonepippolini-eng.github.io,CLIENT_ID=…` e, come segreti, `CLIENT_SECRET` e `CHIAVE` (una frase lunga a caso).
+2. Metti l'indirizzo del servizio in `SERVIZIO_RINNOVO` (`js/config.js`) e in `connect-src` nella riga Content-Security-Policy di `index.html`.
+
+Il servizio non conserva niente: la chiave di rinnovo resta nel browser, cifrata.
+
+## Per chi mette mano al codice
+
+Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella cartella e si apre.
+
+| File | Cosa contiene |
+| --- | --- |
+| `js/motore.js`, `scene.js`, `dettagli.js` | Mappa su canvas: proiezioni, zoom, disegno, scritte |
+| `js/globo.js`, `satellite.js` | Globo WebGL e foto della Terra |
+| `js/stili.js`, `antica.js`, `leggende.js`, `retro.js`, `vedute.js` | Le vedute e la carta antica |
+| `js/dati.js`, `drive.js`, `foto.js`, `link.js` | Dati, salvataggio su Drive, foto, condivisione |
+| `js/viaggi.js`, `schede.js`, `grattata.js`, `ricordi.js`, `riepilogo.js`, `cronologia.js` | Le schermate |
+| `js/poster.js`, `video.js`, `tela.js` | Poster e video |
+| `js/lingua.js`, `en.js`, `en-leggende.js` | Traduzione: i testi nel codice sono in italiano, l'inglese è un dizionario |
+
+A ogni rilascio si aumenta la versione della cache in `sw.js`.
 
 ## Crediti
 
-Confini delle regioni, fiumi, laghi, catene montuose, strade, fusi orari e nomi dei mari: Natural Earth (dominio pubblico), semplificati con mapshaper. Bandiere: font «Twemoji Country Flags» (codice MIT di TalkJS, disegni Twemoji CC-BY 4.0). Video: mp4-muxer (MIT). File PDF: jsPDF e svg2pdf.js (MIT).
-
-
-Mappa: Natural Earth (pubblico dominio) via world-atlas. Librerie: d3 e topojson-client (ISC). Nomi dei paesi: i18n-iso-countries e countries-list (MIT). Ricerca dei posti: OpenStreetMap Nominatim.
+Confini, regioni, fiumi, monti e nomi: Natural Earth (pubblico dominio). Ricerca dei posti: OpenStreetMap Nominatim. Foto della Terra: NASA Blue Marble e NASA GIBS. Bandiere: Twemoji Country Flags (codice MIT, disegni CC-BY 4.0). Caratteri: Onest, Unbounded e IM Fell English di Igino Marini (OFL). Video: mp4-muxer e webm-muxer (MIT). PDF: jsPDF e svg2pdf.js (MIT). Incisioni, pergamena e mappamondo della carta antica sono originali.

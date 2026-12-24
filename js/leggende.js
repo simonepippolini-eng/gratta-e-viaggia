@@ -1,0 +1,87 @@
+// Cosa c'è sulla carta antica: luoghi storici, covi, leggende, mostri, navi e le rotte dei grandi viaggi.
+// luogo: [id, nome, lon, lat, simbolo, importanza (1 = si vede sempre), gruppo, testo]
+export const GRUPPI = { m: 'Meraviglie e città perdute', p: 'Covi di pirati e mari pericolosi', l: 'Leggende' };
+export const LUOGHI = [
+  ['giza', 'Piramidi di Giza', 31.134, 29.979, 'piramide', 1, 'm', 'L\'unica delle sette meraviglie antiche ancora in piedi. La Grande Piramide restò la costruzione più alta del mondo per circa 3.800 anni.'],
+  ['colosseo', 'Colosseo', 12.492, 41.89, 'arena', 1, 'm', 'Inaugurato nell\'80 d.C. con cento giorni di giochi. Ci stavano circa cinquantamila spettatori.'],
+  ['partenone', 'Partenone', 23.727, 37.971, 'tempio', 2, 'm', 'Il tempio di Atena sull\'Acropoli. Nel 1687 era una polveriera ottomana: una cannonata veneziana lo fece saltare.'],
+  ['stonehenge', 'Stonehenge', -1.826, 51.179, 'pietre', 1, 'm', 'Pietre alzate circa 4.500 anni fa e allineate con il sole dei solstizi. Alcune arrivano dal Galles, a più di 200 km.'],
+  ['venezia', 'Venezia', 12.339, 45.434, 'ancora', 2, 'm', 'La Serenissima, per secoli la porta europea delle spezie. Da qui partì Marco Polo, nel 1271.'],
+  ['alhambra', 'Alhambra', -3.588, 37.176, 'castello', 2, 'm', 'L\'ultima reggia araba di Spagna. Granada si arrese nel gennaio del 1492, l\'anno di Colombo.'],
+  ['costantinopoli', 'Costantinopoli', 28.98, 41.01, 'cupola', 1, 'm', 'Bisanzio, poi capitale d\'Oriente, poi Istanbul. Le sue mura ressero mille anni, fino al 1453.'],
+  ['troia', 'Troia', 26.239, 39.957, 'castello', 3, 'm', 'Creduta una favola di Omero finché, dal 1870, Heinrich Schliemann si mise a scavare.'],
+  ['cartagine', 'Cartagine', 10.323, 36.853, 'tempio', 2, 'm', 'La rivale di Roma, patria di Annibale. Fu distrutta nel 146 a.C.'],
+  ['petra', 'Petra', 35.444, 30.328, 'tempio', 2, 'm', 'La città rosa dei Nabatei, scavata nella roccia. Nel 1812 la fece riscoprire all\'Europa Johann Burckhardt, che viaggiava travestito.'],
+  ['babilonia', 'Babilonia', 44.42, 32.54, 'gradoni', 2, 'm', 'La città di Hammurabi e dei giardini pensili, che nessuno ha mai trovato.'],
+  ['persepoli', 'Persepoli', 52.891, 29.935, 'tempio', 2, 'm', 'La capitale delle cerimonie dei re persiani. Alessandro Magno la lasciò bruciare nel 330 a.C.'],
+  ['samarcanda', 'Samarcanda', 66.975, 39.655, 'cupola', 1, 'm', 'Il cuore della Via della Seta. Tamerlano ne fece la sua capitale.'],
+  ['taj', 'Taj Mahal', 78.042, 27.175, 'cupola', 1, 'm', 'La tomba che l\'imperatore Shah Jahan fece costruire per la moglie Mumtaz Mahal, morta nel 1631.'],
+  ['angkor', 'Angkor', 103.867, 13.412, 'gradoni', 1, 'm', 'La capitale dei Khmer, ripresa alla giungla. Angkor Wat è il più grande monumento religioso del mondo.'],
+  ['borobudur', 'Borobudur', 110.204, -7.608, 'gradoni', 2, 'm', 'Una montagna di pietra buddista a Giava, costruita intorno all\'800 e poi sepolta per secoli da cenere e foresta.'],
+  ['muraglia', 'Grande Muraglia', 116.57, 40.43, 'castello', 1, 'm', 'Tanti muri di tante dinastie. Il tratto più famoso, in pietra e mattoni, è dei Ming.'],
+  ['terracotta', 'Esercito di terracotta', 109.279, 34.384, 'pagoda', 2, 'm', 'Migliaia di soldati d\'argilla a guardia del primo imperatore. Li trovarono dei contadini che scavavano un pozzo, nel 1974.'],
+  ['kyoto', 'Kyoto', 135.768, 35.011, 'pagoda', 1, 'm', 'Capitale del Giappone per più di mille anni.'],
+  ['lalibela', 'Lalibela', 39.041, 12.032, 'tempio', 2, 'm', 'Undici chiese scavate nella roccia, partendo dal tetto e scendendo.'],
+  ['timbuctu', 'Timbuctù', -3.007, 16.773, 'cupola', 1, 'm', 'La città dell\'oro, del sale e dei manoscritti. Per gli europei fu a lungo un luogo quasi immaginario.'],
+  ['zimbabwe', 'Grande Zimbabwe', 30.934, -20.267, 'castello', 1, 'm', 'Le mura senza malta di un regno che commerciava oro con la costa dell\'oceano Indiano.'],
+  ['machu', 'Machu Picchu', -72.545, -13.163, 'gradoni', 1, 'm', 'La città inca tra le nuvole. I conquistadores non la trovarono mai; nel 1911 la fece conoscere Hiram Bingham.'],
+  ['nazca', 'Linee di Nazca', -75.13, -14.739, 'stella', 3, 'm', 'Disegni enormi nel deserto, che si capiscono solo guardandoli dall\'alto.'],
+  ['chichen', 'Chichén Itzá', -88.568, 20.684, 'gradoni', 1, 'm', 'Agli equinozi l\'ombra di un serpente scende le scale della piramide di Kukulkán.'],
+  ['teotihuacan', 'Teotihuacan', -98.844, 19.692, 'piramide', 2, 'm', 'Gli Aztechi la trovarono già abbandonata e le diedero il nome: il luogo dove nascono gli dei.'],
+  ['vinland', 'Vinland', -55.533, 51.596, 'ancora', 1, 'm', 'A L\'Anse aux Meadows i vichinghi vissero in America quasi cinquecento anni prima di Colombo.'],
+  ['pasqua', 'Isola di Pasqua', -109.35, -27.12, 'moai', 1, 'm', 'Quasi mille moai su una delle isole abitate più lontane da tutto.'],
+  ['uluru', 'Uluru', 131.036, -25.344, 'monte', 1, 'm', 'La roccia sacra degli Anangu: sale 348 metri sopra il deserto.'],
+  ['nanmadol', 'Nan Madol', 158.335, 6.844, 'pietre', 2, 'm', 'Una città su un centinaio di isolotti artificiali, fatta di colonne di basalto.'],
+  ['tortuga', 'Tortuga', -72.79, 20.04, 'teschio', 1, 'p', 'La tana dei bucanieri nel Seicento, appena a nord di Haiti.'],
+  ['portroyal', 'Port Royal', -76.842, 17.937, 'teschio', 3, 'p', 'La chiamavano la città più malvagia del mondo. Nel 1692 un terremoto ne fece sprofondare gran parte in mare.'],
+  ['nassau', 'Nassau', -77.343, 25.06, 'teschio', 2, 'p', 'Fino al 1718 fu la repubblica dei pirati: ci passarono Barbanera, Charles Vane e Calico Jack.'],
+  ['ocracoke', 'Ocracoke', -75.98, 35.11, 'teschio', 2, 'p', 'Qui, il 22 novembre 1718, Barbanera fu ucciso in battaglia.'],
+  ['portobelo', 'Portobelo', -79.655, 9.554, 'forziere', 2, 'p', 'Da qui partiva per la Spagna l\'argento del Perù. Henry Morgan la saccheggiò nel 1668.'],
+  ['cocco', 'Isola del Cocco', -87.06, 5.53, 'forziere', 1, 'p', 'Si racconta che vi sia sepolto il tesoro di Lima. Centinaia di spedizioni, nessun forziere.'],
+  ['crusoe', 'Isola di Robinson', -78.85, -33.64, 'forziere', 1, 'p', 'Il marinaio Alexander Selkirk visse qui da solo dal 1704 al 1709: la sua storia ispirò Robinson Crusoe.'],
+  ['santamaria', 'Isola di Sainte-Marie', 49.88, -16.9, 'teschio', 1, 'p', 'Il rifugio dei pirati dell\'oceano Indiano, davanti al Madagascar. C\'è ancora il loro cimitero.'],
+  ['algeri', 'Algeri', 3.06, 36.785, 'teschio', 2, 'p', 'La capitale dei corsari barbareschi. Miguel de Cervantes ci restò prigioniero cinque anni.'],
+  ['saintmalo', 'Saint-Malo', -2.026, 48.649, 'ancora', 3, 'p', 'La città dei corsari del re di Francia, come Duguay-Trouin e Surcouf.'],
+  ['canton', 'Fiume delle Perle', 113.6, 22.3, 'teschio', 1, 'p', 'Il regno di Zheng Yi Sao, la donna che ai primi dell\'Ottocento comandava centinaia di giunche pirata.'],
+  ['horn', 'Capo Horn', -67.27, -55.98, 'ancora', 1, 'p', 'Il passaggio più temuto dai velieri: vento contrario, onde enormi, ghiaccio.'],
+  ['speranza', 'Capo di Buona Speranza', 18.47, -34.357, 'ancora', 1, 'p', 'Bartolomeo Dias lo doppiò nel 1488. Al largo, dicono, naviga ancora l\'Olandese Volante.'],
+  ['zanzibar', 'Zanzibar', 39.19, -6.163, 'ancora', 2, 'p', 'L\'isola dei sultani e dei chiodi di garofano, al centro dei commerci dell\'oceano Indiano.'],
+  ['atlantide', 'Atlantide', -25.5, 34.5, 'stella', 1, 'l', 'Platone la mise oltre le Colonne d\'Ercole e la fece sprofondare in un giorno e una notte.'],
+  ['eldorado', 'El Dorado', -73.775, 4.977, 'stella', 1, 'l', 'Il capo dei Muisca si copriva di polvere d\'oro e si tuffava in questo lago. Gli spagnoli cercarono quell\'oro per secoli.'],
+  ['bermuda', 'Triangolo delle Bermude', -69, 28.5, 'stella', 3, 'l', 'Tra la Florida, Bermuda e Porto Rico. Le sparizioni sono famose, le statistiche non danno ragione al mito.'],
+  ['thule', 'Ultima Thule', -18.5, 64.9, 'stella', 1, 'l', 'Per i Greci era la terra più a nord di tutte. Forse l\'Islanda, forse la Norvegia.'],
+  ['ness', 'Loch Ness', -4.45, 57.32, 'stella', 3, 'l', 'Il mostro più timido d\'Europa. La sua foto più famosa, del 1934, era un falso.'],
+  ['shambhala', 'Shambhala', 84, 32.5, 'stella', 1, 'l', 'Il regno di pace nascosto tra le montagne del Tibet. Nessuna mappa dice dov\'è.'],
+].map(([id, nome, lon, lat, segno, imp, g, testo], i) => ({ id, nome, lon, lat, segno, imp, g, testo, n: i + 1 }));
+
+// figura: [immagine, nome, lon, lat, larghezza (unità della mappa), specchiata, testo, opacità]
+export const MOSTRI = [
+  ['serpente', 'Serpente di mare', -38, 46, 66, 0, 'Nel 1539 Olao Magno lo disegnò al largo della Norvegia mentre stritola una nave. Per i marinai non era una decorazione: era un avviso.'],
+  ['kraken', 'Kraken', -6, 68.5, 40, 0, 'Grande come un\'isola, giuravano i pescatori norvegesi. Dietro la leggenda c\'è il calamaro gigante.'],
+  ['balena', 'Capodoglio', -160, 36, 72, 0, 'Nelle carte antiche gli mettevano zanne e camini d\'acqua. Per spaventarlo i marinai gettavano barili in mare e suonavano la tromba.'],
+  ['balena', 'Leviatano', 76, -42, 70, 1, 'Il mostro marino della Bibbia, che nessun amo può tirare su.'],
+  ['narvalo', 'Narvalo', 46, 74.5, 40, 0, 'Il suo dente a spirale si vendeva nelle corti d\'Europa come corno di unicorno.'],
+  ['gorgo', 'Maelström', 9.6, 69.2, 15, 0, 'Alle Lofoten c\'è davvero una delle correnti di marea più forti del mondo. Jules Verne ci fece sparire il Nautilus.'],
+  ['galeone', 'Galeone spagnolo', -36, 19, 50, 1, 'Portava in Europa l\'oro e l\'argento delle Americhe: la preda che ogni pirata sognava.'],
+  ['pirata', 'Nave pirata', -59, 30, 36, 0, 'La Queen Anne\'s Revenge di Barbanera aveva una quarantina di cannoni. Il relitto è stato ritrovato nel 1996.'],
+  ['giunca', 'Giunca', 140, 19, 42, 1, 'Vele a stecche e scafo a compartimenti stagni. Con navi così la flotta di Zheng He arrivò fino all\'Africa.'],
+  ['drakkar', 'Drakkar', -37, 60, 32, 1, 'Leggero, con poco pescaggio: attraversava l\'oceano e risaliva i fiumi.'],
+  ['pirata', 'Olandese Volante', -2, -41, 52, 1, 'Condannato a navigare per sempre senza toccare terra. Chi lo incontra, dicono, non torna a casa.', 0.55],
+  ['galeone', 'La flotta di Magellano', -150, 7, 24, 1, 'Cinque navi partirono da Siviglia nel 1519. Ne tornò una sola, la Victoria, dopo il primo giro del mondo.'],
+].map(([fig, nome, lon, lat, w, sp, testo, al]) => ({ fig, nome, lon, lat, w, specchio: !!sp, testo, al: al || 1 }));
+// le altre navi della flotta, più piccole
+export const FLOTTA = [[-161, 11, 15], [-139, 11.5, 14], [-157, 1, 17], [-141, 1, 15]];
+export const ROSE = [[-113, -36, 104], [62, -7, 0]];
+
+// rotta: [nome, anni, testo, punti [lon, lat]…]
+export const ROTTE = [
+  ['Leif Erikson', 'verso il 1000', 'Dalla Groenlandia alla terra che chiamò Vinland.', [[-45.5, 61.1], [-53, 65.5], [-63, 66.5], [-61, 57], [-55.5, 51.6]]],
+  ['Marco Polo', '1271-1295', 'Ventiquattro anni tra andata, corte del Gran Khan e ritorno.', [[12.34, 45.43], [35.1, 32.9], [46.3, 38.1], [56.3, 27.1], [66.9, 36.76], [76, 39.47], [94.7, 40.1], [116.18, 42.36], [116.4, 39.9], [120.2, 30.3], [118.6, 24.9], [109, 13], [98, 4], [80.2, 7], [74.5, 14], [56.4, 27], [39.7, 41], [28.98, 41], [12.34, 45.43]]],
+  ['Ibn Battuta', '1325-1354', 'Il viaggiatore più instancabile del Medioevo: circa 117.000 chilometri.', [[-5.8, 35.77], [31.25, 30.05], [39.83, 21.42], [44.4, 33.3], [45.34, 2.04], [39.5, -8.96], [54.1, 17], [28.98, 41], [48, 46.3], [66.97, 39.65], [77.2, 28.6], [73.5, 4.2], [97, 5], [118.6, 24.9], [97, 5], [58, 23.6], [35.2, 31.8], [-5, 34.03], [-3, 16.77], [-5, 34.03]]],
+  ['Zheng He', '1405-1433', 'Sette spedizioni con navi enormi, dalla Cina fino all\'Africa.', [[118.8, 32.06], [118.6, 24.9], [109.2, 13.8], [112.7, -7.2], [102.25, 2.2], [80.2, 6.05], [75.8, 11.25], [56.4, 27], [45, 12.8], [40.1, -3.2]]],
+  ['Cristoforo Colombo', '1492-1493', 'Cercava l\'Asia, trovò i Caraibi. Tornò convinto di aver visto le Indie.', [[-6.9, 37.2], [-17.1, 28.1], [-45, 27.5], [-74.5, 24], [-76, 21], [-71, 19.9], [-45, 34], [-25.1, 36.97], [-9.14, 38.7], [-6.9, 37.2]]],
+  ['Vasco da Gama', '1497-1499', 'La prima rotta via mare dall\'Europa all\'India, intorno all\'Africa.', [[-9.14, 38.7], [-23.5, 15], [-18, -18], [18, -33], [20, -36], [40.7, -15], [40.1, -3.2], [58, 6], [75.8, 11.25]]],
+  ['Magellano ed Elcano', '1519-1522', 'Il primo giro del mondo. Partirono in circa 240, tornarono in 18.', [[-6.35, 36.78], [-16.5, 28.3], [-43.2, -23], [-67.7, -49.3], [-71, -53.5], [-85, -38], [-140, -12], [144.8, 13.4], [124, 10.3], [127.4, 0.7], [115, -14], [70, -36], [18.4, -37], [-20, 0], [-23.5, 15], [-6.35, 36.78]]],
+  ['Francis Drake', '1577-1580', 'Corsaro della regina: saccheggiò il Pacifico e tornò con la stiva piena.', [[-4.14, 50.37], [-24, 15], [-57, -35], [-71, -53.5], [-71.6, -33], [-77.2, -12], [-123, 38], [-170, 15], [127.4, 0.8], [109, -9], [60, -30], [18.4, -36], [-13.2, 8.5], [-4.14, 50.37]]],
+  ['Barbanera', '1718', 'L\'ultimo anno: il blocco di Charleston, il naufragio, l\'agguato a Ocracoke.', [[-77.34, 25.06], [-79.9, 32.7], [-76.67, 34.68], [-76.8, 35.47], [-75.98, 35.11]]],
+].map(([nome, anni, testo, punti]) => ({ nome, anni, testo, punti }));

@@ -1,16 +1,19 @@
-/* Gratta & Viaggia: funziona anche offline. I dati (GitHub) e la ricerca non passano mai dalla cache. */
-const CACHE = 'gev-v15';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'vendor.js', 'webm.js', 'world.js', 'paesi.js', 'dettagli.json', 'bandiere.woff2', 'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim()));
+/* Gratta & Viaggia: funziona anche senza rete. Google e la ricerca dei posti non passano mai dalla cache. */
+const CACHE = 'gev-v17';
+const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'marchio.svg', 'icon-192.png',
+  ...['app', 'base', 'geo', 'motore', 'dettagli', 'scene', 'metalli', 'dati', 'nomi', 'fogli', 'icone', 'vista', 'schede', 'viaggi', 'grattata', 'ricordi', 'altro', 'drive', 'config', 'foto', 'link', 'riepilogo', 'cronologia', 'cornice', 'poster', 'tela', 'video', 'da-github', 'vedute', 'stili', 'satellite', 'globo', 'antica', 'leggende', 'retro', 'lingua', 'en', 'en-leggende'].map((n) => `js/${n}.js`),
+  'dati/mondo.json', 'dati/paesi.json', 'dati/dettagli.json', 'caratteri/onest.woff2', 'caratteri/onest-ext.woff2', 'caratteri/unbounded.woff2', 'caratteri/bandiere.woff2'];
+// La versione nuova si installa in silenzio e parte quando chi usa l'app tocca «Aggiorna» (o alla prossima apertura),
+// così i pezzi di due versioni non si mescolano mai.
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+    .then(() => caches.keys()).then((k) => (k.some((n) => /^gev-v\d$|^gev-v1[0-6]$/.test(n)) ? self.skipWaiting() : null))); // dalla prima versione si passa subito
 });
+self.addEventListener('message', (e) => { if (e.data === 'aggiorna') self.skipWaiting(); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith('gev-') && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  // prima la rete (così gli aggiornamenti arrivano subito), la cache se sei offline
-  e.respondWith(fetch(e.request).then((r) => {
-    if (r.ok) { const copia = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copia)); }
-    return r;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html'))));
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
+  const chiave = e.request.mode === 'navigate' && !u.pathname.endsWith('privacy.html') ? 'index.html' : e.request;
+  e.respondWith(caches.open(CACHE).then((c) => c.match(chiave, { ignoreSearch: true }).then((r) => r || fetch(e.request).then((n) => { if (n.ok && n.status === 200) c.put(e.request, n.clone()).catch(() => {}); return n; }))));
 });

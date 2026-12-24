@@ -1,0 +1,62 @@
+// Altro: account, poster, video, preferenze, dati.
+import { tx, LINGUA, cambiaLingua } from './lingua.js';
+import { scarica, oggi, plurale, leggiLS, scriviLS } from './base.js';
+import { h, metti, bottone, apriFoglio, chiudiTutti, avviso, conferma } from './fogli.js';
+import { icona } from './icone.js';
+import { dati, cfg, coda, cambia, cambiaAnnullabile, normalizza, azzera, mettiCfg, haDati } from './dati.js';
+import { info, chiaviPaesi } from './geo.js';
+import { configurato, collegato, stato, entra, esci, sincronizzaConTocco, sincronizza, caricaGoogle } from './drive.js';
+import { preferenze, mettiPreferenza, vibra } from './grattata.js';
+import { svuotaFoto, mandaFoto } from './foto.js';
+import { mandaMappa } from './viaggi.js';
+
+export const SFONDI = { nero: ['Nero', '#060607'], blu: ['Blu notte', '#071020'], grafite: ['Grafite', '#141619'] };
+export function applicaSfondo(n) { if (!SFONDI[n]) n = 'nero'; document.documentElement.dataset.sfondo = n; document.querySelector('meta[name="theme-color"]').content = SFONDI[n][1]; return n; }
+export const sfondoScelto = () => { const s = leggiLS('gev.sfondo2', null); if (s) return s; try { return localStorage.getItem('gev.sfondo') || 'nero'; } catch (e) { return 'nero'; } };
+const carica = (p, fn) => import(p).then(fn).catch(() => avviso('Non riesco a caricare questa parte: controlla la connessione'));
+const G = () => { const s = document.createElement('span'); s.innerHTML = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.500c3.500 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.500c0-1.600-.2-3.100-.4-4.500H24v9h12.900c-.6 3-2.200 5.500-4.800 7.200l7.700 6C44.400 38 47 31.900 47 24.500z"/><path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 0 1 0-9.200l-8-6.200a24 24 0 0 0 0 21.600z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.400-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>'; s.style.display = 'inline-flex'; return s; };
+export function bottoneGoogle(dopo) {
+  caricaGoogle().catch(() => {}); // pronta prima del tocco: Safari apre la finestra solo se non si aspetta
+  const b = h('button.primario', { type: 'button', style: 'background:#fff;color:#1f1f1f;width:100%', onclick: async () => {
+    b.disabled = true;
+    try { const ok = await entra(); avviso(ok ? 'Collegato: i tuoi viaggi sono nel tuo Drive' : 'Collegato. Salvo appena possibile.'); mandaFoto(); if (dopo) dopo(); }
+    catch (e) { avviso(e.message, { ms: 6000 }); }
+    b.disabled = false;
+  } }, G(), 'Entra con Google');
+  return b;
+}
+function sezioneAccount(f) {
+  if (!collegato()) return h('section.sezione', { style: 'margin-top:0' }, h('p.testo', cfg && cfg.daGithub ? 'I viaggi che stavano su GitHub sono su questo dispositivo. Entra con Google per tenerli nel tuo Drive.' : 'I viaggi sono solo su questo dispositivo. Entra con Google per ritrovarli ovunque: vanno in una cartella del tuo Drive e l\'app non vede nient\'altro.'),
+    configurato() ? bottoneGoogle(() => f.ridisegna()) : h('p.piccolo-testo', 'L\'accesso con Google non è ancora attivo su questo sito.'));
+  return h('section.sezione', { style: 'margin-top:0' }, h('div.voce', { style: 'padding:0' }, cfg.foto ? h('img', { src: cfg.foto, alt: '', width: 48, height: 48, referrerPolicy: 'no-referrer', style: 'border-radius:50%' }) : h('span.segno', icona('persona')), h('span.testi', h('b', cfg.nome || 'Il tuo account'), h('small', cfg.email || ''))),
+    h('p.piccolo-testo', { style: 'margin-top:8px', role: 'status' }, stato.t), h('div.righe-bottoni', bottone(stato.s === 'accesso' ? '.primario' : '.secondario', 'nuvola', coda.length ? 'Salva su Drive' : 'Aggiorna da Drive', async () => { if (await sincronizzaConTocco()) { avviso('Tutto salvato nel tuo Drive'); mandaFoto(); } })));
+}
+const interruttore = (t, v, fai) => h('label.interruttore', h('span', t), h('input', { type: 'checkbox', checked: v, onchange: (e) => fai(e.target.checked) }));
+export function apriAltro() {
+  apriFoglio({ nome: 'altro', titolo: 'Altro', corpo: (c, f) => {
+    const riga = (ico, t, s, fai) => h('button.voce', { type: 'button', onclick: fai }, h('span.segno', icona(ico)), h('span.testi', h('b', t), s ? h('small', s) : null), icona('avanti', 18));
+    const casa = h('select', { onchange: (e) => cambia({ t: 'casa', k: e.target.value }) }, h('option', { value: '' }, 'Non lo dico'), chiaviPaesi.map((k) => h('option', { value: k }, info(k).n))); casa.value = dati.casa;
+    const lin = h('select', { onchange: (e) => cambiaLingua(e.target.value) }, h('option', { value: 'it' }, 'Italiano'), h('option', { value: 'en' }, 'English')); lin.value = LINGUA;
+    const sf = h('select', { onchange: (e) => { scriviLS('gev.sfondo2', applicaSfondo(e.target.value)); } }, Object.entries(SFONDI).map(([k, [n]]) => h('option', { value: k }, n))); sf.value = sfondoScelto();
+    const imp = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
+      const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+      let d; try { const j = JSON.parse(await file.text()); if (!j || typeof j !== 'object' || !j.paesi) throw new Error('no'); d = normalizza(j); } catch (er) { avviso('Questo file non è una copia dei tuoi viaggi'); return; }
+      const cosa = `${plurale(Object.keys(d.paesi).length, 'paese', 'paesi')} e ${plurale(d.posti.length, 'posto', 'posti')}`;
+      if (haDati() && !await conferma({ titolo: 'Ripristinare la copia?', testo: tx`La copia contiene ${cosa} e prende il posto di quello che c'è adesso.`, si: 'Ripristina', pericolo: true })) return;
+      const an = cambiaAnnullabile({ t: 'tutto', dati: d }); avviso(tx`Ripristinati ${cosa}`, { azione: 'Annulla', fai: an });
+    } });
+    metti(c, [sezioneAccount(f),
+      h('section.sezione', h('h3', 'Da stampare e condividere'), h('div.lista', riga('quadro', 'Poster', 'Stampa, quadro o cornice Frameo', () => carica('./poster.js', (m) => m.apriPoster())), riga('video', 'Video della mappa', 'Il giro dei tuoi viaggi, per la cornice', () => carica('./video.js', (m) => m.apriVideoGiro())), riga('condividi', 'Manda la mia mappa', 'Per confrontarla con quella di un amico', mandaMappa), riga('mondo', 'Modalità cornice', 'La mappa gira da sola a tutto schermo', () => { location.hash = 'cornice'; location.reload(); }))),
+      h('section.sezione', h('h3', 'Aggiungi in blocco'), h('div.lista', riga('cronologia', 'Dalla cronologia di Google Maps', 'Trova i paesi dove sei già stato', () => carica('./cronologia.js', (m) => m.apriCronologia())))),
+      h('section.sezione', h('h3', 'Preferenze'), h('label.campo', h('span', 'Il tuo nome, per poster e viaggi condivisi'), h('input', { type: 'text', maxlength: 30, value: dati.nome, onchange: (e) => { if (e.target.value.trim() !== dati.nome) cambia({ t: 'nome', nome: e.target.value.trim() }); } })), h('label.campo', h('span', 'Dove vivi: non si ossida mai'), casa), h('label.campo', h('span', 'Sfondo'), sf), h('label.campo', h('span', 'Lingua'), lin),
+        h('div', { style: 'margin-top:10px' }, interruttore('Suono mentre gratti', preferenze.suono, (v) => mettiPreferenza('suono', v)), navigator.vibrate ? interruttore('Vibrazione', preferenze.vibra, (v) => { mettiPreferenza('vibra', v); vibra(30); }) : null, interruttore('Proponi i posti nuovi quando apro l\'app', leggiLS('gev.posizione', false), (v) => { scriviLS('gev.posizione', v); if (v) import('./cronologia.js').then((m) => m.controllaPosizione(true)).catch(() => {}); }))),
+      h('section.sezione', h('h3', 'I tuoi dati'), imp, h('div.lista', riga('scarica', 'Scarica una copia', 'Un file con paesi, viaggi e posti', () => scarica(new File([JSON.stringify(dati, null, 1)], `gratta-e-viaggia-${oggi()}.json`, { type: 'application/json' }))), riga('copia', 'Ripristina da una copia', '', () => imp.click())),
+        collegato() ? bottone('.testuale.pericolo', null, 'Esci da questo dispositivo', async () => {
+          if (coda.length) await sincronizza();
+          if (!await conferma({ titolo: 'Uscire?', testo: coda.length ? tx`${plurale(coda.length, 'modifica non è ancora salvata', 'modifiche non sono ancora salvate')} su Drive e ${coda.length === 1 ? 'andrà persa' : 'andranno perse'}.` : 'I viaggi restano nel tuo Drive e spariscono da questo dispositivo.', si: 'Esci', pericolo: true })) return;
+          esci(); await svuotaFoto(); azzera(); chiudiTutti(); mettiCfg({ modo: 'locale' });
+        }) : null),
+      h('p.piccolo-testo', { style: 'margin-top:26px' }, h('a', { href: 'privacy.html' }, 'Privacy: dove finiscono i tuoi dati')),
+      h('p.piccolo-testo', { style: 'margin-top:10px' }, 'Confini, fiumi e strade: Natural Earth. Ricerca dei posti: OpenStreetMap. Bandiere: Twemoji. Foto della Terra e rilievi: NASA. Carattere della carta antica: IM Fell English, di Igino Marini.')]);
+  } });
+}

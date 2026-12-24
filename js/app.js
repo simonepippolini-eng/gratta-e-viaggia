@@ -1,0 +1,113 @@
+// Avvio dell'app e comandi principali.
+import { dico, tx, preparaLingua, LINGUA, cambiaLingua } from './lingua.js';
+import { $, ascolta, avvisa, oggi, plurale, leggiLS, scriviLS } from './base.js';
+import { h, metti, apriFoglio, chiudiFoglio, chiudiTutti, avviso, alCambioFogli, nomeFoglio, bottone, foglioAperto } from './fogli.js';
+import { icona } from './icone.js';
+import { caricaMondo, daAlpha2, info } from './geo.js';
+import { scordaLarghezze } from './dettagli.js';
+import { apriDati, dati, cfg, mettiCfg, statistiche, visto, haDati } from './dati.js';
+import { METALLI, css } from './metalli.js';
+import { avviaVista, ilGlobo, mappa, mondoS, centra, margini, entraPaese, rinfrescaVista, casa, zoom, toccata } from './vista.js';
+import { apriVedute, avviaVedute, scelta } from './vedute.js';
+import { apriPaese, apriRegione, schedaPosto, apriCerca, apriLegenda, dopoPaese } from './schede.js';
+import { apriGrattata } from './grattata.js';
+import { apriViaggi, prossimoViaggio, tra, nomeTra, apriViaggio, viaggioRicevuto, mappaRicevuta, viaggioInCorso, toccoConfronto } from './viaggi.js';
+import { apriRicordi, controllaTraguardi, unAnnoFa } from './ricordi.js';
+import { apriAltro, applicaSfondo, sfondoScelto, bottoneGoogle } from './altro.js';
+import { avviaDrive, daSalvare, stato, sincronizzaConTocco, collegato, configurato, serveTocco } from './drive.js';
+import { mandaFoto } from './foto.js';
+import { leggiHash } from './link.js';
+
+const CORNICE = location.hash === '#cornice';
+applicaSfondo(sfondoScelto());
+
+function comandi() {
+  const v = (id, ico, t, fai) => h(`button#b-${id}`, { type: 'button', onclick: fai }, icona(ico, 24), h('span', t));
+  metti($('barra'), [v('mappa', 'mappa', 'Mappa', () => { chiudiTutti(); if (!nomeFoglio()) centra(); }), v('viaggi', 'viaggi', 'Viaggi', apriViaggi), h('button#moneta', { type: 'button', 'aria-label': 'Gratta un paese o aggiungi un posto', onclick: () => apriCerca() }, icona('piu', 34)), v('ricordi', 'ricordi', 'Ricordi', apriRicordi), v('altro', 'altro', 'Altro', apriAltro)]);
+  $('cerca').addEventListener('click', () => apriCerca());
+  $('conto').addEventListener('click', () => { if (collegato() && (stato.s === 'accesso' || stato.s === 'errore' || stato.s === 'offline')) { avviso(stato.t); sincronizzaConTocco().then((ok) => { if (ok) { avviso('Tutto salvato nel tuo Drive'); mandaFoto(); } }); } else apriAltro(); });
+  metti($('lato'), [h('button#legenda', { type: 'button', 'aria-label': 'Cosa vogliono dire i metalli', onclick: apriLegenda }, METALLI.map((_, i) => h('i', { style: `background:${css({ liv: i, oss: 0 })}` }))),
+    h('button#retro.tondo', { type: 'button', 'aria-label': 'Gira la mappa: legenda e luoghi', hidden: true, onclick: () => leggenda((m) => m.apriRetro()) }, icona('gira')), h('button#vedute.tondo', { type: 'button', 'aria-label': 'Cambia vista: stile e globo', onclick: apriVedute }, icona('strati')),
+    h('button.tondo.solo-mouse', { type: 'button', 'aria-label': 'Ingrandisci', onclick: () => zoom(1.8) }, icona('piu')), h('button.tondo.solo-mouse', { type: 'button', 'aria-label': 'Rimpicciolisci', onclick: () => zoom(1 / 1.8) }, icona('meno')),
+    h('button#centra.tondo', { type: 'button', 'aria-label': 'I miei viaggi', onclick: centra }, icona('casa'))]);
+}
+function mostraConto() {
+  const b = $('conto'), iniziale = ((cfg && cfg.nome) || dati.nome || '').trim();
+  b.dataset.stato = stato.s; b.title = dico(stato.t); b.setAttribute('aria-label', dico('Salvataggio: ') + dico(stato.t));
+  b.replaceChildren(cfg && cfg.foto ? h('img', { src: cfg.foto, alt: '', referrerPolicy: 'no-referrer' }) : iniziale ? [...iniziale][0].toUpperCase() : icona(collegato() ? 'nuvola' : 'persona'));
+}
+const leggenda = (fn) => import('./retro.js').then(fn).catch(() => avviso('Non riesco a caricare questa parte: controlla la connessione'));
+// la carta antica ha la legenda sul retro
+const perStile = () => { const p = scelta().stile === 'antica'; $('retro').hidden = !p; $('legenda').hidden = p; };
+let nascosto = leggiLS('gev.ricordo-visto', '');
+function pillole() {
+  const s = statistiche(), l = [], pr = prossimoViaggio(), corso = viaggioInCorso(), ieri = unAnnoFa();
+  const quiCasa = LINGUA === 'en' ? daAlpha2((navigator.language || '').split('-')[1]) || '826' : '380';
+  if (!s.paesi) l.push(h('button.pillola.calda', { type: 'button', onclick: () => apriGrattata({ k: quiCasa }, { dopo: dopoPaese }) }, LINGUA === 'en' ? `Start at home: ${info(quiCasa).n}` : 'Inizia da casa: gratta l\'Italia'));
+  if (corso) l.push(h('button.pillola.calda', { type: 'button', onclick: () => apriViaggio(corso.id) }, icona('viaggi', 18), corso.nome));
+  else if (pr && tra(pr.d.dal) <= 120) l.push(h('button.pillola.calda', { type: 'button', onclick: () => apriViaggio(pr.v.id) }, `${pr.v.nome} ${nomeTra(tra(pr.d.dal))}`));
+  if (ieri && nascosto !== oggi()) l.push(h('button.pillola', { type: 'button', onclick: () => { nascosto = oggi(); scriviLS('gev.ricordo-visto', nascosto); ieri.apri(); pillole(); } }, icona('cronologia', 18), h('span', `${ieri.quando}: `, h('b', ieri.cosa))));
+  if (s.paesi) l.push(h('button.pillola', { type: 'button', onclick: apriRicordi }, h('span', h('b', plurale(s.paesi, 'paese', 'paesi')), tx` su ${mondoS ? mondoS.paesi.size : 240}`)));
+  $('pillole').replaceChildren(...l);
+}
+function benvenuto() {
+  apriFoglio({ nome: 'benvenuto', titolo: 'Il tuo mondo, da grattare', vivo: false, alChiudere: () => { if (!cfg) mettiCfg({ modo: 'locale' }); }, corpo: (c, f) => metti(c, [
+    h('p.testo', 'Il mondo è coperto d\'oro. Gratta i paesi che hai visitato, segna i posti e con chi c\'eri: ogni ritorno rende il metallo più prezioso.'),
+    configurato() ? h('div', bottoneGoogle(() => chiudiFoglio(f)), h('p.piccolo-testo', { style: 'margin-top:10px' }, 'I viaggi vanno in una cartella del tuo Google Drive. L\'app vede solo i file che crea lei.', ' ', h('a', { href: 'privacy.html' }, 'Privacy'))) : null,
+    h('div.righe-bottoni', h('button' + (configurato() ? '.secondario' : '.primario'), { type: 'button', onclick: () => { mettiCfg({ modo: 'locale' }); chiudiFoglio(f); } }, configurato() ? 'Provalo senza account' : 'Inizia'),
+      h('button.testuale', { type: 'button', lang: LINGUA === 'en' ? 'it' : 'en', onclick: () => cambiaLingua(LINGUA === 'en' ? 'it' : 'en') }, LINGUA === 'en' ? 'Italiano' : 'English')),
+  ]) });
+}
+async function daLink() {
+  if (!/^#(viaggio|mappa)=/.test(location.hash)) return false;
+  const hash = location.hash;
+  history.replaceState(history.state, '', location.pathname + location.search);
+  try { const q = await leggiHash(hash); if (!cfg) mettiCfg({ modo: 'locale' }); chiudiTutti(); if (q.tipo === 'viaggio') viaggioRicevuto(q.x); else mappaRicevuta(q.x); return true; }
+  catch (e) { avviso(e.message === 'browser' ? 'Questo browser è troppo vecchio per aprire il link: aggiornalo.' : 'Il link è incompleto: fattelo mandare di nuovo.', { ms: 6000 }); return false; }
+}
+
+async function avvia() {
+  // la pagina non si ingrandisce mai: lo zoom è solo della mappa
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+  document.addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+  await preparaLingua();
+  try { await caricaMondo(); } catch (e) { $('avvio-testo').replaceChildren('Non riesco a scaricare la mappa. Controlla la connessione. ', h('button.secondario', { type: 'button', style: 'margin-top:16px', onclick: () => location.reload() }, 'Riprova')); return; }
+  apriDati();
+  comandi(); mostraConto();
+  avviaVista({
+    paese: async (k) => { if (!visto(k)) { apriGrattata({ k }, { dopo: dopoPaese }); return; } if (!await entraPaese(k)) apriPaese(k); },
+    regione: apriRegione, posto: (p) => schedaPosto(p.id), scheda: apriPaese, confronto: toccoConfronto, leggenda: (q) => leggenda((m) => m.apriLeggenda(q)),
+  });
+  pillole(); perStile();
+  await Promise.race([avviaVedute(), new Promise((ok) => setTimeout(ok, 5000))]);
+  $('avvio').classList.add('via'); setTimeout(() => $('avvio').remove(), 500);
+  if (document.fonts) document.fonts.load('600 11px Onest').then(() => { scordaLarghezze(); mondoS.vers = -1; mappa.rinfresca(); }).catch(() => {});
+  let primo = true;
+  ascolta('dati', () => { rinfrescaVista(); pillole(); mostraConto(); const f = foglioAperto(); if (f && f.vivo !== false) f.ridisegna(); controllaTraguardi(primo); primo = false; });
+  ascolta('veduta', perStile);
+  ascolta('da-salvare', daSalvare);
+  ascolta('stato', () => { mostraConto(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
+  ascolta('sincronizzato', () => { mandaFoto(); if (!toccata() && !foglioAperto()) casa(); });
+  ascolta('memoria-piena', () => avviso('Il dispositivo non ha più spazio per i dati del sito: libera memoria o collega Google.', { ms: 8000 }));
+  alCambioFogli((f) => { margini(); const n = f ? f.nome : ''; for (const id of ['mappa', 'viaggi', 'ricordi', 'altro']) $('b-' + id).setAttribute('aria-current', String((n || 'mappa') === id)); });
+  $('b-mappa').setAttribute('aria-current', 'true');
+  controllaTraguardi(true); primo = false;
+  if (cfg && cfg.modo === 'github') import('./da-github.js').then((m) => m.lasciaGithub()).then((ok) => { if (ok) { mostraConto(); if (configurato()) avviso('Ora i viaggi vanno nel tuo Google Drive', { azione: 'Collega', fai: apriAltro, ms: 12000 }); } }).catch(() => {});
+  avviaDrive();
+  if (CORNICE) { import('./cornice.js').then((m) => m.avviaCornice()); return; }
+  window.addEventListener('hashchange', () => { if (location.hash === '#cornice') location.reload(); else daLink(); });
+  const link = await daLink();
+  if (!link && !cfg && !haDati()) benvenuto(); else if (!cfg) mettiCfg({ modo: 'locale' });
+  if (leggiLS('gev.posizione', false) && !link) setTimeout(() => import('./cronologia.js').then((m) => m.controllaPosizione()).catch(() => {}), 2500);
+  if ('serviceWorker' in navigator && location.protocol === 'https:') registraSw();
+}
+function registraSw() {
+  let chiesto = false;
+  const proponi = (r) => { if (r.waiting && navigator.serviceWorker.controller) avviso('C\'è una versione nuova', { azione: 'Aggiorna', fai: () => { chiesto = true; r.waiting.postMessage('aggiorna'); }, ms: 15000 }); };
+  navigator.serviceWorker.register('sw.js').then((r) => { proponi(r); r.addEventListener('updatefound', () => { const n = r.installing; if (n) n.addEventListener('statechange', () => { if (n.state === 'installed') proponi(r); }); }); }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (chiesto) location.reload(); });
+}
+avvia();
+// Attrezzi per le prove automatiche
+window.__gev = { get mappa() { return mappa; }, get globo() { return ilGlobo(); }, get mondo() { return mondoS; }, get dati() { return dati; }, get stato() { return stato; }, get cfg() { return cfg; }, foglio: foglioAperto, avvisa, serveTocco, info, bottone };

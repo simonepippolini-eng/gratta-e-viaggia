@@ -2,387 +2,54 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://nominatim.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com https://gibs.earthdata.nasa.gov; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob: https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/ https://nominatim.openstreetmap.org https://api.github.com; frame-src https://accounts.google.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#060607">
+<meta name="description" content="La mappa del mondo da grattare, con i tuoi viaggi e chi c'era.">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Gratta &amp; Viaggia</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="marchio.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preload" href="caratteri/onest.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="dati/mondo.json" as="fetch" crossorigin>
+<link rel="preload" href="dati/paesi.json" as="fetch" crossorigin>
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/lingua.js">
+<link rel="modulepreload" href="js/base.js">
+<link rel="modulepreload" href="js/geo.js">
+<link rel="modulepreload" href="js/motore.js">
+<link rel="modulepreload" href="js/dettagli.js">
+<link rel="modulepreload" href="js/scene.js">
+<link rel="modulepreload" href="js/metalli.js">
+<link rel="modulepreload" href="js/dati.js">
+<link rel="modulepreload" href="js/fogli.js">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-
-<header class="top">
-  <div class="brand">
-    <img class="marchio" src="marchio.svg" alt="" width="36" height="36">
-    <div>
-      <div class="brand-name">Gratta <span>&amp;</span> Viaggia</div>
-      <div class="brand-sub" id="sync-stato">—</div>
-    </div>
-  </div>
-  <div class="stats" id="stats">
-    <div class="stat"><b id="st-paesi">0</b><span>paesi</span></div>
-    <div class="stat"><b id="st-mondo">0%</b><span>mondo</span></div>
-    <div class="stat"><b id="st-continenti">0/7</b><span>continenti</span></div>
-    <div class="stat"><b id="st-posti">0</b><span>posti</span></div>
-  </div>
-</header>
-
-<main id="mappa-wrap">
-  <div id="mappa-scena"><svg id="mappa" role="img" aria-label="Mappa del mondo da grattare"></svg></div>
-  <div class="hint" id="hint">Tocca un paese dorato per grattarlo</div>
-  <div class="zoom-btns">
-    <button class="tondo" id="zoom-piu" aria-label="Ingrandisci">+</button>
-    <button class="tondo" id="zoom-meno" aria-label="Rimpicciolisci">−</button>
-    <button class="tondo" id="zoom-reset" aria-label="I miei viaggi o tutto il mondo">⤢</button>
-  </div>
-  <div class="didascalia" id="didascalia" hidden></div>
-  <div class="legenda" id="legenda" hidden aria-label="Colori per numero di visite"></div>
-  <section class="sottomappa" id="sottomappa" hidden aria-labelledby="sm-titolo">
-    <div class="sm-testa">
-      <button class="tondo" id="sm-indietro" aria-label="Torna al mondo">←</button>
-      <div class="sm-tit"><h2 id="sm-titolo"></h2><small id="sm-sotto"></small></div>
-      <button class="tondo" id="sm-info" aria-label="Scheda del paese">ⓘ</button>
-    </div>
-    <div class="sm-corpo">
-      <div id="sm-scena"><svg id="mappa-paese" role="img" aria-label="Mappa delle regioni del paese"></svg></div>
-      <div class="zoom-btns">
-        <button class="tondo" id="sm-piu" aria-label="Ingrandisci">+</button>
-        <button class="tondo" id="sm-meno" aria-label="Rimpicciolisci">−</button>
-        <button class="tondo" id="sm-reset" aria-label="Tutto il paese">⤢</button>
-      </div>
-      <div class="legenda" id="sm-legenda" aria-label="Colori per numero di visite"></div>
-    </div>
-  </section>
-</main>
-
-<nav class="barra">
-  <button id="btn-gratta"><span class="ico">✦</span><span>Gratta</span></button>
-  <button id="btn-posto"><span class="ico">＋</span><span>Posto</span></button>
-  <button id="btn-diario"><span class="ico">☰</span><span>Diario</span></button>
-  <button id="btn-poster"><span class="ico">▣</span><span>Poster</span></button>
-  <button id="btn-impostazioni"><span class="ico">⚙</span><span>Altro</span></button>
-</nav>
-
-<!-- Fogli (pannelli) -->
-<div class="velo" id="velo" hidden></div>
-
-<section class="foglio" id="f-benvenuto" hidden aria-labelledby="t-benvenuto">
-  <div class="foglio-in">
-    <div class="hero-ico"><img src="marchio.svg" alt="" width="84" height="84"></div>
-    <h2 id="t-benvenuto">Il tuo mondo, da grattare</h2>
-    <p class="muted">Gratti i paesi che visiti e appunti i posti del cuore. I dati stanno nel tuo repository GitHub privato: senza la tua chiave nessuno li vede.</p>
-    <form id="form-collega" class="campi" autocomplete="off">
-      <label>Proprietario del repository<input id="cfg-owner" value="simonepippolini-eng" spellcheck="false" autocapitalize="off"></label>
-      <label>Repository dei dati (privato)<input id="cfg-repo" value="gratta-e-viaggia-dati" spellcheck="false" autocapitalize="off"></label>
-      <label>Chiave GitHub (token)<input id="cfg-token" type="password" placeholder="github_pat_…" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
-      <p class="piccolo">La chiave resta solo su questo dispositivo e serve per leggere e scrivere il file <code>viaggi.json</code>. <a href="#" id="link-guida-token">Come si crea?</a></p>
-      <div class="guida" id="guida-token" hidden>
-        <ol>
-          <li>Apri <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>.</li>
-          <li><b>Token name:</b> Gratta e Viaggia. <b>Expiration:</b> quella che preferisci (anche 1 anno).</li>
-          <li><b>Repository access:</b> «Only select repositories» e scegli <code>gratta-e-viaggia-dati</code>.</li>
-          <li><b>Permissions → Repository permissions → Contents:</b> «Read and write». Nient'altro.</li>
-          <li>Premi <b>Generate token</b>, copia la chiave e incollala qui sopra.</li>
-        </ol>
-      </div>
-      <p class="errore" id="err-collega" hidden></p>
-      <button class="primario" type="submit" id="btn-collega">Collega e apri la mappa</button>
-    </form>
-    <button class="link" id="btn-demo">Prova senza collegare (salva solo su questo dispositivo)</button>
-  </div>
-</section>
-
-<section class="foglio" id="f-regione" hidden aria-labelledby="t-regione">
-  <div class="foglio-in">
-    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
-    <p class="occhiello" id="r-paese"></p>
-    <h2 id="t-regione"><span id="r-nome"></span></h2>
-    <p class="muted" id="r-quando"></p>
-    <div class="volte-riga">
-      <i class="campione" id="r-campione"></i>
-      <span>Ci sei stato</span>
-      <button class="tondo" id="r-meno" aria-label="Una volta in meno">−</button>
-      <b id="r-volte">una volta</b>
-      <button class="tondo" id="r-piu" aria-label="Una volta in più">+</button>
-    </div>
-    <p class="metallo-riga" id="r-metallo"></p>
-    <label class="ultima-riga">Ultima visita <input type="date" id="r-ultima"></label>
-    <ul class="lista" id="r-posti"></ul>
-    <div class="riga-btn">
-      <button class="primario" id="r-aggiungi">Aggiungi un posto qui</button>
-      <button class="secondario" id="r-social">✦ Video da condividere</button>
-      <button class="secondario" id="r-scheda-paese">Tutto sul paese</button>
-      <button class="link pericolo" id="r-ricopri">Ricopri la regione</button>
-    </div>
-  </div>
-</section>
-<section class="foglio" id="f-gratta" hidden aria-labelledby="t-gratta">
-  <div class="foglio-in">
-    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
-    <p class="occhiello" id="g-occhiello">Gratta per scoprire</p>
-    <h2 id="t-gratta"><span id="g-bandiera"></span> <span id="g-nome"></span></h2>
-    <div class="carta" id="g-carta">
-      <canvas id="g-base"></canvas>
-      <canvas id="g-foil"></canvas>
-      <canvas id="g-fx"></canvas>
-    </div>
-    <div class="progresso"><div id="g-barra"></div></div>
-    <div class="riga-btn" id="g-azioni">
-      <button class="secondario" id="g-tutto">Gratta tutto</button>
-      <button class="link" data-chiudi>Non ora</button>
-    </div>
-    <form class="campi" id="g-form" hidden autocomplete="off">
-      <label>Quando ci sei stato<input type="date" id="g-data" required></label>
-      <label>Una nota (facoltativa)<input id="g-nota" maxlength="140" placeholder="Es. ponte dell'Immacolata"></label>
-      <div class="riga-btn">
-        <button class="primario" type="button" id="g-social">Salva e crea il video ✦</button>
-        <button class="secondario" type="submit">Salva e basta</button>
-      </div>
-    </form>
-  </div>
-</section>
-
-<section class="foglio" id="f-paese" hidden aria-labelledby="t-paese">
-  <div class="foglio-in">
-    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
-    <p class="occhiello" id="p-continente"></p>
-    <h2 id="t-paese"><span id="p-bandiera"></span> <span id="p-nome"></span></h2>
-    <p class="muted" id="p-quando"></p>
-    <div class="volte-riga">
-      <i class="campione" id="p-campione"></i>
-      <span>Ci sei stato</span>
-      <button class="tondo" id="p-meno" aria-label="Una volta in meno">−</button>
-      <b id="p-volte">una volta</b>
-      <button class="tondo" id="p-piu" aria-label="Una volta in più">+</button>
-    </div>
-    <p class="metallo-riga" id="p-metallo"></p>
-    <label class="ultima-riga">Ultima visita <input type="date" id="p-ultima"></label>
-    <div class="regioni-box" id="p-regioni" hidden>
-      <div class="regioni-testa"><span id="p-reg-conto"></span><div class="progresso"><div id="p-reg-barra"></div></div></div>
-      <div class="chips" id="p-reg-lista"></div>
-    </div>
-    <ul class="lista" id="p-posti"></ul>
-    <div class="riga-btn">
-      <button class="primario" id="p-aggiungi">Aggiungi un posto qui</button>
-      <button class="secondario" id="p-social">✦ Video da condividere</button>
-      <button class="link pericolo" id="p-ricopri">Ricopri il paese</button>
-    </div>
-  </div>
-</section>
-
-<section class="foglio" id="f-cerca-paese" hidden aria-labelledby="t-cerca-paese">
-  <div class="foglio-in">
-    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
-    <h2 id="t-cerca-paese">Quale paese gratti?</h2>
-    <input class="cerca" id="cp-q" placeholder="Cerca un paese…" autocomplete="off">
-    <ul class="lista scorre" id="cp-lista"></ul>
-  </div>
-</section>
-
-<section class="foglio" id="f-posto" hidden aria-labelledby="t-posto">
-  <div class="foglio-in">
-    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
-    <h2 id="t-posto">Aggiungi un posto</h2>
-    <div class="riga-cerca">
-      <input class="cerca" id="ps-q" placeholder="Città, monumento, indirizzo…" autocomplete="off">
-      <button class="secondario" id="ps-qui" title="Usa la mia posizione">📍 Qui</button>
-    </div>
-    <ul class="lista scorre" id="ps-risultati"></ul>
-    <button class="link" id="ps-salta" hidden>Salta, lo aggiungo dopo</button>
-    <form class="campi" id="ps-form" hidden autocomplete="off">
-      <div class="scelto" id="ps-scelto"></div>
-      <label>Nome<input id="ps-nome" maxlength="80" required></label>
-      <label>Data<input type="date" id="ps-data" required></label>
-      <label>Viaggio<input id="ps-viaggio" maxlength="60" placeholder="Es. Budapest, dicembre 2026" list="ps-viaggi"></label>
-      <datalist id="ps-viaggi"></datalist>
-      <label>Nota<textarea id="ps-nota" maxlength="500" rows="3" placeholder="Cosa ti è piaciuto, una foto da rifare…"></textarea></label>
-      <button class="primario" type="submit" id="ps-salva">Salva il posto</button>
-    </form>
-    <p class="piccolo muted">Ricerca con OpenStreetMap (Nominatim).</p>
-  </div>
-</section>
-
-<section class="foglio largo" id="f-diario" hidden aria-labelledby="t-diario">
-  <div class="foglio-in">
-    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
-    <h2 id="t-diario">Il tuo diario</h2>
-    <div class="schede">
-      <button class="scheda attiva" data-scheda="viaggi">Viaggi e posti</button>
-      <button class="scheda" data-scheda="paesi">Paesi grattati</button>
-    </div>
-    <div id="d-viaggi"></div>
-    <div id="d-paesi" hidden></div>
-  </div>
-</section>
-
-<section class="foglio" id="f-poster" hidden aria-labelledby="t-poster">
-  <div class="foglio-in">
-    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
-    <h2 id="t-poster">Poster e cornice</h2>
-    <div class="campi">
-      <label>Titolo<input id="po-titolo" maxlength="40"></label>
-      <label>Stile
-        <select id="po-tema">
-          <option value="nero">Nero e oro</option>
-          <option value="notte">Notte e oro</option>
-          <option value="carta">Carta e rame</option>
-        </select>
-      </label>
-      <label>Formato
-        <select id="po-formato">
-          <optgroup label="Cornice digitale">
-            <option value="frameo">Cornice Frameo 10,1″ (16:10)</option>
-            <option value="frameov">Cornice Frameo verticale</option>
-            <option value="frame">Cornice 16:9 / Frameo 15,6″ (1920×1080)</option>
-            <option value="frame4k">Cornice digitale 4K (3840×2160)</option>
-            <option value="framev">Cornice verticale (1080×1920)</option>
-            <option value="quadro">Quadrato (2160×2160)</option>
-          </optgroup>
-          <optgroup label="Stampa">
-            <option value="a4">A4 orizzontale</option>
-            <option value="a4v">A4 verticale</option>
-            <option value="a3">A3 orizzontale</option>
-            <option value="a2">A2 orizzontale</option>
-            <option value="a1">A1 orizzontale</option>
-            <option value="a1v">A1 verticale</option>
-            <option value="a0">A0 orizzontale</option>
-          </optgroup>
-          <optgroup label="Quadro">
-            <option value="q5070">Quadro 70×50 cm</option>
-            <option value="q70100">Quadro 100×70 cm</option>
-            <option value="q70100v">Quadro 70×100 cm verticale</option>
-          </optgroup>
-        </select>
-      </label>
-      <label>Inquadratura
-        <select id="po-inquadratura">
-          <option value="mondo">Tutto il mondo</option>
-          <option value="casa">Dove sono stato (come all'apertura)</option>
-        </select>
-      </label>
-    </div>
-    <div class="anteprima"><img id="po-anteprima" alt="Anteprima del poster"></div>
-    <div class="riga-btn">
-      <button class="primario" id="po-condividi" hidden>Invia alla cornice…</button>
-      <button class="primario" id="po-scarica">Scarica l'immagine</button>
-      <button class="secondario" id="po-stampa">Stampa</button>
-    </div>
-    <div class="riga-btn">
-      <button class="secondario" id="po-pdf">PDF per la stampa</button>
-      <button class="secondario" id="po-svg">Vettoriale SVG</button>
-    </div>
-    <p class="piccolo muted">Per i quadri grandi (A1, A0, 70×100) usa il PDF o l'SVG: sono vettoriali, nitidi a qualsiasi misura, con le dimensioni giuste in millimetri.</p>
-    <div class="video-box">
-      <h3>Video per la cornice</h3>
-      <p class="piccolo muted">Il giro della modalità cornice, salvato come video MP4 da mandare a Frameo.</p>
-      <div class="campi due">
-        <label>Durata
-          <select id="vi-durata">
-            <option value="15">15 secondi (Frameo gratis)</option>
-            <option value="30">30 secondi</option>
-            <option value="60">1 minuto</option>
-            <option value="120">2 minuti (Frameo+)</option>
-          </select>
-        </label>
-        <label>Formato
-          <select id="vi-formato">
-            <option value="1280x800">Frameo 10,1″ (1280×800)</option>
-            <option value="1920x1080">16:9 Full HD (1920×1080)</option>
-            <option value="800x1280">Verticale (800×1280)</option>
-          </select>
-        </label>
-      </div>
-      <div class="progresso"><div id="vi-barra"></div></div>
-      <p class="piccolo muted" id="vi-stato"></p>
-      <video id="vi-anteprima" hidden muted loop autoplay playsinline controls></video>
-      <div class="riga-btn">
-        <button class="secondario" id="vi-crea">Crea il video</button>
-        <button class="primario" id="vi-invia" hidden>Invia alla cornice…</button>
-        <button class="secondario" id="vi-scarica" hidden>Scarica il video</button>
-      </div>
-    </div>
-    <p class="piccolo muted"><b>Frameo:</b> dal telefono scegli «Cornice Frameo», premi «Invia alla cornice…» e tocca l'app Frameo; nell'app la mappa riempie già lo schermo. In alternativa scarica l'immagine e inviala dall'app Frameo come una foto. Se invece la cornice ha un browser, apri il sito con <code>#cornice</code> alla fine dell'indirizzo: la mappa si aggiorna da sola.</p>
-  </div>
-</section>
-
-<section class="foglio" id="f-social" hidden aria-labelledby="t-social">
-  <div class="foglio-in">
-    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
-    <p class="occhiello" id="so-occhiello"></p>
-    <h2 id="t-social">Video da condividere</h2>
-    <div class="campi">
-      <label>Formato
-        <select id="so-formato">
-          <option value="1080x1920">Storia o reel (9:16)</option>
-          <option value="1080x1350">Post (4:5)</option>
-          <option value="1080x1080">Quadrato (1:1)</option>
-        </select>
-      </label>
-      <label>Sfondo
-        <select id="so-sfondo">
-          <option value="tema">Scuro</option>
-          <option value="foto">Una tua foto del posto</option>
-          <option value="video-trasparente">Trasparente: video</option>
-          <option value="trasparente">Trasparente: adesivo PNG (fermo)</option>
-        </select>
-      </label>
-      <button type="button" class="secondario" id="so-scegli" hidden>Scegli la foto…</button>
-      <input type="file" id="so-foto" accept="image/*" hidden>
-      <p class="piccolo muted" id="so-nota-alfa" hidden>Video WebM con il canale alfa: lo sfondo è davvero trasparente. Mettilo sopra una foto o un video in un editor che legge la trasparenza dei WebM (Kdenlive, Shotcut, OBS, Chrome). Instagram da solo non la usa, e iPhone non legge questo formato.</p>
-    </div>
-    <div class="progresso"><div id="so-barra"></div></div>
-    <p class="piccolo muted" id="so-stato"></p>
-    <video id="so-anteprima" hidden muted loop autoplay playsinline controls></video>
-    <img id="so-img" class="adesivo" hidden alt="Anteprima dell'adesivo">
-    <div class="riga-btn">
-      <button class="primario" id="so-condividi" hidden>Condividi…</button>
-      <button class="secondario" id="so-copia" hidden>Copia l'adesivo</button>
-      <button class="secondario" id="so-scarica" hidden>Scarica il video</button>
-    </div>
-  </div>
-</section>
-<section class="foglio" id="f-altro" hidden aria-labelledby="t-altro">
-  <div class="foglio-in">
-    <button class="chiudi" data-chiudi aria-label="Chiudi">✕</button>
-    <h2 id="t-altro">Impostazioni</h2>
-    <dl class="info" id="a-info"></dl>
-    <div class="campi">
-      <label>Il tuo nome (per il poster)<input id="a-nome" maxlength="30"></label>
-      <label>Il paese dove vivi (non si ossida e nel poster è «casa»)
-        <select id="a-casa"><option value="">Nessuno</option></select>
-      </label>
-      <label>Sfondo
-        <select id="a-sfondo">
-          <option value="nero">Nero</option>
-          <option value="blu">Blu notte</option>
-          <option value="grafite">Grafite</option>
-        </select>
-      </label>
-    </div>
-    <div class="colonna-btn">
-      <button class="secondario" id="a-sincronizza">Sincronizza adesso</button>
-      <button class="secondario" id="a-cornice">Apri la modalità cornice</button>
-      <button class="secondario" id="a-esporta">Scarica un backup (JSON)</button>
-      <label class="secondario file-btn">Ripristina da un backup<input type="file" id="a-importa" accept="application/json"></label>
-      <button class="secondario" id="a-collega">Cambia collegamento GitHub</button>
-      <button class="link pericolo" id="a-esci">Togli la chiave da questo dispositivo</button>
-    </div>
-    <p class="piccolo muted">Gratta &amp; Viaggia · mappe Natural Earth · ricerca OpenStreetMap</p>
-  </div>
-</section>
-
-<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<body data-stile="lamina">
+<div id="app">
+  <main id="mappa" tabindex="0" aria-label="Mappa del mondo da grattare. Usa le frecce per spostarti, più e meno per lo zoom, Invio per aprire il paese al centro."></main>
+  <div id="globo" tabindex="0" role="application" aria-label="Il mondo come globo. Usa le frecce per girarlo, più e meno per lo zoom, Invio per aprire il paese al centro." hidden></div>
+  <header id="cima">
+    <button type="button" id="cerca" aria-label="Cerca o aggiungi un posto"><img src="marchio.svg" alt="" width="30" height="30"><span>Cerca o aggiungi un posto</span></button>
+    <button type="button" id="conto" aria-label="Accesso e salvataggio"></button>
+    <div id="pillole"></div>
+  </header>
+  <div id="testa-paese" hidden></div>
+  <div id="lato"></div>
+  <div id="basso"></div>
+  <nav id="barra" aria-label="Comandi"></nav>
+</div>
+<div id="velo" hidden></div>
+<div id="fogli"></div>
+<div id="avviso" role="status" aria-live="polite"></div>
 <div id="stampa"></div>
-
-<script src="vendor.js"></script>
-<script src="world.js"></script>
-<script src="paesi.js"></script>
-<script src="app.js"></script>
+<div id="avvio"><img src="marchio.svg" alt="" width="96" height="96"><p id="avvio-testo" role="status">Srotolo la mappa…</p></div>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#060607;color:#f3f1ec;z-index:99;padding:2rem;text-align:center">Gratta &amp; Viaggia ha bisogno di JavaScript.</p></noscript>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

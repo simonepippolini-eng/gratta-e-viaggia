@@ -1,0 +1,292 @@
+// Viaggi, compagni, condivisione e confronto.
+import { LOC, dico, tx } from './lingua.js';
+import { $, uid, oggi, periodo, dataLunga, dataOk, plurale, semplifica, elenco, leggiLS, scriviLS, nomeFilePulito, scarica } from './base.js';
+import { h, metti, bottone, apriFoglio, chiudiFoglio, chiudiTutti, indietro, avviso, conferma } from './fogli.js';
+import { icona } from './icone.js';
+import { dati, LS, MAX_FOTO, cambia, cambiaAnnullabile, viaggioDi, personaDi, postiDelViaggio, paesiDelViaggio, dateViaggio, visto, volteDi, aspettoPaese } from './dati.js';
+import { info, chiaviPaesi, corpoPaese, distanzaKm, caricaRegioni } from './geo.js';
+import { RAME, VERDERAME, ORO } from './metalli.js';
+import { aggiungiFoto, togliFoto, urlFoto, blobFoto, mettiBlob, mandaFoto } from './foto.js';
+import { linkViaggio, linkMappa, pacchettoViaggio, controllaViaggio, daDataUrl } from './link.js';
+import { apriGrattata, telaSagoma } from './grattata.js';
+import { apriPosto, rigaPosto } from './schede.js';
+import { mostraPercorso, chiudiSopra, confronta } from './vista.js';
+
+const giorni = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+export const tra = (d) => giorni(oggi(), d);
+export const nomeTra = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : tx`tra ${n} giorni`);
+export const durataViaggio = (v) => { const d = dateViaggio(v); return d.dal && d.al ? giorni(d.dal, d.al) + 1 : 0; };
+export const inOrdine = () => dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).sort((a, b) => String(b.d.al || b.d.dal || '9').localeCompare(String(a.d.al || a.d.dal || '9')) || a.v.nome.localeCompare(b.v.nome));
+export const prossimoViaggio = () => dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).filter((q) => q.d.dal && q.d.dal > oggi()).sort((a, b) => a.d.dal.localeCompare(b.d.dal))[0] || null;
+export const viaggioInCorso = () => dati.viaggi.find((v) => { const d = dateViaggio(v); return d.dal && d.dal <= oggi() && d.al >= oggi(); }) || null;
+// Tappe in ordine di data; il percorso parte da casa e ci torna, se si sa dov'è
+export const tappe = (id) => postiDelViaggio(id).slice().sort((a, b) => String(a.data).localeCompare(String(b.data)));
+export function puntiPercorso(id) {
+  const t = tappe(id).map((p) => [p.lon, p.lat]), v = viaggioDi(id);
+  if (!t.length && v) v.paesi.forEach((k) => { const c = corpoPaese(k); if (c) t.push(c.centro); });
+  if (dati.casa && t.length) { const c = puntoCasa(); if (c && t.every((q) => distanzaKm(q, c) > 40)) return [c, ...t, c]; }
+  return t;
+}
+export function puntoCasa() { const c = dati.casa && corpoPaese(dati.casa); return c ? c.centro : null; }
+
+// ---------- Persone ----------
+const TINTE = [ORO[3][1], RAME, VERDERAME, '#9fb3cf', '#d8c08a', '#c9a0b4', '#8fb7c9'];
+const tinta = (q) => TINTE[[...q.id].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTE.length];
+export const faccia = (q) => h('span.faccia', { style: `background:${tinta(q)}`, title: q.nome }, [...q.nome.trim()][0].toUpperCase());
+export const facce = (l, max = 4) => (l.length ? h('span.facce', { role: 'img', 'aria-label': dico('Con ') + elenco(l.map((q) => q.nome)) }, l.slice(0, max).map(faccia), l.length > max ? h('span.faccia', { style: 'background:var(--piano-3);color:var(--testo)' }, '+' + (l.length - max)) : null) : null);
+const compagni = (v) => v.con.map(personaDi).filter(Boolean);
+const personaPerNome = (n) => dati.persone.find((q) => semplifica(q.nome) === semplifica(n));
+// Chi c'era: tocchi i nomi, o ne scrivi uno nuovo. Non serve che usi l'app.
+export function sceltaPersone(ids = []) {
+  const presi = new Set(ids), nuove = [], box = h('div.etichette'), campo = h('input', { type: 'text', maxlength: 40, placeholder: 'Nome', 'aria-label': 'Nome della persona', autocomplete: 'off' });
+  const disegna = () => {
+    box.replaceChildren(...[...dati.persone, ...nuove].map((q) => h('button.etichetta', { type: 'button', 'aria-pressed': String(presi.has(q.id)), onclick: () => { if (presi.has(q.id)) presi.delete(q.id); else presi.add(q.id); disegna(); } }, q.nome)));
+  };
+  const aggiungi = () => { const n = campo.value.trim(); if (!n) return; let q = personaPerNome(n) || nuove.find((x) => semplifica(x.nome) === semplifica(n)); if (!q) { q = { id: uid('a'), nome: n }; nuove.push(q); } presi.add(q.id); campo.value = ''; disegna(); };
+  campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); aggiungi(); } });
+  disegna();
+  return { el: h('div', box, h('div', { style: 'display:flex;gap:8px;margin-top:10px' }, campo, h('button.secondario', { type: 'button', onclick: aggiungi }, 'Aggiungi'))),
+    leggi: () => { aggiungi(); return { ids: [...presi], ops: nuove.filter((q) => presi.has(q.id)).map((q) => ({ t: 'persona', q })) }; } };
+}
+
+// ---------- Scelta del viaggio dentro un altro modulo ----------
+export function sceltaViaggio({ scelto = '', suggerito = '', data = () => oggi() } = {}) {
+  const l = inOrdine(), d0 = data();
+  const adatto = scelto || (l.find((q) => q.d.dal && d0 >= q.d.dal && d0 <= (q.d.al || q.d.dal)) || { v: { id: '' } }).v.id || (() => { const u = leggiLS(LS.viaggio, ''), v = u && viaggioDi(u); return v && v.id && d0 && dateViaggio(v).al && Math.abs(giorni(dateViaggio(v).al, d0)) <= 3 ? u : ''; })();
+  const sel = h('select', { 'aria-label': 'Viaggio' }, h('option', { value: '' }, 'Nessuno'), h('option', { value: '+' }, 'Nuovo viaggio…'), l.map((q) => h('option', { value: q.v.id }, q.v.nome)));
+  sel.value = adatto;
+  const nome = h('input', { type: 'text', maxlength: 60, placeholder: 'Es. Weekend a Lisbona', value: '' }), chi = sceltaPersone();
+  const sotto = h('div', { hidden: true }, h('label.campo', h('span', 'Nome del viaggio'), nome), h('div.campo', h('span', 'Con chi c\'eri'), chi.el));
+  const cambiaSel = () => { sotto.hidden = sel.value !== '+'; if (sel.value === '+' && !nome.value) nome.value = suggerito + (dataOk(data()) ? ' ' + data().slice(0, 4) : ''); };
+  sel.addEventListener('change', cambiaSel);
+  return { el: sel, sotto, leggi: () => {
+    if (sel.value !== '+') { scriviLS(LS.viaggio, sel.value); return { id: sel.value, ops: [] }; }
+    if (!nome.value.trim()) return { errore: 'Dai un nome al viaggio.' };
+    const c = chi.leggi(), id = uid('v'), d = data();
+    scriviLS(LS.viaggio, id);
+    return { id, ops: [...c.ops, { t: 'viaggio', v: { id, nome: nome.value.trim(), con: c.ids, dal: d, al: d } }] };
+  } };
+}
+
+// ---------- Elenco ----------
+export function copertina(v, alta = false) {
+  const c = h('span.copertina', alta ? { style: 'height:210px;border-radius:22px' } : null), f = (v.foto || [])[0], ks = paesiDelViaggio(v), k = ks.find((q) => q !== dati.casa) || ks[0];
+  if (k) c.append(telaSagoma({ k }, visto(k) ? aspettoPaese(k) : { liv: 0, oss: 0 }, 'copertina-sagoma'));
+  if (f) urlFoto(f).then((u) => { if (u) c.replaceChildren(h('img', { src: u, alt: '', loading: 'lazy' })); });
+  return c;
+}
+const rigaDate = (v) => { const d = dateViaggio(v); return periodo(d.dal, d.al) || 'Senza date'; };
+function cartaViaggio(v) {
+  const ks = paesiDelViaggio(v);
+  return h('button.viaggio', { type: 'button', onclick: () => apriViaggio(v.id) }, copertina(v), h('span.righe', h('span.testi', h('h3', v.nome), h('span.piccolo-testo', rigaDate(v))), h('span', { style: 'font-size:1.25rem' }, ks.slice(0, 4).map((k) => info(k).f).join(' ')), facce(compagni(v), 3)));
+}
+export function contoRovescia(q) {
+  const n = tra(q.d.dal);
+  return h('button.conto-rovescia', { type: 'button', onclick: () => apriViaggio(q.v.id) }, h('b', n), h('span', tx`${n === 1 ? dico('giorno') : dico('giorni')} a ${q.v.nome}`));
+}
+export function apriViaggi() {
+  apriFoglio({ nome: 'viaggi', titolo: 'I tuoi viaggi', corpo: (c, f) => {
+    f.azioni(h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Nuovo viaggio', onclick: () => modificaViaggio(null) }, icona('piu')));
+    const l = inOrdine(), pr = prossimoViaggio(), sfusi = dati.posti.filter((p) => !p.viaggio).sort((a, b) => String(b.data).localeCompare(String(a.data)));
+    if (!l.length && !sfusi.length) {
+      metti(c, [h('div.invito', h('img', { src: 'marchio.svg', alt: '', width: 84, height: 84 }), h('h3', 'Il primo viaggio'), h('p', 'Un viaggio tiene insieme le tappe, le foto e chi c\'era.'), bottone('.primario', 'piu', 'Crea un viaggio', () => modificaViaggio(null))), bottone('.testuale', 'scarica', 'Apri un viaggio ricevuto', apriFileViaggio)]);
+      return;
+    }
+    if (pr) c.append(contoRovescia(pr));
+    let anno = '';
+    l.forEach((q) => { const a = (q.d.al || q.d.dal || '').slice(0, 4) || 'Senza data'; if (a !== anno) { anno = a; c.append(h('h3.anno', a)); } c.append(cartaViaggio(q.v)); });
+    if (sfusi.length) c.append(h('section.sezione', h('h3', 'Posti senza viaggio', h('small', String(sfusi.length))), h('div.lista', sfusi.map((p) => rigaPosto(p)))));
+    if (dati.persone.length) c.append(h('section.sezione', h('h3', 'Con chi viaggi'), h('div.lista', dati.persone.map((q) => { const n = dati.viaggi.filter((v) => v.con.includes(q.id)).length; return h('button.voce', { type: 'button', onclick: () => apriPersona(q.id) }, faccia(q), h('span.testi', h('b', q.nome), h('small', n ? plurale(n, 'viaggio insieme', 'viaggi insieme') : 'Nessun viaggio insieme'))); }))));
+    c.append(bottone('.testuale', 'scarica', 'Apri un viaggio ricevuto', apriFileViaggio));
+  } });
+}
+
+// ---------- Un viaggio ----------
+export function apriViaggio(id) {
+  if (!viaggioDi(id)) return;
+  apriFoglio({ nome: 'viaggio', titolo: viaggioDi(id).nome, corpo: (c, f) => {
+    const v = viaggioDi(id);
+    if (!v) { setTimeout(() => chiudiFoglio(f)); return; }
+    const d = dateViaggio(v), con = compagni(v), t = tappe(id), ks = paesiDelViaggio(v), n = durataViaggio(v), futuro = d.dal && d.dal > oggi();
+    f.titolo(v.nome, [rigaDate(v), n > 1 ? plurale(n, 'giorno', 'giorni') : ''].filter(Boolean).join(', '));
+    f.azioni(h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Modifica il viaggio', onclick: () => modificaViaggio(id) }, icona('matita')));
+    if (futuro) c.append(h('div.conto-rovescia', h('b', tra(d.dal)), h('span', tra(d.dal) === 1 ? 'giorno alla partenza' : 'giorni alla partenza')));
+    else c.append(copertina(v, true));
+    c.append(h('div.righe-bottoni', puntiPercorso(id).length > 1 ? bottone('.primario', 'percorso', 'Percorso', () => { chiudiTutti(); percorsoSuMappa(id); }) : null, bottone('.secondario', 'condividi', 'Condividi', () => condividiViaggio(id))));
+    const daGrattare = futuro ? [] : ks.filter((k) => !visto(k));
+    if (daGrattare.length) c.append(h('section.sezione', h('h3', 'Da grattare'), h('div.etichette', daGrattare.map((k) => h('button.etichetta.oro', { type: 'button', onclick: () => apriGrattata({ k }, { viaggio: id, data: d.dal }) }, `${info(k).f} ${info(k).n}`)))));
+    c.append(h('section.sezione', h('h3', 'Con chi c\'eri'), con.length ? h('div.etichette', con.map((q) => h('button.etichetta', { type: 'button', onclick: () => apriPersona(q.id) }, q.nome))) : h('p.vuoto', 'Nessuno segnato. ', h('button.testuale', { type: 'button', style: 'display:inline;padding:0', onclick: () => modificaViaggio(id) }, 'Aggiungi chi c\'era'))));
+    c.append(h('section.sezione', h('h3', 'Tappe', h('small', t.length ? String(t.length) : '')), t.length ? h('div.lista', t.map((p) => rigaPosto(p))) : h('p.vuoto', 'Aggiungi i posti dove sei stato: compaiono sulla mappa e formano il percorso.'),
+      bottone('.testuale', 'piu', 'Aggiungi una tappa', () => apriPosto({ viaggio: id, data: t.length ? t[t.length - 1].data : d.dal, paese: ks.length === 1 ? ks[0] : '' }))));
+    c.append(sezioneFoto(v, f));
+    if (v.nota) c.append(h('section.sezione', h('h3', 'Note'), h('p.nota-lunga', v.nota)));
+    c.append(h('div.sezione', bottone('.testuale.pericolo', 'cestino', 'Elimina il viaggio', async () => {
+      if (!await conferma({ titolo: 'Eliminare il viaggio?', testo: t.length ? tx`«${v.nome}» sparisce dai tuoi viaggi. Le ${t.length} tappe restano come posti senza viaggio e i paesi restano grattati.` : tx`«${v.nome}» sparisce dai tuoi viaggi.`, si: 'Elimina', pericolo: true })) return;
+      const annulla = cambiaAnnullabile({ t: 'togli-viaggio', id });
+      chiudiFoglio(f); avviso('Viaggio eliminato', { azione: 'Annulla', fai: annulla });
+    })));
+  } });
+}
+function sezioneFoto(v, f) {
+  const foto = v.foto || [], campo = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+  campo.addEventListener('change', async () => {
+    const l = [...campo.files], liberi = MAX_FOTO - (viaggioDi(v.id).foto || []).length; campo.value = '';
+    if (!l.length) return;
+    avviso(l.length === 1 ? 'Preparo la foto…' : 'Preparo le foto…');
+    const r = await aggiungiFoto(v.id, l.slice(0, liberi));
+    avviso(r.rotte ? tx`${plurale(r.rotte, 'foto non si apre', 'foto non si aprono')} su questo browser` : l.length > liberi ? tx`Un viaggio tiene al massimo ${MAX_FOTO} foto: ne ho messe ${r.messe}` : plurale(r.messe, 'foto aggiunta', 'foto aggiunte'));
+    f.ridisegna();
+  });
+  return h('section.sezione', h('h3', 'Foto', h('small', tx`${foto.length} di ${MAX_FOTO}`)), campo, h('div.foto-riga', foto.map((q, i) => { const b = h('button', { type: 'button', 'aria-label': tx`Apri la foto ${i + 1}`, onclick: () => guardaFoto(v.id, i) }); urlFoto(q).then((u) => b.replaceChildren(u ? h('img', { src: u, alt: tx`Foto ${i + 1} di ${v.nome}` }) : icona('nuvola'))); return b; }), foto.length < MAX_FOTO ? h('button', { type: 'button', 'aria-label': 'Aggiungi foto', onclick: () => campo.click() }, icona('foto', 28)) : null));
+}
+function guardaFoto(id, i) {
+  apriFoglio({ nome: 'foto', titolo: viaggioDi(id).nome, tutto: true, classe: 'guarda', corpo: (c, f) => {
+    const v = viaggioDi(id), foto = (v && v.foto) || [];
+    if (!foto.length) { setTimeout(() => chiudiFoglio(f)); return; }
+    i = (i + foto.length) % foto.length;
+    const q = h('div.fotona'); urlFoto(foto[i]).then((u) => q.replaceChildren(u ? h('img', { src: u, alt: tx`Foto ${i + 1} di ${foto.length}` }) : h('p.vuoto', 'Questa foto è su Drive: collegati per vederla.')));
+    let x0 = null; q.addEventListener('pointerdown', (e) => { x0 = e.clientX; }); q.addEventListener('pointerup', (e) => { if (x0 != null && Math.abs(e.clientX - x0) > 50) { i += e.clientX < x0 ? 1 : -1; f.ridisegna(); } x0 = null; });
+    metti(c, [q, h('div.righe-bottoni', foto.length > 1 ? h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Foto prima', onclick: () => { i--; f.ridisegna(); } }, icona('indietro')) : null, h('span', { style: 'flex:1;text-align:center;align-self:center' }, tx`${i + 1} di ${foto.length}`),
+      h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Elimina la foto', onclick: async () => { if (await conferma({ titolo: 'Eliminare la foto?', testo: 'Sparisce dal viaggio e dalla cartella di Drive.', si: 'Elimina', pericolo: true })) { togliFoto(id, foto[i].id); i = 0; f.ridisegna(); } } }, icona('cestino')),
+      foto.length > 1 ? h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Foto dopo', onclick: () => { i++; f.ridisegna(); } }, icona('avanti')) : null)]);
+  } });
+}
+export function percorsoSuMappa(id) {
+  const v = viaggioDi(id), pt = puntiPercorso(id), km = pt.slice(1).reduce((s, q, i) => s + distanzaKm(pt[i], q), 0);
+  mostraPercorso(pt);
+  const b = $('basso');
+  b.replaceChildren(h('div.cartellino', h('span.testi', h('h3', v.nome), h('p.piccolo-testo', tx`${Math.round(km).toLocaleString(LOC)} km in linea d'aria`)), h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Rivedi il percorso', onclick: () => mostraPercorso(pt) }, icona('cronologia')), h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Togli il percorso', onclick: chiudiSopra }, icona('chiudi'))));
+}
+
+export function modificaViaggio(id, pronto = {}) {
+  const v = id ? { ...viaggioDi(id), ...dateViaggio(viaggioDi(id)) } : { id: uid('v'), nome: '', dal: '', al: '', nota: '', con: [], paesi: [], ...pronto };
+  apriFoglio({ nome: 'modifica-viaggio', titolo: id ? 'Modifica il viaggio' : 'Nuovo viaggio', vivo: false, corpo: (c, f) => {
+    const nome = h('input', { type: 'text', maxlength: 60, required: true, value: v.nome, placeholder: 'Es. Weekend a Lisbona', autofocus: !id }), dal = h('input', { type: 'date', value: v.dal }), al = h('input', { type: 'date', value: v.al }), nota = h('textarea', { maxlength: 2000, value: v.nota, placeholder: 'Cosa vuoi ricordare' });
+    dal.addEventListener('change', () => { al.min = dal.value; if (!al.value || al.value < dal.value) al.value = dal.value; }); al.min = v.dal || '';
+    const chi = sceltaPersone(v.con), paesi = new Set(v.paesi), box = h('div.etichette');
+    const piu = h('select', { 'aria-label': 'Aggiungi un paese' }, h('option', { value: '' }, 'Aggiungi un paese…'), chiaviPaesi.map((k) => h('option', { value: k }, info(k).n)));
+    const disegna = () => box.replaceChildren(...[...paesi].map((k) => h('button.etichetta', { type: 'button', 'aria-label': tx`Togli ${info(k).n}`, onclick: () => { paesi.delete(k); disegna(); } }, `${info(k).f} ${info(k).n}`, icona('chiudi', 15))));
+    piu.addEventListener('change', () => { if (piu.value) paesi.add(piu.value); piu.value = ''; disegna(); }); disegna();
+    const err = h('p.errore', { hidden: true, role: 'alert' });
+    metti(c, [h('form', { onsubmit: (e) => {
+      e.preventDefault();
+      if (!nome.value.trim()) { err.textContent = dico('Dai un nome al viaggio.'); err.hidden = false; nome.focus(); return; }
+      const q = chi.leggi(), ora = id ? viaggioDi(id) || v : v;
+      cambia({ t: 'insieme', ops: [...q.ops, { t: 'viaggio', v: { ...ora, nome: nome.value, dal: dal.value, al: al.value || dal.value, nota: nota.value, con: q.ids, paesi: [...paesi] } }] });
+      scriviLS(LS.viaggio, v.id);
+      chiudiFoglio(f); avviso(id ? 'Viaggio aggiornato' : 'Viaggio creato');
+      if (!id) apriViaggio(v.id);
+    } }, h('label.campo', h('span', 'Nome'), nome), h('div.due', h('label.campo', h('span', 'Dal'), dal), h('label.campo', h('span', 'Al'), al)), h('div.campo', h('span', 'Con chi c\'eri'), chi.el), h('div.campo', h('span', 'Paesi'), box, h('div', { style: 'margin-top:8px' }, piu)), h('label.campo', h('span', 'Note'), nota), err, h('div.righe-bottoni', h('button.primario', { type: 'submit' }, id ? 'Salva' : 'Crea il viaggio')))]);
+  } });
+}
+
+// ---------- Condividere ----------
+async function manda({ url, testo, titolo }) {
+  if (navigator.share) { try { await navigator.share({ title: dico(titolo), text: dico(testo), url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); avviso('Link copiato: incollalo dove vuoi'); }
+  catch (e) { apriFoglio({ nome: 'link', titolo: 'Copia il link', corpo: (c) => { const t = h('textarea', { readOnly: true, value: url, rows: 5 }); c.append(t); t.addEventListener('focus', () => t.select()); } }); }
+}
+export function condividiViaggio(id) {
+  let note = false;
+  apriFoglio({ nome: 'condividi', titolo: 'Condividi il viaggio', corpo: (c) => {
+    const v = viaggioDi(id), n = postiDelViaggio(id).length, foto = (v.foto || []).length;
+    const interr = h('input', { type: 'checkbox', checked: note, onchange: (e) => { note = e.target.checked; } });
+    metti(c, [h('p.testo', tx`Chi apre il link vede «${v.nome}» con ${plurale(n, 'tappa', 'tappe')} e lo aggiunge al suo mappamondo, nel suo Drive. Il viaggio sta tutto dentro il link: chiunque lo riceve può leggerlo.`),
+      h('label.interruttore', h('span', 'Metti anche le mie note'), interr),
+      h('div.righe-bottoni', bottone('.primario', 'condividi', 'Manda il link', async () => { const url = await linkViaggio(id, { note }); manda({ url, titolo: v.nome, testo: tx`${v.nome}: aggiungi il nostro viaggio al tuo mappamondo` }); })),
+      foto ? h('section.sezione', h('h3', 'Con le foto'), h('p.testo', tx`Le foto non stanno in un link. Puoi mandare un file con dentro il viaggio e ${plurale(foto, 'foto', 'foto')}: chi lo riceve lo apre da Viaggi, «Apri un viaggio ricevuto».`), bottone('.secondario', 'foto', 'Prepara il file', () => mandaFile(id, note))) : null]);
+  } });
+}
+async function mandaFile(id, note) {
+  avviso('Preparo il file…');
+  const v = viaggioDi(id), o = pacchettoViaggio(id, { note }); o.f = [];
+  for (const q of v.foto || []) { const b = await blobFoto(q); if (b) o.f.push(await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); })); }
+  const nome = nomeFilePulito(v.nome) + '-gratta-e-viaggia', testo = JSON.stringify(o);
+  for (const [est, tipo] of [['json', 'application/json'], ['txt', 'text/plain']]) {
+    const f = new File([testo], `${nome}.${est}`, { type: tipo });
+    let ok = false; try { ok = !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) { /* tipo non accettato */ }
+    if (ok) { try { await navigator.share({ files: [f], title: v.nome }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  }
+  scarica(new File([testo], nome + '.json', { type: 'application/json' })); avviso('File scaricato: mandalo a chi era con te');
+}
+export function apriFileViaggio() {
+  const i = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain' });
+  i.addEventListener('change', async () => { const f = i.files[0]; if (!f) return; try { if (f.size > 25e6) throw new Error('grande'); viaggioRicevuto(controllaViaggio(JSON.parse(await f.text()))); } catch (e) { avviso('Questo file non è un viaggio di Gratta & Viaggia'); } });
+  i.click();
+}
+// Un viaggio arrivato da un'altra persona: si guarda, poi si decide
+export function viaggioRicevuto(x) {
+  const esiste = dati.viaggi.find((v) => v.id === x.id || v.condiviso === x.id), ks = [...new Set([...x.paesi, ...x.posti.map((p) => p.paese).filter(Boolean)])];
+  const nuovi = esiste ? x.posti.filter((p) => !dati.posti.some((q) => q.id === p.id)) : x.posti, giaVisti = ks.filter((k) => visto(k) && k !== dati.casa), conta = new Set(esiste ? [] : giaVisti);
+  apriFoglio({ nome: 'ricevuto', titolo: x.nome, sotto: periodo(x.dal, x.al), vivo: false, corpo: (c, f) => {
+    metti(c, [h('p.testo', esiste ? (nuovi.length ? tx`Hai già questo viaggio. ${x.da || 'Chi te l\'ha mandato'} ha aggiunto ${plurale(nuovi.length, 'tappa', 'tappe')}.` : 'Hai già questo viaggio, con tutte le sue tappe.') : tx`${x.da || 'Qualcuno'} ti ha mandato questo viaggio. Se c'eri anche tu, aggiungilo al tuo mappamondo.`),
+      ks.length ? h('div.etichette', ks.map((k) => h('span.etichetta' + (visto(k) ? '' : '.oro'), `${info(k).f} ${info(k).n}`))) : null,
+      x.posti.length ? h('section.sezione', h('h3', 'Tappe', h('small', String(x.posti.length))), h('div.lista', x.posti.slice(0, 40).map((p) => h('div.voce', h('span.segno', info(p.paese).f), h('span.testi', h('b', p.nome), h('small', dataLunga(p.data))))))) : null,
+      !esiste && giaVisti.length ? h('section.sezione', h('h3', 'Ci eri già stato'), giaVisti.map((k) => h('label.interruttore', h('span', tx`Conta una visita in più in ${info(k).n}`), h('input', { type: 'checkbox', checked: true, onchange: (e) => { if (e.target.checked) conta.add(k); else conta.delete(k); } })))) : null,
+      h('div.righe-bottoni', esiste && !nuovi.length ? h('button.primario', { type: 'button', onclick: () => { chiudiFoglio(f); apriViaggio(esiste.id); } }, 'Apri il viaggio') : h('button.primario', { type: 'button', onclick: async (e) => {
+        e.currentTarget.disabled = true;
+        await Promise.all(ks.map((k) => caricaRegioni(k)));
+        const ops = [], con = new Set(esiste ? esiste.con : []);
+        const chi = (n) => { if (!n || semplifica(n) === semplifica(dati.nome)) return; let q = personaPerNome(n) || ops.filter((o) => o.t === 'persona').map((o) => o.q).find((p) => semplifica(p.nome) === semplifica(n)); if (!q) { q = { id: uid('a'), nome: n }; ops.push({ t: 'persona', q }); } con.add(q.id); };
+        chi(x.da); x.con.forEach(chi);
+        const id = esiste ? esiste.id : x.id, foto = [];
+        if (!esiste) for (const u of x.foto) { try { foto.push({ id: await mettiBlob(daDataUrl(u)) }); } catch (er) { /* foto rotta: la salto */ } }
+        const v = esiste ? { ...esiste, con: [...con], condiviso: x.id, paesi: [...new Set([...esiste.paesi, ...x.paesi])] } : { id, nome: x.nome, dal: x.dal, al: x.al, nota: x.nota, con: [...con], paesi: x.paesi, condiviso: x.id, foto };
+        ops.push({ t: 'viaggio', v }, ...nuovi.map((p) => ({ t: 'posto', p: { ...p, viaggio: id } })));
+        conta.forEach((k) => ops.push({ t: 'volte', k, n: volteDi(k) + 1 }));
+        const annulla = cambiaAnnullabile({ t: 'insieme', ops });
+        mandaFoto();
+        chiudiFoglio(f); avviso('Viaggio aggiunto al tuo mappamondo', { azione: 'Annulla', fai: annulla });
+        const da = ks.filter((k) => !visto(k)), futuro = x.dal && x.dal > oggi();
+        apriViaggio(id);
+        if (da.length && !futuro) apriGrattata({ k: da[0] }, { viaggio: id, data: x.dal });
+      } }, esiste ? 'Aggiungi le tappe nuove' : 'Aggiungi al mio mappamondo'), h('button.secondario', { type: 'button', onclick: () => chiudiFoglio(f) }, 'Non ora'))]);
+  } });
+}
+
+// ---------- Una persona, e il confronto ----------
+export function apriPersona(id) {
+  apriFoglio({ nome: 'persona', titolo: personaDi(id).nome, corpo: (c, f) => {
+    const q = personaDi(id); if (!q) { setTimeout(() => chiudiFoglio(f)); return; }
+    f.titolo(q.nome);
+    f.azioni(h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Cambia nome', onclick: () => cambiaNome(id) }, icona('matita')));
+    const vs = inOrdine().filter((z) => z.v.con.includes(id)), insieme = [...new Set(vs.flatMap((z) => paesiDelViaggio(z.v)))];
+    metti(c, [h('div.numeri', h('div.numero', h('b', vs.length), h('span', vs.length === 1 ? 'viaggio insieme' : 'viaggi insieme')), h('div.numero', h('b', insieme.length), h('span', insieme.length === 1 ? 'paese insieme' : 'paesi insieme')))]);
+    if (q.mappa) c.append(confrontoCon(q, insieme));
+    else c.append(h('section.sezione', h('h3', 'Confrontate le mappe'), h('p.testo', tx`Per vedere dove è stato solo uno dei due serve la mappa di ${q.nome}. Mandagli la tua: aprendola può risponderti con la sua.`), bottone('.secondario', 'condividi', 'Manda la mia mappa', mandaMappa)));
+    if (vs.length) c.append(h('section.sezione', h('h3', 'Viaggi insieme'), vs.map((z) => cartaViaggio(z.v))));
+    c.append(h('div.sezione', bottone('.testuale.pericolo', 'cestino', 'Togli questa persona', async () => { if (await conferma({ titolo: tx`Togliere ${q.nome}?`, testo: 'Sparisce anche dai viaggi dove l\'hai messa. I viaggi restano.', si: 'Togli', pericolo: true })) { const a = cambiaAnnullabile({ t: 'togli-persona', id }); chiudiFoglio(f); avviso(tx`${q.nome} non c'è più`, { azione: 'Annulla', fai: a }); } })));
+  } });
+}
+function cambiaNome(id) {
+  const q = personaDi(id), n = h('input', { type: 'text', maxlength: 40, value: q.nome, autofocus: true });
+  apriFoglio({ nome: 'nome-persona', titolo: 'Come si chiama?', classe: 'piccolo', corpo: (c, f) => c.append(h('form', { onsubmit: (e) => { e.preventDefault(); if (n.value.trim()) cambia({ t: 'persona', q: { ...personaDi(id), nome: n.value } }); chiudiFoglio(f); } }, n, h('div.righe-bottoni', h('button.primario', { type: 'submit' }, 'Salva')))) });
+}
+function confrontoCon(q, insieme) {
+  const miei = Object.keys(dati.paesi), suoi = Object.keys(q.mappa), tutti = miei.filter((k) => q.mappa[k]), soloIo = miei.filter((k) => !q.mappa[k]), soloLui = suoi.filter((k) => !visto(k));
+  const nomi = (l) => l.sort((a, b) => info(a).n.localeCompare(info(b).n, 'it')).map((k) => h('span.etichetta', `${info(k).f} ${info(k).n}`));
+  const blocco = (t, l, colore) => h('section.sezione', h('h3', h('span', h('i', { style: `display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;background:${colore}` }), t), h('small', String(l.length))), l.length ? h('div.etichette', nomi(l)) : h('p.vuoto', 'Nessuno.'));
+  return h('div', h('div.righe-bottoni', bottone('.primario', 'mappa', 'Vedi sulla mappa', () => { chiudiTutti(); mostraConfronto(q); })), blocco('Ci siete stati tutti e due', tutti, 'var(--testo)'), insieme.length ? h('p.piccolo-testo', { style: 'margin-top:8px' }, tx`Nello stesso viaggio: ${elenco(insieme.map((k) => info(k).n))}.`) : null, blocco('Solo tu', soloIo, 'var(--oro)'), blocco(tx`Solo ${q.nome}`, soloLui, 'var(--verderame)'), h('p.piccolo-testo', { style: 'margin-top:14px' }, tx`La mappa di ${q.nome} è del ${dataLunga(q.mappaDel)}.`));
+}
+export function mostraConfronto(q) {
+  confronta(q.mappa);
+  const p = (c, t) => h('span', { style: 'display:inline-flex;align-items:center;gap:6px;margin-right:12px' }, h('i', { style: `width:12px;height:12px;border-radius:50%;background:${c}` }), t);
+  $('basso').replaceChildren(h('div.cartellino', h('span.testi', h('h3', tx`Tu e ${q.nome}`), h('p.piccolo-testo', p('var(--testo)', 'tutti e due'), p('var(--oro)', 'tu'), p('var(--verderame)', q.nome))), h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Chiudi il confronto', onclick: chiudiSopra }, icona('chiudi'))));
+}
+// Tocco su un paese durante il confronto: chi c'è stato
+export function toccoConfronto(k, q) {
+  const io = visto(k), lui = !!q[k], n = info(k).n;
+  avviso(io && lui ? tx`${n}: ci siete stati tutti e due` : io ? tx`${n}: solo tu` : lui ? tx`${n}: tu non ancora` : tx`${n}: nessuno dei due`);
+}
+export async function mandaMappa() { manda({ url: await linkMappa(), titolo: 'La mia mappa', testo: 'Confronta la tua mappa con la mia' }); }
+export function mappaRicevuta(x) {
+  let q = x.nome && personaPerNome(x.nome);
+  apriFoglio({ nome: 'mappa-ricevuta', titolo: x.nome ? tx`La mappa di ${x.nome}` : 'Una mappa per te', vivo: false, corpo: (c, f) => {
+    const nome = h('input', { type: 'text', maxlength: 40, value: x.nome, placeholder: 'Di chi è?' });
+    metti(c, [h('p.testo', tx`Contiene ${plurale(Object.keys(x.mappa).length, 'paese', 'paesi')}. Salvala per vedere dove siete stati tutti e due e dove solo uno.`), h('label.campo', h('span', 'Nome'), nome), h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => {
+      const n = nome.value.trim(); if (!n) { nome.focus(); return; }
+      q = personaPerNome(n) || { id: uid('a'), nome: n };
+      cambia({ t: 'persona', q: { ...q, mappa: x.mappa, mappaDel: oggi() } }); chiudiFoglio(f); apriPersona(q.id);
+    } }, 'Salva e confronta'), h('button.secondario', { type: 'button', onclick: () => chiudiFoglio(f) }, 'Non ora'))]);
+  } });
+}
