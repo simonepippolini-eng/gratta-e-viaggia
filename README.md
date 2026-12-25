@@ -15,6 +15,7 @@ La mappa del mondo da grattare, con i posti dove sei stato e con chi c'eri.
 - **Da Google Maps.** Legge sul dispositivo il file degli Spostamenti esportato dal telefono (Google non li dà alle app in nessun altro modo) e propone paesi, regioni e viaggi interi: date, tappe, mezzi, chilometri e percorso vero sulla mappa. Se vuoi, propone anche il posto dove sei ora.
 - **Da stampare e condividere.** Poster in PDF, SVG e immagine (da A4 ad A0, quadri, cornici Frameo), video della grattata, adesivo trasparente, video del giro per la cornice.
 - **Modalità cornice.** Con `#cornice` alla fine dell'indirizzo la mappa gira da sola a tutto schermo.
+- **Si aggiorna.** A ogni apertura cerca una versione nuova e la propone con l'elenco delle novità. Da «Altro» si può cercare a mano. La cornice si aggiorna da sola.
 - **Italiano e inglese**, installabile come app, funziona anche senza rete. Tenendo premuta l'icona si va dritti a «Gratta», «Il mio anno» o «Viaggi».
 
 ## Dati e privacy
@@ -61,9 +62,10 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `dati/citta.json` | Città per la ricerca e per dare un nome alle tappe (si scarica solo quando serve) |
 | `js/poster.js`, `video.js`, `tela.js` | Poster e video |
 | `js/musica.js`, `musica/` | Colonna sonora del riepilogo (120 battiti: le schermate durano un numero pari di secondi) e lettore di Spotify |
+| `js/aggiornamenti.js`, `novita.json`, `sw.js` | Ricerca, proposta e installazione delle versioni nuove; uso senza rete |
 | `js/lingua.js`, `en.js`, `en-leggende.js` | Traduzione: i testi nel codice sono in italiano, l'inglese è un dizionario |
 
-A ogni rilascio si aumenta la versione della cache in `sw.js`.
+A ogni rilascio, insieme: si aumenta la versione della cache in `sw.js` (è quello che fa scattare l'aggiornamento) e si aggiunge la versione in cima a `novita.json`, in italiano e in inglese.
 
 ## Crediti
 

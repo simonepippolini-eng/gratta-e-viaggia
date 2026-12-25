@@ -1,0 +1,56 @@
+[
+  {
+    "v": "2.3",
+    "data": "2026-12-25",
+    "it": [
+      "L'app cerca gli aggiornamenti ogni volta che la apri, anche quando era rimasta in memoria, e te li propone sulla mappa.",
+      "In «Altro» trovi la versione che hai, il tasto per cercare gli aggiornamenti e l'elenco delle novità.",
+      "La cornice si aggiorna da sola."
+    ],
+    "en": [
+      "The app looks for updates every time you open it, even if it was still in memory, and offers them on the map.",
+      "Under “More” you'll find your version, a button to check for updates and the list of what's new.",
+      "The photo frame updates by itself."
+    ]
+  },
+  {
+    "v": "2.2",
+    "data": "2026-12-24",
+    "it": [
+      "Viaggi, tragitti e mezzi dagli Spostamenti di Google Maps.",
+      "La tastiera non copre più la ricerca.",
+      "37.000 città in più."
+    ],
+    "en": [
+      "Trips, routes and transport from your Google Maps Timeline.",
+      "The keyboard no longer covers the search.",
+      "37,000 more cities."
+    ]
+  },
+  {
+    "v": "2.1",
+    "data": "2026-12-24",
+    "it": [
+      "Il riepilogo dell'anno, con colonna sonora, Spotify e video.",
+      "Scorciatoie tenendo premuta l'icona."
+    ],
+    "en": [
+      "Your year in review, with a soundtrack, Spotify and video.",
+      "Shortcuts when you press and hold the icon."
+    ]
+  },
+  {
+    "v": "2.0",
+    "data": "2026-12-24",
+    "it": [
+      "Accesso con Google: i viaggi stanno nel tuo Drive.",
+      "Viaggi con persone e foto, da condividere con un link.",
+      "Cinque vedute, piatte o sul globo, e la carta antica."
+    ],
+    "en": [
+      "Sign in with Google: your trips live in your Drive.",
+      "Trips with people and photos, shared with a link.",
+      "Five views, flat or on the globe, and the antique chart."
+    ]
+  }
+]

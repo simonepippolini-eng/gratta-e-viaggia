@@ -81,6 +81,8 @@ a { color: var(--oro-2); }
 #barra button:not(#moneta) { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: .75rem; font-weight: 500; color: var(--testo-2); border-radius: 34px; }
 #barra button[aria-current="true"] { color: var(--oro-2); }
 #barra button:hover { color: var(--testo); }
+#b-altro { position: relative; }
+#b-altro[data-nuova]::after { content: ""; position: absolute; top: 13px; left: calc(50% + 11px); width: 9px; height: 9px; border-radius: 50%; background: var(--oro); }
 /* la moneta: l'unico oggetto che brilla davvero */
 #moneta { justify-self: center; width: 76px; height: 76px; margin-top: -22px; border-radius: 50%; display: grid; place-items: center; color: #3a2807; background: radial-gradient(circle at 34% 28%, #fffbe9, #f5dd9c 26%, #d3a753 58%, #8f6b2a 92%); box-shadow: 0 0 0 5px var(--nero), 0 10px 26px rgba(0, 0, 0, .6), inset 0 0 0 2px rgba(255, 246, 214, .55), inset 0 0 0 6px rgba(120, 86, 28, .35); transition: transform .18s var(--molla); }
 #moneta:active { transform: scale(.93) rotate(-8deg); }
@@ -173,6 +175,9 @@ button.voce:hover, .voce.tocca:hover { background: var(--piano-2); }
 .voce .fine.oro { color: var(--oro-2); }
 .sezione { margin-top: 26px; }
 .sezione > h3 { font-size: 1.05rem; font-weight: 600; margin-bottom: 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.novita { margin-top: 8px; }
+.novita li { position: relative; padding-left: 18px; margin-bottom: 8px; max-width: 60ch; line-height: 1.45; }
+.novita li::before { content: ""; position: absolute; left: 2px; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--oro); }
 .sezione > h3 small { font-weight: 400; color: var(--testo-2); font-size: .875rem; }
 .vuoto { color: var(--testo-2); padding: 8px 0; max-width: 46ch; }
 .invito { text-align: center; padding: 26px 10px 14px; }

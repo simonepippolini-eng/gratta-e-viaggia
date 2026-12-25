@@ -1,6 +1,6 @@
 // Altro: account, poster, video, preferenze, dati.
 import { tx, LINGUA, cambiaLingua } from './lingua.js';
-import { scarica, oggi, plurale, leggiLS, scriviLS } from './base.js';
+import { scarica, oggi, plurale, dataLunga, leggiLS, scriviLS } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiTutti, avviso, conferma } from './fogli.js';
 import { icona } from './icone.js';
 import { dati, cfg, coda, cambia, cambiaAnnullabile, normalizza, azzera, mettiCfg, haDati } from './dati.js';
@@ -9,6 +9,7 @@ import { configurato, collegato, stato, entra, esci, sincronizzaConTocco, sincro
 import { preferenze, mettiPreferenza, vibra } from './grattata.js';
 import { svuotaFoto, mandaFoto } from './foto.js';
 import { mandaMappa } from './viaggi.js';
+import { cercaAggiornamenti, apriNovita, versionePronta, versioneMia } from './aggiornamenti.js';
 
 export const SFONDI = { nero: ['Nero', '#060607'], blu: ['Blu notte', '#071020'], grafite: ['Grafite', '#141619'] };
 export function applicaSfondo(n) { if (!SFONDI[n]) n = 'nero'; document.documentElement.dataset.sfondo = n; document.querySelector('meta[name="theme-color"]').content = SFONDI[n][1]; return n; }
@@ -31,6 +32,17 @@ function sezioneAccount(f) {
   return h('section.sezione', { style: 'margin-top:0' }, h('div.voce', { style: 'padding:0' }, cfg.foto ? h('img', { src: cfg.foto, alt: '', width: 48, height: 48, referrerPolicy: 'no-referrer', style: 'border-radius:50%' }) : h('span.segno', icona('persona')), h('span.testi', h('b', cfg.nome || 'Il tuo account'), h('small', cfg.email || ''))),
     h('p.piccolo-testo', { style: 'margin-top:8px', role: 'status' }, stato.t), h('div.righe-bottoni', bottone(stato.s === 'accesso' ? '.primario' : '.secondario', 'nuvola', coda.length ? 'Salva su Drive' : 'Aggiorna da Drive', async () => { if (await sincronizzaConTocco()) { avviso('Tutto salvato nel tuo Drive'); mandaFoto(); } })));
 }
+// Che versione ho, ce n'è una nuova, cosa è cambiato
+function sezioneVersione(riga) {
+  const p = versionePronta(), m = versioneMia();
+  const cerca = riga('aggiorna', p ? 'Aggiorna l\'app' : 'Cerca aggiornamenti', p ? (p.v ? tx`È pronta la versione ${p.v}` : 'C\'è una versione nuova') : m ? tx`Hai la versione ${m.v} del ${dataLunga(m.data)}` : null, async () => {
+    if (versionePronta()) { apriNovita(); return; }
+    cerca.disabled = true; avviso('Cerco una versione nuova…', { ms: 20000 });
+    const r = await cercaAggiornamenti(); cerca.disabled = false;
+    if (r === 'pronta') { avviso('C\'è una versione nuova'); apriNovita(); } else avviso(r === 'ultima' ? 'Hai già l\'ultima versione' : 'Non riesco a controllare: guarda la connessione e riprova');
+  });
+  return h('section.sezione', h('h3', 'Versione e aggiornamenti'), h('div.lista', cerca, riga('stella', 'Novità', 'Cosa è cambiato nelle ultime versioni', apriNovita)));
+}
 const interruttore = (t, v, fai) => h('label.interruttore', h('span', t), h('input', { type: 'checkbox', checked: v, onchange: (e) => fai(e.target.checked) }));
 export function apriAltro() {
   apriFoglio({ nome: 'altro', titolo: 'Altro', corpo: (c, f) => {
@@ -45,7 +57,7 @@ export function apriAltro() {
       if (haDati() && !await conferma({ titolo: 'Ripristinare la copia?', testo: tx`La copia contiene ${cosa} e prende il posto di quello che c'è adesso.`, si: 'Ripristina', pericolo: true })) return;
       const an = cambiaAnnullabile({ t: 'tutto', dati: d }); avviso(tx`Ripristinati ${cosa}`, { azione: 'Annulla', fai: an });
     } });
-    metti(c, [sezioneAccount(f),
+    metti(c, [sezioneAccount(f), sezioneVersione(riga),
       h('section.sezione', h('h3', 'Da stampare e condividere'), h('div.lista', riga('quadro', 'Poster', 'Stampa, quadro o cornice Frameo', () => carica('./poster.js', (m) => m.apriPoster())), riga('video', 'Video della mappa', 'Il giro dei tuoi viaggi, per la cornice', () => carica('./video.js', (m) => m.apriVideoGiro())), riga('condividi', 'Manda la mia mappa', 'Per confrontarla con quella di un amico', mandaMappa), riga('mondo', 'Modalità cornice', 'La mappa gira da sola a tutto schermo', () => { location.hash = 'cornice'; location.reload(); }))),
       h('section.sezione', h('h3', 'Aggiungi in blocco'), h('div.lista', riga('cronologia', 'Dagli Spostamenti di Google Maps', 'Paesi, viaggi e come ti sei mosso', () => carica('./cronologia.js', (m) => m.apriCronologia())))),
       h('section.sezione', h('h3', 'Preferenze'), h('label.campo', h('span', 'Il tuo nome, per poster e viaggi condivisi'), h('input', { type: 'text', maxlength: 30, value: dati.nome, onchange: (e) => { if (e.target.value.trim() !== dati.nome) cambia({ t: 'nome', nome: e.target.value.trim() }); } })), h('label.campo', h('span', 'Dove vivi: non si ossida mai'), casa), h('label.campo', h('span', 'Sfondo'), sf), h('label.campo', h('span', 'Lingua'), lin),

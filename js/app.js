@@ -18,6 +18,7 @@ import { apriAltro, applicaSfondo, sfondoScelto, bottoneGoogle } from './altro.j
 import { avviaDrive, daSalvare, stato, sincronizzaConTocco, collegato, configurato, serveTocco } from './drive.js';
 import { mandaFoto } from './foto.js';
 import { leggiHash } from './link.js';
+import { avviaAggiornamenti, versionePronta, apriNovita } from './aggiornamenti.js';
 
 const CORNICE = location.hash === '#cornice';
 applicaSfondo(sfondoScelto());
@@ -43,6 +44,7 @@ const perStile = () => { const p = scelta().stile === 'antica'; $('retro').hidde
 let nascosto = leggiLS('gev.ricordo-visto', '');
 function pillole() {
   const s = statistiche(), l = [], pr = prossimoViaggio(), corso = viaggioInCorso(), ieri = unAnnoFa();
+  if (versionePronta()) l.push(h('button.pillola.calda', { type: 'button', onclick: apriNovita }, icona('aggiorna', 18), 'Aggiornamento pronto'));
   const quiCasa = LINGUA === 'en' ? daAlpha2((navigator.language || '').split('-')[1]) || '826' : '380';
   if (!s.paesi) l.push(h('button.pillola.calda', { type: 'button', onclick: () => apriGrattata({ k: quiCasa }, { dopo: dopoPaese }) }, LINGUA === 'en' ? `Start at home: ${info(quiCasa).n}` : 'Inizia da casa: gratta l\'Italia'));
   if (corso) l.push(h('button.pillola.calda', { type: 'button', onclick: () => apriViaggio(corso.id) }, icona('viaggi', 18), corso.nome));
@@ -104,6 +106,7 @@ async function avvia() {
   ascolta('veduta', perStile);
   ascolta('da-salvare', daSalvare);
   ascolta('stato', () => { mostraConto(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
+  ascolta('versione', (p) => { pillole(); $('b-altro').toggleAttribute('data-nuova', !!p); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
   ascolta('sincronizzato', () => { mandaFoto(); if (!toccata() && !foglioAperto()) casa(); });
   ascolta('memoria-piena', () => avviso('Il dispositivo non ha più spazio per i dati del sito: libera memoria o collega Google.', { ms: 8000 }));
   alCambioFogli((f) => { margini(); const n = f ? f.nome : ''; for (const id of ['mappa', 'viaggi', 'ricordi', 'altro']) $('b-' + id).setAttribute('aria-current', String((n || 'mappa') === id)); });
@@ -111,18 +114,12 @@ async function avvia() {
   controllaTraguardi(true); primo = false;
   if (cfg && cfg.modo === 'github') import('./da-github.js').then((m) => m.lasciaGithub()).then((ok) => { if (ok) { mostraConto(); if (configurato()) avviso('Ora i viaggi vanno nel tuo Google Drive', { azione: 'Collega', fai: apriAltro, ms: 12000 }); } }).catch(() => {});
   avviaDrive();
-  if (CORNICE) { import('./cornice.js').then((m) => m.avviaCornice()); return; }
+  if (CORNICE) { import('./cornice.js').then((m) => m.avviaCornice()); avviaAggiornamenti({ cornice: true }); return; }
   window.addEventListener('hashchange', () => { if (location.hash === '#cornice') location.reload(); else if (!daIcona()) daLink(); });
   const link = daIcona() || await daLink();
   if (!link && !cfg && !haDati()) benvenuto(); else if (!cfg) mettiCfg({ modo: 'locale' });
   if (leggiLS('gev.posizione', false) && !link) setTimeout(() => import('./cronologia.js').then((m) => m.controllaPosizione()).catch(() => {}), 2500);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') registraSw();
-}
-function registraSw() {
-  let chiesto = false;
-  const proponi = (r) => { if (r.waiting && navigator.serviceWorker.controller) avviso('C\'è una versione nuova', { azione: 'Aggiorna', fai: () => { chiesto = true; r.waiting.postMessage('aggiorna'); }, ms: 15000 }); };
-  navigator.serviceWorker.register('sw.js').then((r) => { proponi(r); r.addEventListener('updatefound', () => { const n = r.installing; if (n) n.addEventListener('statechange', () => { if (n.state === 'installed') proponi(r); }); }); }).catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (chiesto) location.reload(); });
+  avviaAggiornamenti();
 }
 avvia();
 // Attrezzi per le prove automatiche
