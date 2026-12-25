@@ -16,6 +16,7 @@ La mappa del mondo da grattare, con i posti dove sei stato e con chi c'eri.
 - **Da stampare e condividere.** Poster in PDF, SVG e immagine (da A4 ad A0, quadri, cornici Frameo), video della grattata, adesivo trasparente, video del giro per la cornice.
 - **Modalità cornice.** Con `#cornice` alla fine dell'indirizzo la mappa gira da sola a tutto schermo.
 - **Si aggiorna.** A ogni apertura cerca una versione nuova e la propone con l'elenco delle novità. Da «Altro» si può cercare a mano. La cornice si aggiorna da sola.
+- **App Android con il widget.** Un mappamondo a sfondo trasparente gira sulla schermata Home con i paesi grattati. Si scarica dal sito: Altro, «Metti il mappamondo sulla Home». L'app apre questo stesso sito.
 - **Italiano e inglese**, installabile come app, funziona anche senza rete. Tenendo premuta l'icona si va dritti a «Gratta», «Il mio anno» o «Viaggi».
 
 ## Dati e privacy
@@ -63,9 +64,10 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `js/poster.js`, `video.js`, `tela.js` | Poster e video |
 | `js/musica.js`, `musica/` | Colonna sonora del riepilogo (120 battiti: le schermate durano un numero pari di secondi) e lettore di Spotify |
 | `js/aggiornamenti.js`, `novita.json`, `sw.js` | Ricerca, proposta e installazione delle versioni nuove; uso senza rete |
+| `js/app-android.js`, cartella `app/` | Il pulsante per l'app Android, il file da scaricare e il numero della sua versione |
 | `js/lingua.js`, `en.js`, `en-leggende.js` | Traduzione: i testi nel codice sono in italiano, l'inglese è un dizionario |
 
-A ogni rilascio, insieme: si aumenta la versione della cache in `sw.js` (è quello che fa scattare l'aggiornamento) e si aggiunge la versione in cima a `novita.json`, in italiano e in inglese.
+A ogni rilascio, insieme: si aumenta la versione della cache in `sw.js` (è quello che fa scattare l'aggiornamento) e si aggiunge la versione in cima a `novita.json`, in italiano e in inglese. Se cambia l'app Android si sostituisce il file in `app/` e si aumenta il numero in `app/versione.json` (il `versionCode` dell'app).
 
 ## Crediti
 

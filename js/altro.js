@@ -10,6 +10,7 @@ import { preferenze, mettiPreferenza, vibra } from './grattata.js';
 import { svuotaFoto, mandaFoto } from './foto.js';
 import { mandaMappa } from './viaggi.js';
 import { cercaAggiornamenti, apriNovita, versionePronta, versioneMia } from './aggiornamenti.js';
+import { suAndroid, apriApp, cercaApp } from './app-android.js';
 
 export const SFONDI = { nero: ['Nero', '#060607'], blu: ['Blu notte', '#071020'], grafite: ['Grafite', '#141619'] };
 export function applicaSfondo(n) { if (!SFONDI[n]) n = 'nero'; document.documentElement.dataset.sfondo = n; document.querySelector('meta[name="theme-color"]').content = SFONDI[n][1]; return n; }
@@ -38,7 +39,8 @@ function sezioneVersione(riga) {
   const cerca = riga('aggiorna', p ? 'Aggiorna l\'app' : 'Cerca aggiornamenti', p ? (p.v ? tx`È pronta la versione ${p.v}` : 'C\'è una versione nuova') : m ? tx`Hai la versione ${m.v} del ${dataLunga(m.data)}` : null, async () => {
     if (versionePronta()) { apriNovita(); return; }
     cerca.disabled = true; avviso('Cerco una versione nuova…', { ms: 20000 });
-    const r = await cercaAggiornamenti(); cerca.disabled = false;
+    const [r, app] = await Promise.all([cercaAggiornamenti(), cercaApp()]); cerca.disabled = false;
+    if (app && r !== 'pronta') { avviso('C\'è una versione nuova dell\'app'); return; }
     if (r === 'pronta') { avviso('C\'è una versione nuova'); apriNovita(); } else avviso(r === 'ultima' ? 'Hai già l\'ultima versione' : 'Non riesco a controllare: guarda la connessione e riprova');
   });
   return h('section.sezione', h('h3', 'Versione e aggiornamenti'), h('div.lista', cerca, riga('stella', 'Novità', 'Cosa è cambiato nelle ultime versioni', apriNovita)));
@@ -58,6 +60,7 @@ export function apriAltro() {
       const an = cambiaAnnullabile({ t: 'tutto', dati: d }); avviso(tx`Ripristinati ${cosa}`, { azione: 'Annulla', fai: an });
     } });
     metti(c, [sezioneAccount(f), sezioneVersione(riga),
+      suAndroid() ? h('section.sezione', h('h3', 'Sul telefono'), h('div.lista', riga('mondo', 'Metti il mappamondo sulla Home', 'Un widget che gira da solo, con i tuoi paesi', apriApp))) : null,
       h('section.sezione', h('h3', 'Da stampare e condividere'), h('div.lista', riga('quadro', 'Poster', 'Stampa, quadro o cornice Frameo', () => carica('./poster.js', (m) => m.apriPoster())), riga('video', 'Video della mappa', 'Il giro dei tuoi viaggi, per la cornice', () => carica('./video.js', (m) => m.apriVideoGiro())), riga('condividi', 'Manda la mia mappa', 'Per confrontarla con quella di un amico', mandaMappa), riga('mondo', 'Modalità cornice', 'La mappa gira da sola a tutto schermo', () => { location.hash = 'cornice'; location.reload(); }))),
       h('section.sezione', h('h3', 'Aggiungi in blocco'), h('div.lista', riga('cronologia', 'Dagli Spostamenti di Google Maps', 'Paesi, viaggi e come ti sei mosso', () => carica('./cronologia.js', (m) => m.apriCronologia())))),
       h('section.sezione', h('h3', 'Preferenze'), h('label.campo', h('span', 'Il tuo nome, per poster e viaggi condivisi'), h('input', { type: 'text', maxlength: 30, value: dati.nome, onchange: (e) => { if (e.target.value.trim() !== dati.nome) cambia({ t: 'nome', nome: e.target.value.trim() }); } })), h('label.campo', h('span', 'Dove vivi: non si ossida mai'), casa), h('label.campo', h('span', 'Sfondo'), sf), h('label.campo', h('span', 'Lingua'), lin),

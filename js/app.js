@@ -19,6 +19,7 @@ import { avviaDrive, daSalvare, stato, sincronizzaConTocco, collegato, configura
 import { mandaFoto } from './foto.js';
 import { leggiHash } from './link.js';
 import { avviaAggiornamenti, versionePronta, apriNovita } from './aggiornamenti.js';
+import { avviaApp } from './app-android.js';
 
 const CORNICE = location.hash === '#cornice';
 applicaSfondo(sfondoScelto());
@@ -119,7 +120,7 @@ async function avvia() {
   const link = daIcona() || await daLink();
   if (!link && !cfg && !haDati()) benvenuto(); else if (!cfg) mettiCfg({ modo: 'locale' });
   if (leggiLS('gev.posizione', false) && !link) setTimeout(() => import('./cronologia.js').then((m) => m.controllaPosizione()).catch(() => {}), 2500);
-  avviaAggiornamenti();
+  avviaAggiornamenti(); avviaApp();
 }
 avvia();
 // Attrezzi per le prove automatiche
