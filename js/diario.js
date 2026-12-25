@@ -1,0 +1,73 @@
+// Il diario dell'app Android: il telefono segna da solo dove si trova, a grandi linee, e qui i punti diventano viaggi da confermare.
+// I punti restano sul telefono: nei dati finisce solo il viaggio che la persona aggiunge.
+import { dico, tx, LOC } from './lingua.js';
+import { leggiLS, scriviLS, periodo, avvisa } from './base.js';
+import { h, metti, apriFoglio, chiudiFoglio, chiudiTutti, avviso } from './fogli.js';
+import { icona } from './icone.js';
+import { info, distanzaKm, paeseDi } from './geo.js';
+import { dati, visto, cambia, cambiaAnnullabile } from './dati.js';
+import { cittaTutte, cittaVicina } from './schede.js';
+import { MEZZI, perMezzo } from './mosse.js';
+import { trovaViaggi, confrontaViaggi, applicaViaggi, unisciVicine } from './spostamenti.js';
+import { aeroporti, vicinoA } from './giri.js';
+
+const ORA = 36e5, G = 864e5, SOSTA = 40 * 6e4;
+export const app = () => (window.__gevApp && window.__gevApp.permessi ? window.__gevApp : null); // solo l'app nuova sa farlo
+// Il ponte dell'app arriva poco dopo la pagina
+export async function aspettaApp(ms = 8000) { if (!/; wv\)/.test(navigator.userAgent) && !window.__gevPonte) return null; for (let t = 0; t < ms && !app(); t += 200) await new Promise((ok) => setTimeout(ok, 200)); return app(); }
+
+// Dai punti (tempo, longitudine, latitudine, minuti) a soste e tratte, nello stesso formato degli Spostamenti di Google
+export function daPunti(l, aer = []) {
+  const P = []; for (let i = 0; i + 3 < l.length; i += 4) P.push({ t: l[i], p: [l[i + 1] / 1e5, l[i + 2] / 1e5], off: l[i + 3] }); P.sort((a, b) => a.t - b.t);
+  const gr = []; P.forEach((q) => { const c = gr[gr.length - 1]; if (c && distanzaKm(c.p, q.p) < 5 && q.t - c.b <= 4 * G) { c.b = q.t; const w = 1 / Math.min(40, ++c.n); c.p = [c.p[0] + (q.p[0] - c.p[0]) * w, c.p[1] + (q.p[1] - c.p[1]) * w]; } else gr.push({ p: q.p.slice(), a: q.t, b: q.t, off: q.off, n: 1 }); });
+  const visite = [], tratte = []; let da = null, via = [];
+  const vola = (x, y) => { const km = distanzaKm(x.p, y.p), ore = Math.max(0.05, (y.a - x.b) / ORA); return km >= 200 && km / ore >= 150; };
+  const scalo = (p) => { const a = vicinoA(aer, p, 30); return a ? [a[2], a[3]] : p; };
+  const tratta = (m, x, y, v) => { if (y.a > x.b && distanzaKm(x.p, y.p) > 0.5) { const l2 = [x.p, ...v.map((q) => q.p), y.p]; let km = 0; for (let i = 1; i < l2.length; i++) km += distanzaKm(l2[i - 1], l2[i]); tratte.push({ m, a: x.b, b: y.a, da: x.p, al: y.p, km: m === 'aereo' ? km : km * 1.15, off: x.off, via: v.map((q) => q.p) }); } }; // le strade sono più lunghe della linea fra due punti
+  gr.forEach((c, i) => {
+    const ferma = c.b - c.a >= SOSTA; if (ferma) visite.push({ p: c.p, a: c.a, b: c.b, off: c.off, casa: false });
+    const prec = gr[i - 1]; if (prec) { if (vola(prec, c)) { const x = { ...prec, p: scalo(prec.p) }, y = { ...c, p: scalo(c.p) }; if (da && da !== prec) tratta('altro', da, prec, via.slice(0, -1)); tratta('aereo', x, y, []); da = c; via = []; if (ferma) return; } }
+    if (ferma) { if (da) tratta('altro', da, c, via.filter((q) => q !== da)); da = c; via = []; } else if (da && da !== c) via.push(c);
+  });
+  tratte.sort((a, b) => a.a - b.a); return { visite, tratte };
+}
+// Dove passa più notti: è casa
+export function casaProbabile(visite, vicino = null) {
+  if (vicino) visite = visite.filter((v) => distanzaKm(vicino, v.p) < 15);
+  const g = []; let tot = 0; visite.forEach((v) => { let n = 0; for (let k = Math.ceil((v.a + v.off * 6e4 - 3.5 * ORA) / G); k * G + 3.5 * ORA <= v.b + v.off * 6e4; k++) n++; if (!n) return; tot += n; const z = g.find((q) => distanzaKm(q.p, v.p) < 5); if (z) z.n += n; else g.push({ p: v.p, n }); });
+  g.sort((a, b) => b.n - a.n); return g[0] && (vicino || (g[0].n >= 5 && g[0].n > tot / 2)) ? g[0].p : null;
+}
+export async function zonaDa(lon, lat) { const k = paeseDi(lon, lat, 15), c = cittaVicina(await cittaTutte(), lon, lat, 30, k); return c ? { n: c.n, lat: c.lat, lon: c.lon, k } : null; }
+
+export async function viaggiDaiPunti(l) {
+  const x = daPunti(l, await aeroporti());
+  if (!dati.zona) { const p = casaProbabile(x.visite), z = p && await zonaDa(p[0], p[1]); if (z) cambia({ t: 'insieme', ops: [{ t: 'zona', z }, ...(dati.casa || !z.k ? [] : [{ t: 'casa', k: z.k }])] }); }
+  if (!dati.zona) return [];
+  const citta = [dati.zona.lon, dati.zona.lat], casa = casaProbabile(x.visite, citta) || citta; // il punto vero serve a non salvarlo: attorno a casa il tracciato si toglie
+  const v = await trovaViaggi(x, () => {}, { casa, gite: true });
+  return v.filter((q) => q.finito).map((q) => ({ ...q, tappe: unisciVicine(q.tappe) }));
+}
+let pronti = [];
+export const daConfermare = () => pronti;
+const fatti = () => leggiLS('gev.diario', { fino: '' });
+// A ogni apertura: è tornato da qualche parte?
+export async function controllaDiario() {
+  const a = app(); if (!a) return; const s = await a.permessi(); if (!s.diario) return;
+  const fino = fatti().fino, da = fino ? Date.parse(fino) - 12 * G : 0, l = await a.punti(da); pronti = confrontaViaggi((await viaggiDaiPunti(l)).filter((q) => q.al > fino)).sort((x, y) => x.dal.localeCompare(y.dal)); avvisa('diario');
+}
+const passa = (q) => { const f = fatti(); if (q.al > f.fino) scriviLS('gev.diario', { ...f, fino: q.al }); pronti = pronti.filter((x) => x !== q); avvisa('diario'); };
+export function apriConferma() {
+  const q = pronti[0]; if (!q) return; let mezzo = 'auto';
+  const terra = q.mosse.filter((m) => m.m !== 'aereo' && m.m !== 'piedi').reduce((s, m) => s + m.km, 0), voli = q.mosse.filter((m) => m.m === 'aereo'), nuovi = q.paesi.filter((k) => !visto(k));
+  apriFoglio({ nome: 'conferma-viaggio', titolo: 'Aggiungo questo viaggio?', sotto: `${q.nome}, ${periodo(q.dal, q.al)}`, vivo: false, corpo: (c, f) => {
+    const scelte = ['auto', 'treno', 'bus', 'nave', 'altro'];
+    metti(c, [h('p.catena', [dati.zona.n, ...q.tappe.map((t) => t.nome), dati.zona.n].flatMap((t, i) => (i ? [icona('avanti', 16), h('span', t)] : [h('span', t)]))),
+      voli.length ? h('p.piccolo-testo', { style: 'margin-top:10px' }, tx`In aereo ${Math.round(voli.reduce((s, m) => s + m.km, 0)).toLocaleString(LOC)} km`) : null,
+      terra >= 10 ? h('section.sezione', h('h3', tx`E gli altri ${Math.round(terra).toLocaleString(LOC)} km?`), h('div.etichette', { role: 'group' }, scelte.map((m) => h('button.etichetta', { type: 'button', 'aria-pressed': String(m === mezzo), onclick: () => { mezzo = m; f.ridisegna(); } }, icona(m === 'altro' ? 'altro_mezzo' : m, 18), MEZZI[m])))) : null,
+      nuovi.length ? h('p.testo', { style: 'margin-top:16px' }, dico('Gratto anche '), nuovi.map((k) => `${info(k).f} ${info(k).n}`).join(', ')) : null,
+      h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => {
+        const v = { ...q, mosse: q.mosse.map((m) => (m.m === 'altro' ? { ...m, m: mezzo } : m)) }, an = cambiaAnnullabile({ t: 'insieme', ops: applicaViaggi([v], []) }); passa(q); chiudiTutti(); avviso(tx`${q.nome} è nei tuoi viaggi`, { azione: 'Annulla', fai: an, ms: 9000 }); if (pronti.length) setTimeout(apriConferma, 700);
+      } }, q.v ? 'Aggiungi gli spostamenti' : 'Aggiungi il viaggio'), h('button.secondario', { type: 'button', onclick: () => { passa(q); chiudiFoglio(f); if (pronti.length) setTimeout(apriConferma, 500); } }, 'Non è un viaggio'))]);
+  } });
+}
+export const riassuntoMezzi = (l) => perMezzo(l).filter((z) => z.km >= 1).slice(0, 3);

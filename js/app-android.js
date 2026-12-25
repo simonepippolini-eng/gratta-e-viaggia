@@ -8,8 +8,8 @@ export const linkWidget = () => `intent://widget#Intent;scheme=grattaeviaggia;pa
 
 export function apriApp() {
   apriFoglio({ nome: 'app', titolo: 'Il mappamondo sulla Home', vivo: false, corpo: (c) => metti(c, [
-    h('img', { src: 'app/mappamondo.webp', alt: '', width: 220, height: 220, style: 'display:block;margin:0 auto 14px;max-width:62%;height:auto' }),
-    h('p.testo', 'Gira da solo, senza sfondo, con i paesi che hai grattato. Serve l\'app Android: è questa stessa mappa, più il widget.'),
+    h('img', { src: 'app/mappamondo.webp', alt: '', width: 400, height: 264, style: 'display:block;margin:0 auto 14px;max-width:100%;height:auto' }),
+    h('p.testo', 'Gira da solo, senza sfondo, con i paesi che hai grattato. Lo componi tu: misura, mappamondo e, se vuoi, l\'orologio con il nome del posto in cui sei. Serve l\'app Android: è questa stessa mappa, e in più segna i viaggi da sola e conta i passi.'),
     bottone('.primario', 'mondo', 'Metti il widget', () => { location.href = linkWidget(); }, { style: 'width:100%' }),
     h('section.sezione', h('h3', 'La prima volta'), h('ol.passi', [
       'Il telefono scarica l\'app: quando ha finito, tocca Apri.',

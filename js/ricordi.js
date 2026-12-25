@@ -10,6 +10,8 @@ import { LUOGHI } from './leggende.js';
 import { apriViaggio, apriPersona, faccia, puntiPercorso, puntoCasa, durataViaggio, righeMezzi } from './viaggi.js';
 import { kmMosse } from './mosse.js';
 import { schedaPosto, apriPaese } from './schede.js';
+import { haPassi, passi as tuttiPassi, sezionePassi } from './passi.js';
+import { apriGiri } from './giri.js';
 
 const fatto = (v) => { const d = dateViaggio(v); return !d.dal || d.dal <= oggi(); };
 // Numeri su tutti i viaggi, o su quelli di un anno
@@ -43,6 +45,7 @@ export function traguardi() {
     passi('v10', '10', 'Dieci viaggi', n.vs.length, 10), passi('g100', '100', '100 giorni in giro', n.giorni, 100), passi('km', '🌍', 'Un giro del mondo: 40.000 km', n.km, 40000),
     passi('amico', '♥', 'Cinque viaggi con la stessa persona', maxCon, 5), passi('eq', '0°', 'Oltre l\'equatore', n.posti.some((p) => p.lat < 0) || Object.keys(dati.paesi).some((k) => { const c = corpoPaese(k); return c && c.r[3] < 0; }) ? 1 : 0, 1),
     passi('artico', '66°', 'Oltre il circolo polare', n.posti.some((p) => p.lat > 66.56) ? 1 : 0, 1),
+    ...(haPassi() ? (() => { const p = tuttiPassi(); return [passi('ps1', '1M', 'Un milione di passi', p.tot, 1e6), passi('ps5', '5M', 'Cinque milioni di passi', p.tot, 5e6), passi('psg', '20k', '20.000 passi in un giorno', p.record ? p.record.n : 0, 20000), passi('psv', '100k', '100.000 passi in un viaggio', p.viaggi.length ? p.viaggi[0].n : 0, 1e5), passi('psp', '5', 'A piedi in cinque paesi', p.paesi.length, 5)]; })() : []),
     passi('tesori', '✕', 'Dieci luoghi storici della carta antica', LUOGHI.filter((l) => n.posti.some((p) => distanzaKm([p.lon, p.lat], [l.lon, l.lat]) < 30)).length, 10),
   ];
 }
@@ -77,7 +80,9 @@ export function apriRicordi() {
     c.append(h('section.sezione', h('h3', 'I tuoi numeri'), h('div.numeri', num(s.paesi, s.paesi === 1 ? 'paese' : 'paesi'), num(percTesto(s.perc), 'delle terre emerse'), num(s.regioni, s.regioni === 1 ? 'regione' : 'regioni'), num(n.giorni.toLocaleString(LOC), n.giorni === 1 ? 'giorno in viaggio' : 'giorni in viaggio'), num(n.km.toLocaleString(LOC), n.mosse.length ? 'km in viaggio' : 'km in linea d\'aria'), num(n.vs.length, n.vs.length === 1 ? 'viaggio' : 'viaggi'),
       n.compagno ? h('button.numero.largo', { type: 'button', style: 'text-align:left', onclick: () => apriPersona(n.compagno.q.id) }, h('span', h('b', n.compagno.q.nome), tx`Con chi viaggi di più: ${plurale(n.compagno.n, 'viaggio', 'viaggi')}`), faccia(n.compagno.q)) : null,
       n.lontano && n.lontano.km > 300 ? h('button.numero.largo', { type: 'button', style: 'text-align:left', onclick: () => schedaPosto(n.lontano.p.id) }, h('span', h('b', n.lontano.p.nome), tx`Il punto più lontano da casa: ${Math.round(n.lontano.km).toLocaleString(LOC)} km`)) : null)));
+    if (n.vs.length) c.append(h('div.lista', h('button.voce', { type: 'button', onclick: () => apriGiri() }, h('span.segno', icona('percorso')), h('span.testi', h('b', 'I tuoi spostamenti'), h('small', 'Da casa alle mete e ritorno, viaggio per viaggio')), icona('avanti', 18))));
     if (n.mosse.length) c.append(h('section.sezione', h('h3', 'Come ti sei mosso'), righeMezzi(n.mosse)));
+    const sp = sezionePassi(apriViaggio); if (sp) c.append(sp);
     const tr = traguardi().sort((a, b) => b.preso - a.preso || b.ora / b.serve - a.ora / a.serve);
     c.append(h('section.sezione', h('h3', 'Traguardi', h('small', tx`${tr.filter((t) => t.preso).length} su ${tr.length}`)), h('div.traguardi', tr.map((t) => h('div.traguardo' + (t.preso ? '.preso' : ''), h('span.medaglia' + (t.preso ? '.presa-si' : ''), { 'aria-hidden': 'true' }, t.segno), h('span', t.nome, t.preso ? null : h('small', { style: 'display:block' }, t.serve > 1 ? tx`${t.ora.toLocaleString(LOC)} di ${t.serve.toLocaleString(LOC)}` : 'Da fare')))))));
     const tot = {}, miei = {}; Object.keys(PAESI).forEach((k) => { const q = PAESI[k].c; if (q) tot[q] = (tot[q] || 0) + 1; }); Object.keys(dati.paesi).forEach((k) => { const q = info(k).c; if (q) miei[q] = (miei[q] || 0) + 1; });

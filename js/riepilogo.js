@@ -13,6 +13,7 @@ import { MEZZI, perMezzo, tratteDi } from './mosse.js';
 import { finta, disegnaScena, TIT, SANS, aCapo, scriviIn, caratteriPronti } from './tela.js';
 import { puntiPercorso, durataViaggio } from './viaggi.js';
 import { urlFoto } from './foto.js';
+import { passi } from './passi.js';
 import { preparaDettagli } from './poster.js';
 import * as musica from './musica.js';
 
@@ -41,6 +42,13 @@ export async function costruisci(anno) {
   // come ci si è mossi, dal file degli Spostamenti
   const mz = perMezzo(n.mosse).filter((z) => z.km >= 1).slice(0, 5);
   if (mz.length) s.push({ nome: 'mezzi', d: 6, disegna: (x, t) => { nero(x); let y = testo(x, 'Come mi sono mosso', 400, { px: 104, peso: 700, col: '#f8e6b6' }) + 90; const max = Math.sqrt(mz[0].km); mz.forEach((z, i) => { const v = e3((t - 0.3 - i * 0.28) / 0.7), Y = y + i * 236; testo(x, MEZZI[z.m], Y, { px: 58, peso: 500, fam: SANS, col: '#aeaba4', al: v }); testo(x, `${Math.round(z.km * v).toLocaleString(LOC)} km`, Y + 92, { px: 92, peso: 700, al: v }); x.save(); x.beginPath(); const L = (W - 160) * Math.max(0.03, Math.sqrt(z.km) / max) * v; if (x.roundRect) x.roundRect(80, Y + 124, L, 14, 7); else x.rect(80, Y + 124, L, 14); x.fillStyle = '#e2bd6c'; x.fill(); x.restore(); }); } });
+  // i passi: tutti quelli dell'anno, e quanti ne sono rimasti in ogni paese
+  const ps = passi(anno);
+  if (ps.tot > 1000) s.push({ nome: 'passi', d: 6, disegna: (x, t) => {
+    x.fillStyle = '#4a2415'; x.fillRect(0, 0, W, H); const g = x.createRadialGradient(W * 0.2, H * 0.12, 0, W * 0.2, H * 0.12, W * 1.5); g.addColorStop(0, '#ec9a72'); g.addColorStop(1, 'rgba(74,36,21,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    let y = testo(x, 'Ho camminato', 420, { px: 70, peso: 500 }); y = testo(x, conta(ps.tot, t), y + 110, { px: ps.tot >= 1e6 ? 190 : 230, peso: 700, col: '#fff3e6', inter: 0.62 }); y = testo(x, 'passi', y, { px: 96 }) + 50;
+    const l = ps.paesi.slice(0, 5), max = l.length ? l[0].n : 1; l.forEach((q, i) => { const v = e3((t - 0.9 - i * 0.25) / 0.6), Y = y + i * 168; testo(x, `${info(q.k).f} ${info(q.k).n}`, Y, { px: 50, peso: 500, fam: SANS, al: v }); x.save(); x.globalAlpha = v; x.textAlign = 'right'; x.fillStyle = '#fff3e6'; x.font = `600 50px ${SANS}`; x.fillText(Math.round(q.n * v).toLocaleString(LOC), W - 80, Y); x.restore(); x.fillStyle = '#f8e6b6'; x.beginPath(); const L = (W - 160) * Math.max(0.015, q.n / max) * v; if (x.roundRect) x.roundRect(80, Y + 28, L, 12, 6); else x.rect(80, Y + 28, L, 12); x.fill(); });
+  } });
   // 4. giorni e viaggio più lungo
   const lungo = n.vs.map((v) => ({ v, g: durataViaggio(v) })).sort((a, b) => b.g - a.g)[0];
   if (n.giorni) s.push({ nome: 'giorni', d: 4, disegna: (x, t) => { nero(x); const pct = n.giorni / 365, q = 26, lato = (W - 160) / q; for (let i = 0; i < 365; i++) { const on = i < 365 * pct * e3(t / 1.8), X = 80 + (i % q) * lato, Y = 1180 + Math.floor(i / q) * lato; x.beginPath(); x.arc(X + lato / 2, Y + lato / 2, lato * 0.34, 0, 7); x.fillStyle = on ? '#e2bd6c' : '#1d1f23'; x.fill(); } let y = testo(x, conta(n.giorni, t), 520, { px: 340, peso: 700, col: '#f8e6b6', inter: 0.42 }); y = testo(x, n.giorni === 1 ? 'giorno in viaggio' : 'giorni in viaggio', y, { px: 84 }); if (lungo && lungo.g > 1) testo(x, tx`Il più lungo: ${lungo.v.nome}, ${lungo.g} giorni`, y + 70, { px: 48, peso: 500, fam: SANS, col: '#aeaba4', al: e3((t - 1) / 0.5) }); } });

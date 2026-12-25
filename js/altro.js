@@ -10,6 +10,8 @@ import { preferenze, mettiPreferenza, vibra } from './grattata.js';
 import { svuotaFoto, mandaFoto } from './foto.js';
 import { mandaMappa } from './viaggi.js';
 import { cercaAggiornamenti, apriNovita, versionePronta, versioneMia } from './aggiornamenti.js';
+import { apriPosizione, scegliCasa, casaDetta } from './posizione.js';
+import { app } from './diario.js';
 import { suAndroid, apriApp, cercaApp } from './app-android.js';
 
 export const SFONDI = { nero: ['Nero', '#060607'], blu: ['Blu notte', '#071020'], grafite: ['Grafite', '#141619'] };
@@ -62,6 +64,7 @@ export function apriAltro() {
     metti(c, [sezioneAccount(f), sezioneVersione(riga),
       suAndroid() ? h('section.sezione', h('h3', 'Sul telefono'), h('div.lista', riga('mondo', 'Metti il mappamondo sulla Home', 'Un widget che gira da solo, con i tuoi paesi', apriApp))) : null,
       h('section.sezione', h('h3', 'Da stampare e condividere'), h('div.lista', riga('quadro', 'Poster', 'Stampa, quadro o cornice Frameo', () => carica('./poster.js', (m) => m.apriPoster())), riga('video', 'Video della mappa', 'Il giro dei tuoi viaggi, per la cornice', () => carica('./video.js', (m) => m.apriVideoGiro())), riga('condividi', 'Manda la mia mappa', 'Per confrontarla con quella di un amico', mandaMappa), riga('mondo', 'Modalità cornice', 'La mappa gira da sola a tutto schermo', () => { location.hash = 'cornice'; location.reload(); }))),
+      h('section.sezione', h('h3', 'Dove sei e dove vivi'), h('div.lista', riga('casa', 'La tua città', casaDetta(), () => scegliCasa(() => {})), riga('qui', app() ? 'Posizione, spostamenti e passi' : 'La posizione', app() ? 'Viaggi segnati da soli e contapassi' : 'Per proporti i posti nuovi', () => apriPosizione()))),
       h('section.sezione', h('h3', 'Aggiungi in blocco'), h('div.lista', riga('cronologia', 'Dagli Spostamenti di Google Maps', 'Paesi, viaggi e come ti sei mosso', () => carica('./cronologia.js', (m) => m.apriCronologia())))),
       h('section.sezione', h('h3', 'Preferenze'), h('label.campo', h('span', 'Il tuo nome, per poster e viaggi condivisi'), h('input', { type: 'text', maxlength: 30, value: dati.nome, onchange: (e) => { if (e.target.value.trim() !== dati.nome) cambia({ t: 'nome', nome: e.target.value.trim() }); } })), h('label.campo', h('span', 'Dove vivi: non si ossida mai'), casa), h('label.campo', h('span', 'Sfondo'), sf), h('label.campo', h('span', 'Lingua'), lin),
         h('div', { style: 'margin-top:10px' }, interruttore('Suono mentre gratti', preferenze.suono, (v) => mettiPreferenza('suono', v)), navigator.vibrate ? interruttore('Vibrazione', preferenze.vibra, (v) => { mettiPreferenza('vibra', v); vibra(30); }) : null, interruttore('Proponi i posti nuovi quando apro l\'app', leggiLS('gev.posizione', false), (v) => { scriviLS('gev.posizione', v); if (v) import('./cronologia.js').then((m) => m.controllaPosizione(true)).catch(() => {}); }))),

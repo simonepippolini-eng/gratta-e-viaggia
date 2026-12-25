@@ -13,8 +13,11 @@ const data = (v) => (dataOk(v) ? v : '');
 const volte = (v) => Math.max(1, Math.min(99, Math.floor(+v) || 1));
 
 export const MAX_FOTO = 5;
-export const vuoto = () => ({ versione: 2, nome: '', casa: '', paesi: {}, regioni: {}, posti: [], viaggi: [], persone: [], desideri: [], canzoni: {}, aggiornato: null });
+export const vuoto = () => ({ versione: 2, nome: '', casa: '', paesi: {}, regioni: {}, posti: [], viaggi: [], persone: [], desideri: [], canzoni: {}, zona: null, passi: {}, aggiornato: null });
 const canzoneOk = (a, c) => /^\d{4}$/.test(a) && /^(track|album|playlist|artist):[A-Za-z0-9]{22}$/.test(c); // la musica del riepilogo di un anno, da Spotify
+// la città da cui partono i viaggi, e i passi di ogni giorno: stanno solo nei dati di chi usa l'app, mai nei link condivisi
+const pulisciZona = (z) => (z && isFinite(+z.lat) && isFinite(+z.lon) && Math.abs(+z.lat) <= 90 && Math.abs(+z.lon) <= 180 && testo(z.n, 60).trim() ? { n: testo(z.n, 60).trim(), lat: Math.round(+z.lat * 100) / 100, lon: Math.round(+z.lon * 100) / 100, k: paeseEsiste(String(z.k)) ? String(z.k) : '' } : null);
+const mettiPassi = (d, g) => { for (const [k, n] of Object.entries(g || {})) { const v = Math.round(+n); if (data(k) && v > 0 && v <= 200000 && v > (d.passi[k] || 0)) d.passi[k] = v; } };
 function pulisciVisita(x) {
   const o = { data: data(x.data), nota: testo(x.nota, 140) };
   if (volte(x.volte) > 1) o.volte = volte(x.volte);
@@ -76,6 +79,7 @@ export function normalizza(d) {
   for (const q of Array.isArray(d.persone) ? d.persone : []) if (q) { const p = pulisciPersona(q); if (!visti.has(p.id)) { visti.add(p.id); v.persone.push(p); } }
   v.desideri = [...new Set((Array.isArray(d.desideri) ? d.desideri : []).map(String).filter(paeseEsiste))];
   for (const [a, c] of Object.entries(d.canzoni || {})) if (canzoneOk(a, c)) v.canzoni[a] = c;
+  v.zona = pulisciZona(d.zona); mettiPassi(v, d.passi);
   v.aggiornato = typeof d.aggiornato === 'string' ? d.aggiornato : null;
   return v;
 }
@@ -113,6 +117,8 @@ function applica(d, op) {
     case 'togli-persona': d.persone = d.persone.filter((q) => q.id !== op.id); d.viaggi.forEach((v) => { v.con = v.con.filter((q) => q !== op.id); }); break;
     case 'desiderio': d.desideri = d.desideri.filter((k) => k !== op.k); if (op.si && paeseEsiste(op.k)) d.desideri.push(op.k); break;
     case 'canzone': d.canzoni = { ...d.canzoni }; if (canzoneOk(op.anno, op.id)) d.canzoni[op.anno] = op.id; else delete d.canzoni[op.anno]; break;
+    case 'zona': d.zona = pulisciZona(op.z); break;
+    case 'passi': d.passi = { ...d.passi }; mettiPassi(d, op.g); break; // contano solo in salita: un telefono che ne sa meno non toglie niente
     case 'nome': d.nome = testo(op.nome, 30); break;
     case 'casa':
       d.casa = op.k && paeseEsiste(op.k) ? op.k : '';
@@ -143,6 +149,7 @@ function unisci(d, o) {
   for (const l of ['viaggi', 'persone', 'posti']) for (const x of o[l]) if (!d[l].some((q) => q.id === x.id)) d[l].push(x);
   for (const k of o.desideri) if (!d.desideri.includes(k)) d.desideri.push(k);
   d.canzoni = { ...o.canzoni, ...d.canzoni };
+  mettiPassi(d, o.passi); if (!d.zona) d.zona = o.zona;
   if (!d.nome) d.nome = o.nome;
   if (!d.casa) d.casa = o.casa;
 }
@@ -188,7 +195,7 @@ function differenza(prima, dopo) {
     const a = new Map(prima[l].map((x) => [x.id, x])), b = new Map(dopo[l].map((x) => [x.id, x]));
     for (const id of new Set([...a.keys(), ...b.keys()])) if (diverso(a.get(id), b.get(id))) op.liste[l][id] = a.get(id) || null;
   }
-  for (const c of ['nome', 'casa', 'desideri', 'canzoni']) if (diverso(prima[c], dopo[c])) op.campi[c] = prima[c];
+  for (const c of ['nome', 'casa', 'desideri', 'canzoni', 'zona', 'passi']) if (diverso(prima[c], dopo[c])) op.campi[c] = prima[c];
   return op;
 }
 // Come cambia(), ma restituisce la funzione che annulla solo questa modifica
@@ -201,7 +208,7 @@ export function cambiaAnnullabile(op) {
 }
 // Dopo un salvataggio o una lettura dall'account: nuova base, e tolgo dalla coda le operazioni già salvate
 export function nuovaBase(b, salvate = 0) { base = b; coda = coda.slice(salvate); persisti(); ricalcola(); }
-export function azzera() { [LS.dati, LS.coda, LS.cfg, LS.viaggio, 'gev.sha', 'gev.traguardi', 'gev.proposto', 'gev.ricordo-visto'].forEach((k) => scriviLS(k, null)); cfg = null; base = vuoto(); coda = []; ricalcola(); }
+export function azzera() { [LS.dati, LS.coda, LS.cfg, LS.viaggio, 'gev.sha', 'gev.traguardi', 'gev.proposto', 'gev.ricordo-visto', 'gev.diario', 'gev.dove'].forEach((k) => scriviLS(k, null)); cfg = null; base = vuoto(); coda = []; ricalcola(); }
 export const haDati = (d = dati) => Object.keys(d.paesi).length > 0 || d.posti.length > 0 || d.viaggi.length > 0;
 
 // ---------- Domande sui dati (con un indice, per non ripassare tutti i posti ogni volta) ----------

@@ -12,6 +12,7 @@ import { apriGrattata, telaSagoma } from './grattata.js';
 import { apriPosto, rigaPosto } from './schede.js';
 import { mostraPercorso, chiudiSopra, confronta } from './vista.js';
 import { MEZZI, perMezzo, tratteDi, kmMosse } from './mosse.js';
+import { rigaPassi } from './passi.js';
 
 const giorni = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
 export const tra = (d) => giorni(oggi(), d);
@@ -28,7 +29,7 @@ export function puntiPercorso(id) {
   if (dati.casa && t.length) { const c = puntoCasa(); if (c && t.every((q) => distanzaKm(q, c) > 40)) return [c, ...t, c]; }
   return t;
 }
-export function puntoCasa() { const c = dati.casa && corpoPaese(dati.casa); return c ? c.centro : null; }
+export function puntoCasa() { if (dati.zona) return [dati.zona.lon, dati.zona.lat]; const c = dati.casa && corpoPaese(dati.casa); return c ? c.centro : null; }
 
 // ---------- Persone ----------
 const TINTE = [ORO[3][1], RAME, VERDERAME, '#9fb3cf', '#d8c08a', '#c9a0b4', '#8fb7c9'];
@@ -120,6 +121,7 @@ export function apriViaggio(id) {
     c.append(h('section.sezione', h('h3', 'Tappe', h('small', t.length ? String(t.length) : '')), t.length ? h('div.lista', t.map((p) => rigaPosto(p))) : h('p.vuoto', 'Aggiungi i posti dove sei stato: compaiono sulla mappa e formano il percorso.'),
       bottone('.testuale', 'piu', 'Aggiungi una tappa', () => apriPosto({ viaggio: id, data: t.length ? t[t.length - 1].data : d.dal, paese: ks.length === 1 ? ks[0] : '' }))));
     if (v.mosse) c.append(h('section.sezione', h('h3', 'Come ti sei mosso', h('small', tx`${Math.round(kmMosse(v)).toLocaleString(LOC)} km`)), righeMezzi(v.mosse), bottone('.testuale', 'cestino', 'Togli gli spostamenti', () => { const { mosse, ...senza } = viaggioDi(id), a = cambiaAnnullabile({ t: 'viaggio', v: senza }); avviso('Spostamenti tolti da questo viaggio', { azione: 'Annulla', fai: a }); })));
+    const pas = rigaPassi(id); if (pas) c.append(pas);
     c.append(sezioneFoto(v, f));
     if (v.nota) c.append(h('section.sezione', h('h3', 'Note'), h('p.nota-lunga', v.nota)));
     c.append(h('div.sezione', bottone('.testuale.pericolo', 'cestino', 'Elimina il viaggio', async () => {
