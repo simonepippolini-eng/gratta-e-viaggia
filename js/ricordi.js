@@ -12,6 +12,7 @@ import { kmMosse } from './mosse.js';
 import { schedaPosto, apriPaese } from './schede.js';
 import { haPassi, passi as tuttiPassi, sezionePassi } from './passi.js';
 import { apriGiri } from './giri.js';
+import { apriGiornata, siVede } from './giornata.js';
 
 const fatto = (v) => { const d = dateViaggio(v); return !d.dal || d.dal <= oggi(); };
 // Numeri su tutti i viaggi, o su quelli di un anno
@@ -80,6 +81,7 @@ export function apriRicordi() {
     c.append(h('section.sezione', h('h3', 'I tuoi numeri'), h('div.numeri', num(s.paesi, s.paesi === 1 ? 'paese' : 'paesi'), num(percTesto(s.perc), 'delle terre emerse'), num(s.regioni, s.regioni === 1 ? 'regione' : 'regioni'), num(n.giorni.toLocaleString(LOC), n.giorni === 1 ? 'giorno in viaggio' : 'giorni in viaggio'), num(n.km.toLocaleString(LOC), n.mosse.length ? 'km in viaggio' : 'km in linea d\'aria'), num(n.vs.length, n.vs.length === 1 ? 'viaggio' : 'viaggi'),
       n.compagno ? h('button.numero.largo', { type: 'button', style: 'text-align:left', onclick: () => apriPersona(n.compagno.q.id) }, h('span', h('b', n.compagno.q.nome), tx`Con chi viaggi di più: ${plurale(n.compagno.n, 'viaggio', 'viaggi')}`), faccia(n.compagno.q)) : null,
       n.lontano && n.lontano.km > 300 ? h('button.numero.largo', { type: 'button', style: 'text-align:left', onclick: () => schedaPosto(n.lontano.p.id) }, h('span', h('b', n.lontano.p.nome), tx`Il punto più lontano da casa: ${Math.round(n.lontano.km).toLocaleString(LOC)} km`)) : null)));
+    if (siVede()) c.append(h('div.lista', h('button.voce', { type: 'button', onclick: () => apriGiornata() }, h('span.segno', icona('piedi')), h('span.testi', h('b', 'Oggi'), h('small', 'Passi, ultimi sette giorni e dove sei stato')), icona('avanti', 18))));
     if (n.vs.length) c.append(h('div.lista', h('button.voce', { type: 'button', onclick: () => apriGiri() }, h('span.segno', icona('percorso')), h('span.testi', h('b', 'I tuoi spostamenti'), h('small', 'Da casa alle mete e ritorno, viaggio per viaggio')), icona('avanti', 18))));
     if (n.mosse.length) c.append(h('section.sezione', h('h3', 'Come ti sei mosso'), righeMezzi(n.mosse)));
     const sp = sezionePassi(apriViaggio); if (sp) c.append(sp);

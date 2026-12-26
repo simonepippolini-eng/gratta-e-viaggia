@@ -3,22 +3,25 @@ import { LOC, tx } from './lingua.js';
 import { oggi, dataLunga, plurale } from './base.js';
 import { h } from './fogli.js';
 import { info } from './geo.js';
-import { dati, cambia, dateViaggio, postiDelViaggio } from './dati.js';
+import { dati, cambia, dateViaggio, postiDelViaggio, viaggioVero } from './dati.js';
 
 export const haPassi = () => Object.keys(dati.passi).length > 0;
-export const quanti = (n) => Math.round(n).toLocaleString(LOC);
+export const quanti = (n) => Math.round(n).toLocaleString(LOC, { useGrouping: 'always' }); // 6.904, come sul widget
 // Dal telefono ai dati. Il giorno di oggi cambia di continuo: si salva solo se è cresciuto davvero.
 export async function leggiPassi(app) {
   const s = await app.permessi(); if (!s.passi) return; const g = await app.passi(), nuovi = {}; let conta = false;
   for (const [k, n] of Object.entries(g || {})) { const ora = dati.passi[k] || 0; if (n > ora) { nuovi[k] = n; if (k !== oggi() || n - ora >= 500) conta = true; } }
+  if (g && g[oggi()]) vivi = { g: oggi(), n: g[oggi()] };
   if (conta) cambia({ t: 'passi', g: nuovi });
 }
+let vivi = null; // l'ultimo numero letto dal telefono, anche se non ancora salvato
+export const passiDi = (g) => Math.max(dati.passi[g] || 0, vivi && vivi.g === g ? vivi.n : 0);
 // Il paese in cui eri quel giorno: l'ultima tappa raggiunta
 function paeseNelGiorno(v, g) { const l = postiDelViaggio(v.id).filter((p) => p.paese && p.data).sort((a, b) => a.data.localeCompare(b.data)), p = l.filter((q) => q.data <= g).pop() || l[0]; return p ? p.paese : v.paesi[0] || ''; }
 const casaK = () => dati.casa || (dati.zona && dati.zona.k) || '';
 export function passi(anno = '') {
   const giorni = Object.entries(dati.passi).filter(([g]) => g.startsWith(anno)), dove = new Map(), paesi = new Map(), viaggi = new Map(); let tot = 0, fuori = 0, record = null;
-  dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).filter((q) => q.d.dal && q.d.dal <= oggi()).sort((a, b) => Date.parse(b.d.al) - Date.parse(b.d.dal) - (Date.parse(a.d.al) - Date.parse(a.d.dal))) // il più corto per ultimo: vale lui
+  dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).filter((q) => q.d.dal && q.d.dal <= oggi() && viaggioVero(q.v)).sort((a, b) => Date.parse(b.d.al) - Date.parse(b.d.dal) - (Date.parse(a.d.al) - Date.parse(a.d.dal))) // il più corto per ultimo: vale lui
     .forEach(({ v, d }) => { const t = new Date(d.dal + 'T12:00:00Z'); for (let i = 0; i < 400; i++) { const g = t.toISOString().slice(0, 10); if (g > d.al) break; dove.set(g, v); t.setUTCDate(t.getUTCDate() + 1); } });
   giorni.forEach(([g, n]) => {
     tot += n; if (!record || n > record.n) record = { g, n }; const v = dove.get(g), k = v ? paeseNelGiorno(v, g) || casaK() : casaK();

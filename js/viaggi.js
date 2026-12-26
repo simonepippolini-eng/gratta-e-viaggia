@@ -3,7 +3,7 @@ import { LOC, dico, tx } from './lingua.js';
 import { $, uid, oggi, periodo, dataLunga, dataOk, plurale, semplifica, elenco, leggiLS, scriviLS, nomeFilePulito, scarica } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, chiudiTutti, indietro, avviso, conferma } from './fogli.js';
 import { icona } from './icone.js';
-import { dati, LS, MAX_FOTO, cambia, cambiaAnnullabile, viaggioDi, personaDi, postiDelViaggio, paesiDelViaggio, dateViaggio, visto, volteDi, aspettoPaese } from './dati.js';
+import { dati, LS, MAX_FOTO, cambia, cambiaAnnullabile, viaggioDi, personaDi, postiDelViaggio, paesiDelViaggio, dateViaggio, viaggioVero, visto, volteDi, aspettoPaese } from './dati.js';
 import { info, chiaviPaesi, corpoPaese, distanzaKm, caricaRegioni } from './geo.js';
 import { RAME, VERDERAME, ORO } from './metalli.js';
 import { aggiungiFoto, togliFoto, urlFoto, blobFoto, mettiBlob, mandaFoto } from './foto.js';
@@ -20,7 +20,7 @@ export const nomeTra = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : tx`tra ${
 export const durataViaggio = (v) => { const d = dateViaggio(v); return d.dal && d.al ? giorni(d.dal, d.al) + 1 : 0; };
 export const inOrdine = () => dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).sort((a, b) => String(b.d.al || b.d.dal || '9').localeCompare(String(a.d.al || a.d.dal || '9')) || a.v.nome.localeCompare(b.v.nome));
 export const prossimoViaggio = () => dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).filter((q) => q.d.dal && q.d.dal > oggi()).sort((a, b) => a.d.dal.localeCompare(b.d.dal))[0] || null;
-export const viaggioInCorso = () => dati.viaggi.find((v) => { const d = dateViaggio(v); return d.dal && d.dal <= oggi() && d.al >= oggi(); }) || null;
+export const viaggioInCorso = () => dati.viaggi.find((v) => { const d = dateViaggio(v); return viaggioVero(v) && d.dal <= oggi() && d.al >= oggi(); }) || null;
 // Tappe in ordine di data; il percorso parte da casa e ci torna, se si sa dov'è
 export const tappe = (id) => postiDelViaggio(id).slice().sort((a, b) => String(a.data).localeCompare(String(b.data)));
 export function puntiPercorso(id) {

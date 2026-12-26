@@ -47,6 +47,15 @@ export async function viaggiDaiPunti(l) {
   const v = await trovaViaggi(x, () => {}, { casa, gite: true });
   return v.filter((q) => q.finito).map((q) => ({ ...q, tappe: unisciVicine(q.tappe) }));
 }
+// La giornata: dove sei stato, da che ora a che ora. Le ore sono indicative, il telefono guarda ogni venti minuti circa.
+export async function giornata(l, g) {
+  const da = Date.parse(g + 'T00:00:00'), fine = da + G, x = daPunti(l), n = l.length, u = n ? { t: l[n - 4], p: [l[n - 3] / 1e5, l[n - 2] / 1e5] } : null, o = [];
+  const v = x.visite.filter((q) => q.b >= da && q.a < fine), z = v[v.length - 1]; if (u && u.t >= da && u.t < fine && (!z || u.t > z.b)) v.push({ p: u.p, a: u.t, b: u.t });
+  for (const q of v) { const c = dati.zona && distanzaKm([dati.zona.lon, dati.zona.lat], q.p) < 12, w = c ? dati.zona : await zonaDa(q.p[0], q.p[1]), nome = w ? w.n : ''; if (!nome) continue; const pr = o[o.length - 1]; if (pr && pr.n === nome) pr.b = q.b; else o.push({ n: nome, a: q.a, b: q.b, casa: !!c }); }
+  // da quanto manca da casa
+  let fuori = 0; if (dati.zona && u) { const casa = [dati.zona.lon, dati.zona.lat]; if (distanzaKm(casa, u.p) > 60) { const inCasa = x.visite.filter((q) => distanzaKm(casa, q.p) < 40).pop(), dal = inCasa ? inCasa.b : l[0]; fuori = Math.max(1, Math.round((da - new Date(new Date(dal).toDateString()).getTime()) / G) + 1); } }
+  return { luoghi: o, ultimo: u ? u.t : 0, dal: da, fuori };
+}
 let pronti = [];
 export const daConfermare = () => pronti;
 const fatti = () => leggiLS('gev.diario', { fino: '' });

@@ -17,8 +17,9 @@ La mappa del mondo da grattare, con i posti dove sei stato e con chi c'eri.
 - **Modalità cornice.** Con `#cornice` alla fine dell'indirizzo la mappa gira da sola a tutto schermo.
 - **Si aggiorna.** A ogni apertura cerca una versione nuova e la propone con l'elenco delle novità. Da «Altro» si può cercare a mano. La cornice si aggiorna da sola.
 - **I tuoi spostamenti.** Ogni viaggio in una riga, da casa alle mete e ritorno, con l'aeroporto da cui sei partito e tutto l'anno sulla mappa. Contano le zone: posti a meno di 40 km fra loro sono una tappa sola, e i giri attorno a casa non sono viaggi.
+- **Oggi.** I passi di oggi stanno sulla mappa, anche piccoli in basso a destra; un tocco apre gli ultimi sette giorni e, nell'app Android, i posti della giornata con gli orari e l'ultima posizione segnata.
 - **App Android.** Si scarica dal sito: Altro, «Metti il mappamondo sulla Home». Apre questo stesso sito e aggiunge quello che un sito non può fare:
-  - **cinque widget** a sfondo trasparente con il mappamondo che gira: 2×2 e 3×3, oppure con ora e luogo sotto (2×3) o a destra (3×2 e 5×3). Ognuno si compone da sé: cinque mappamondi e cinque orologi, da abbinare come si vuole;
+  - **cinque widget** a sfondo trasparente con il mappamondo che gira: 2×2 e 3×3, oppure con ora e luogo sotto (2×3) o a destra (3×2 e 5×3). Ognuno si compone da sé: cinque mappamondi e cinque orologi, da abbinare come si vuole. Sotto l'orario stanno i passi di oggi e le bandierine dei paesi visitati, montate come i nastrini di una divisa: si scelgono da «Componi». Toccando il mappamondo, questo cresce a tutto schermo con la Home in trasparenza dietro e si gira con il dito; dopo qualche secondo torna al suo posto;
   - **i viaggi segnati da soli**: il telefono annota dove si trova, a grandi linee, e al rientro propone il viaggio da confermare;
   - **i passi**, per anno, paese e viaggio, con i loro traguardi.
 - **Italiano e inglese**, installabile come app, funziona anche senza rete. Tenendo premuta l'icona si va dritti a «Gratta», «Il mio anno» o «Viaggi».
@@ -64,7 +65,7 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `js/dati.js`, `drive.js`, `foto.js`, `link.js` | Dati, salvataggio su Drive, foto, condivisione |
 | `js/viaggi.js`, `schede.js`, `grattata.js`, `ricordi.js`, `riepilogo.js`, `cronologia.js` | Le schermate |
 | `js/spostamenti.js`, `mosse.js` | Dal file di Google Maps ai viaggi; mezzi, chilometri e percorsi |
-| `js/diario.js`, `giri.js`, `passi.js`, `posizione.js` | Dai punti dell'app Android ai viaggi da confermare; spostamenti dell'anno; passi; permessi e città di casa |
+| `js/diario.js`, `giri.js`, `passi.js`, `posizione.js`, `giornata.js` | Dai punti dell'app Android ai viaggi da confermare; spostamenti dell'anno; passi; permessi e città di casa; schermata «Oggi» |
 | `dati/aeroporti.json` | Aeroporti, per dire da dove si è partiti |
 | `dati/citta.json` | Città per la ricerca e per dare un nome alle tappe (si scarica solo quando serve) |
 | `js/poster.js`, `video.js`, `tela.js` | Poster e video |
@@ -77,4 +78,4 @@ A ogni rilascio, insieme: si aumenta la versione della cache in `sw.js` (è quel
 
 ## Crediti
 
-Musica del riepilogo: «Giro del mondo», scritta per quest'app; suoni di FluidR3 GM e MuseScore General (licenza MIT). Confini, regioni, fiumi, monti e nomi: Natural Earth (pubblico dominio). Aeroporti: OurAirports (pubblico dominio). Ricerca dei posti: OpenStreetMap Nominatim; città: GeoNames (CC BY 4.0). Foto della Terra: NASA Blue Marble e NASA GIBS. Bandiere: Twemoji Country Flags (codice MIT, disegni CC-BY 4.0). Caratteri: Onest, Unbounded e IM Fell English di Igino Marini (OFL). Video: mp4-muxer e webm-muxer (MIT). PDF: jsPDF e svg2pdf.js (MIT). Incisioni, pergamena e mappamondo della carta antica sono originali.
+Musica del riepilogo: «Giro del mondo», scritta per quest'app; suoni di FluidR3 GM e MuseScore General (licenza MIT). Confini, regioni, fiumi, monti e nomi: Natural Earth (pubblico dominio). Aeroporti: OurAirports (pubblico dominio). Bandierine del widget: flag-icons (licenza MIT). Ricerca dei posti: OpenStreetMap Nominatim; città: GeoNames (CC BY 4.0). Foto della Terra: NASA Blue Marble e NASA GIBS. Bandiere: Twemoji Country Flags (codice MIT, disegni CC-BY 4.0). Caratteri: Onest, Unbounded e IM Fell English di Igino Marini (OFL). Video: mp4-muxer e webm-muxer (MIT). PDF: jsPDF e svg2pdf.js (MIT). Incisioni, pergamena e mappamondo della carta antica sono originali.

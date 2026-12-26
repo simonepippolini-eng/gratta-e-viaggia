@@ -244,6 +244,8 @@ export function dateViaggio(v) {
   const ds = postiDelViaggio(v.id).map((p) => p.data);
   return { dal: v.dal || piuVecchia(...ds), al: v.al || piuRecente(...ds, v.dal) };
 }
+// Un viaggio vero ha le sue date o dura al massimo tre mesi. Una raccolta di posti sparsi negli anni («Roma», 2018-2026) non è un viaggio in corso.
+export function viaggioVero(v) { const d = dateViaggio(v); return !!d.dal && (!!(v.dal && v.al) || Date.parse(d.al || d.dal) - Date.parse(d.dal) <= 92 * 864e5); }
 export const ultimaPaese = (k) => {
   if (!visto(k)) return '';
   if (k === dati.casa) return oggi();

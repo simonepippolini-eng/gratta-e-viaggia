@@ -1,7 +1,7 @@
 // Dal file degli Spostamenti di Google Maps ai viaggi: dove hai dormito, quando sei partito, come ti sei mosso.
 import { isoDi, oggi, pausa } from './base.js';
 import { info, paeseDi, distanzaKm } from './geo.js';
-import { dati, dateViaggio, postiDelViaggio } from './dati.js';
+import { viaggioVero, dati, dateViaggio, postiDelViaggio } from './dati.js';
 import { cittaTutte, cittaVicina } from './schede.js';
 import { codifica, snellisci, lunghezza, MAX_TRATTE } from './mosse.js';
 import { punto, ms } from './cronologia.js';
@@ -108,7 +108,7 @@ export function unisciVicine(l, km = 40) {
 export function confrontaViaggi(l) {
   const presi = new Set();
   return l.map((q) => {
-    const stessi = dati.viaggi.filter((v) => { const d = dateViaggio(v); return !presi.has(v.id) && (v.id === q.id || (d.dal && d.dal <= q.al && (d.al || d.dal) >= q.dal)); }), v = stessi.sort((x, y) => (y.id === q.id) - (x.id === q.id) || (y.paesi.some((k) => q.paesi.includes(k)) - x.paesi.some((k) => q.paesi.includes(k))))[0] || null;
+    const stessi = dati.viaggi.filter((v) => { const d = dateViaggio(v); return !presi.has(v.id) && (v.id === q.id || (viaggioVero(v) && d.dal <= q.al && (d.al || d.dal) >= q.dal)); }), v = stessi.sort((x, y) => (y.id === q.id) - (x.id === q.id) || (y.paesi.some((k) => q.paesi.includes(k)) - x.paesi.some((k) => q.paesi.includes(k))))[0] || null;
     if (v) presi.add(v.id); return { ...q, v };
   }).filter((q) => (q.v ? q.mosse.length && JSON.stringify(q.v.mosse || []) !== JSON.stringify(q.mosse) : true));
 }

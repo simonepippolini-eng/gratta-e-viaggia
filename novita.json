@@ -1,5 +1,23 @@
 [
   {
+    "v": "2.6",
+    "data": "2026-12-26",
+    "it": [
+      "«Oggi»: i passi di oggi stanno sulla mappa, anche piccoli in basso a destra. Toccali per vedere gli ultimi sette giorni e, nell'app Android, dove sei stato e a che ora.",
+      "Widget: sotto l'orario ci sono i passi di oggi e le bandierine dei paesi visitati, in fila come i nastrini di una divisa. Da «Componi» scegli se metterli e quali paesi mostrare.",
+      "Tocca il mappamondo del widget: cresce a tutto schermo, con la Home in trasparenza dietro, e lo giri con il dito. Lasciato stare riprende a girare e torna al suo posto.",
+      "A Roma l'app non ti dice più che sei nella Città del Vaticano, nemmeno sul widget.",
+      "Al ritorno da un viaggio te ne propone sempre uno nuovo, senza attaccarlo a una vecchia raccolta di posti."
+    ],
+    "en": [
+      "“Today”: today's steps are on the map, also small in the bottom right corner. Tap them to see the last seven days and, in the Android app, where you have been and when.",
+      "Widget: below the time you get today's steps and the flags of the countries you've visited, lined up like ribbons on a uniform. When you compose it you choose whether to show them and which countries.",
+      "Tap the globe on the widget: it grows to fill the screen, with your Home screen showing through behind it, and you turn it with your finger. Leave it alone and it spins on, then goes back to its place.",
+      "In Rome the app no longer says you are in Vatican City, not even on the widget.",
+      "When you're back from a trip it always offers a new one, instead of attaching it to an old collection of places."
+    ]
+  },
+  {
     "v": "2.5",
     "data": "2026-12-25",
     "it": [

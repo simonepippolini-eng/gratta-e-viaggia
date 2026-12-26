@@ -1,7 +1,7 @@
 /* Gratta & Viaggia: funziona anche senza rete. Google e la ricerca dei posti non passano mai dalla cache. */
-const CACHE = 'gev-v23';
+const CACHE = 'gev-v24';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'marchio.svg', 'icon-192.png',
-  ...['app', 'base', 'geo', 'motore', 'dettagli', 'scene', 'metalli', 'dati', 'nomi', 'fogli', 'icone', 'vista', 'schede', 'viaggi', 'grattata', 'ricordi', 'altro', 'drive', 'config', 'foto', 'link', 'riepilogo', 'musica', 'mosse', 'spostamenti', 'cronologia', 'cornice', 'poster', 'tela', 'video', 'da-github', 'vedute', 'stili', 'satellite', 'globo', 'antica', 'leggende', 'retro', 'lingua', 'en', 'en-leggende', 'aggiornamenti', 'app-android', 'diario', 'giri', 'passi', 'posizione'].map((n) => `js/${n}.js`),
+  ...['app', 'base', 'geo', 'motore', 'dettagli', 'scene', 'metalli', 'dati', 'nomi', 'fogli', 'icone', 'vista', 'schede', 'viaggi', 'grattata', 'ricordi', 'altro', 'drive', 'config', 'foto', 'link', 'riepilogo', 'musica', 'mosse', 'spostamenti', 'cronologia', 'cornice', 'poster', 'tela', 'video', 'da-github', 'vedute', 'stili', 'satellite', 'globo', 'antica', 'leggende', 'retro', 'lingua', 'en', 'en-leggende', 'aggiornamenti', 'app-android', 'diario', 'giri', 'passi', 'posizione', 'giornata'].map((n) => `js/${n}.js`),
   'novita.json', 'dati/mondo.json', 'dati/paesi.json', 'dati/dettagli.json', 'dati/aeroporti.json', 'caratteri/onest.woff2', 'caratteri/onest-ext.woff2', 'caratteri/unbounded.woff2', 'caratteri/bandiere.woff2'];
 // La versione nuova si installa in silenzio e parte quando chi usa l'app tocca «Aggiorna» (o alla prossima apertura),
 // così i pezzi di due versioni non si mescolano mai.
