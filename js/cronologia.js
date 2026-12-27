@@ -2,7 +2,7 @@
 import { LOC, dico, tx } from './lingua.js';
 import { oggi, dataLunga, periodo, plurale, pausa, uid, semplifica, isoDi, leggiLS, scriviLS } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, avviso, chiudiTutti } from './fogli.js';
-import { info, paeseDi, caricaRegioni, regioneDi } from './geo.js';
+import { info, distanzaKm, paeseDi, caricaRegioni, regioneDi } from './geo.js';
 import { dati, visto, vistaR, cambiaAnnullabile, segnoPosto } from './dati.js';
 import { nomeRegione } from './nomi.js';
 import { icona } from './icone.js';
@@ -10,7 +10,13 @@ import { cittaTutte, cittaVicina, apriPosto } from './schede.js';
 import { apriGrattata } from './grattata.js';
 import { MEZZI, perMezzo } from './mosse.js';
 import { apriControllo } from './tratte.js';
-import { leggiFile, trovaViaggi, confrontaViaggi, applicaViaggi, tragittiDa, confrontaTragitti } from './spostamenti.js';
+import { lettore, completaVoli, trovaViaggi, confrontaViaggi, applicaViaggi, tragittiDa, confrontaTragitti, motoDi, usciteDi, percorsiDi, segniTratte } from './spostamenti.js';
+import { mettiPercorsi, tratteDelGiorno } from './percorsi.js';
+import { puntiDi } from './attivita.js';
+import { profilo } from './quote.js';
+import { preparaDomande, apriDomande } from './domande.js';
+import { leggiAPezzi } from './leggi.js';
+import { TIPI } from './tipi.js';
 
 export const punto = (v) => { // «48.85°, 2.29°», «geo:48.85,2.29», { latitudeE7, longitudeE7 }
   if (!v) return null;
@@ -21,27 +27,16 @@ export const punto = (v) => { // «48.85°, 2.29°», «geo:48.85,2.29», { lati
   return null;
 };
 export const ms = (t) => { if (t == null) return NaN; if (typeof t === 'number' || /^\d{12,}$/.test(t)) return +t; return Date.parse(t); };
-// Legge tutti i formati conosciuti: telefono Android, iPhone, vecchio Takeout. Ritorna soste { p, a, b } (a, b in ms)
-export function leggiSoste(j) {
-  const o = [], sosta = (p, a, b) => { if (p && isFinite(a) && Math.abs(p[1]) <= 90 && Math.abs(p[0]) <= 180 && (p[0] || p[1])) o.push({ p, a, b: isFinite(b) && b >= a ? b : a }); };
-  const seg = Array.isArray(j) ? j : j.semanticSegments || j.timelineObjects || null;
-  if (seg) seg.forEach((s) => {
-    if (s.placeVisit) { const d = s.placeVisit.duration || {}; sosta(punto(s.placeVisit.location) || punto({ latitudeE7: s.placeVisit.centerLatE7, longitudeE7: s.placeVisit.centerLngE7 }), ms(d.startTimestamp || d.startTimestampMs), ms(d.endTimestamp || d.endTimestampMs)); return; }
-    if (s.visit) { const c = s.visit.topCandidate || {}; sosta(punto(c.placeLocation), ms(s.startTime), ms(s.endTime)); }
-  });
-  else if (Array.isArray(j.locations)) { // Records.json: punti sparsi, uniti in soste
-    let c = null; j.locations.forEach((l) => { const p = punto(l), t = ms(l.timestamp || l.timestampMs); if (!p || !isFinite(t)) return; if (c && Math.abs(c.p[0] - p[0]) < 0.02 && Math.abs(c.p[1] - p[1]) < 0.02 && t - c.b < 6 * 36e5) c.b = t; else { if (c && c.b - c.a > 30 * 6e4) o.push(c); c = { p, a: t, b: t }; } }); if (c && c.b - c.a > 30 * 6e4) o.push(c);
-  } else throw new Error('formato');
-  return o.sort((x, y) => x.a - y.a);
-}
 const giorno = (t) => isoDi(new Date(t));
 // Dalle soste alle proposte: solo ciò che nella mappa non c'è ancora
-export async function proponi(soste, avanti = () => {}) {
-  const memo = new Map(), paesi = new Map();
+export async function proponi(soste, avanti = () => {}, tratte = []) {
+  const memo = new Map(), paesi = new Map(), voli = tratte.filter((q) => q.m === 'aereo'), H = 36e5;
+  const imbarco = (s) => s.b - s.a < 9 * H && voli.some((q) => (Math.abs(q.a - s.b) < 3 * H && distanzaKm(q.da, s.p) < 3.5) || (Math.abs(s.a - q.b) < 2 * H && distanzaKm(q.al, s.p) < 3.5));
   for (let i = 0; i < soste.length; i++) {
     const s = soste[i], g = `${Math.round(s.p[0] * 25)}|${Math.round(s.p[1] * 25)}`; // celle di 4 km circa
     if (!memo.has(g)) memo.set(g, paeseDi(s.p[0], s.p[1], 15)); const k = memo.get(g); if (!k) continue;
     if (!paesi.has(k)) paesi.set(k, { k, ore: 0, da: s.a, a: s.b, celle: new Map() }); const q = paesi.get(k); q.ore += (s.b - s.a) / 36e5; q.da = Math.min(q.da, s.a); q.a = Math.max(q.a, s.b);
+    if (imbarco(s)) continue; // chi aspetta un volo non è stato in quel paese vicino all'aeroporto
     const c = q.celle.get(g) || { p: s.p, ore: 0, da: s.a, a: s.b }; c.ore += (s.b - s.a) / 36e5; c.a = s.b; q.celle.set(g, c);
     if (i % 800 === 0) { avanti(i / soste.length); await pausa(0); }
   }
@@ -71,29 +66,66 @@ export function applicaProposte(l, si) {
   if (no.length || via.length) ops.push({ t: 'scartati', l: no, via });
   return ops;
 }
+// Quanto si sale lo dice il terreno: serve a capire se era un trekking o una passeggiata in città. Senza rete si fa dopo, da Attività.
+async function stimaSalite(us, pc, detto) {
+  const l = us.filter((u) => u.via && u.t !== 'bici' && u.km >= 3.5 && u.km < 60 && pc[u.g]).reverse(); let errori = 0; if (!navigator.onLine) return;
+  for (let i = 0; i < l.length && errori < 3; i++) { const u = l[i], pt = puntiDi(u, tratteDelGiorno(pc[u.g])); if (i % 4 === 0) detto(tx`Calcolo il dislivello delle uscite: ${i + 1} di ${l.length}`); if (pt.length < 3) continue; try { const p = await profilo(pt); u.su = p.su; u.cima = p.max; if (p.su >= 300 && u.t === 'camminata') u.t = 'trekking'; errori = 0; } catch (e) { errori++; } }
+}
+// Dal file alle proposte. Si legge a pezzi: su un telefono un file da 130 MB aperto tutto insieme non ci sta.
+async function daFile(file, detto) {
+  const L = lettore(), esito = await leggiAPezzi(file, L.voce, (v) => detto(tx`Leggo il file: ${Math.round(v * 100)}%`)); let x = L.fine();
+  if (!x.visite.length) { if (!x.voci) throw new Error('formato'); detto(dico('Nel file non c\'è nessuna sosta. Controlla che Spostamenti sia attivo su Google Maps.')); return; }
+  detto(dico('Cerco i voli e gli scali…')); await pausa(20); x = await completaVoli(x);
+  const l = await proponi(x.visite, (v) => detto(tx`Cerco i paesi: ${Math.round(v * 100)}%`), x.tratte), t = await tragittiDa(x), vg = confrontaViaggi(await trovaViaggi(x, (v) => detto(tx`Rimetto in fila i viaggi: ${Math.round(v * 100)}%`)), { dalFile: t.dal });
+  const mo = {}; Object.entries(motoDi(x)).forEach(([g, q]) => { const u = dati.moto[g] || [0, 0]; if (q[0] > u[0] || q[1] > u[1]) mo[g] = q; });
+  detto(dico('Guardo le uscite a piedi e in bici…')); await pausa(20); const note = new Set(dati.uscite.map((u) => u.id)), us = (await usciteDi(x)).filter((u) => !note.has(u.id)), pc = percorsiDi(x);
+  await stimaSalite(us, pc, detto);
+  detto(esito.intero ? '' : dico('Il file si interrompe a metà: forse l\'esportazione non era finita. Ho letto quello che c\'è.')); proponiTutto(l, vg, x.visite.length, confrontaTragitti(t.l, t.coperti), mo, us, pc);
+}
 export function apriCronologia() {
   apriFoglio({ nome: 'cronologia', titolo: 'Dagli Spostamenti di Google Maps', vivo: false, corpo: (c, f) => {
     const st = h('p.vuoto', { role: 'status' }), campo = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
-      const file = e.target.files[0]; e.target.value = ''; if (!file) return; st.textContent = dico('Leggo il file…'); await pausa(50);
-      try { const j = JSON.parse(await file.text()), s = leggiSoste(j); if (!s.length) { st.textContent = dico('Nel file non c\'è nessuna sosta. Controlla che Spostamenti sia attivo su Google Maps.'); return; } const l = await proponi(s, (v) => { st.textContent = tx`Cerco i paesi: ${Math.round(v * 100)}%`; }); const x = leggiFile(j), t = await tragittiDa(x), vg = confrontaViaggi(await trovaViaggi(x, (v) => { st.textContent = tx`Rimetto in fila i viaggi: ${Math.round(v * 100)}%`; }), { dalFile: t.dal }); st.textContent = ''; mostraProposte(l, vg, s.length, confrontaTragitti(t.l, t.coperti)); }
-      catch (er) { st.textContent = dico('Questo file non viene dagli Spostamenti di Google Maps.'); }
+      const file = e.target.files[0]; e.target.value = ''; if (!file) return; const b = c.querySelector('button.primario'); b.disabled = true; st.textContent = dico('Leggo il file…'); await pausa(50);
+      try { await daFile(file, (t) => { st.textContent = t; }); } catch (er) { console.warn(er); st.textContent = er.message === 'formato' || er instanceof SyntaxError ? dico('Questo file non viene dagli Spostamenti di Google Maps.') : tx`Non sono riuscito a leggere il file (${er.message || er}). Riprova: se succede ancora, esportalo di nuovo.`; }
+      b.disabled = false;
     } }), passi = (t, l) => h('section.sezione', h('h3', t), h('ol', { style: 'list-style:decimal;padding-left:1.3em;display:grid;gap:6px' }, l.map((x) => h('li', x))));
     metti(c, [h('p.testo', 'Google tiene gli Spostamenti solo sul telefono, quindi serve un file. L\'app lo legge qui sul dispositivo, non lo manda a nessuno e ti propone paesi, viaggi e come ti sei mosso.'), campo, bottone('.primario', 'scarica', 'Scegli il file', () => campo.click()), st,
       passi('Su Android', ['Apri Impostazioni, Posizione, Servizi di geolocalizzazione, Spostamenti (su alcuni telefoni si chiama Cronologia o Timeline).', 'Tocca la voce per esportare i dati e salva il file.', 'Torna qui e scegli quel file.']), passi('Su iPhone', ['Apri Google Maps e tocca la tua foto, poi Impostazioni.', 'In «Posizione e privacy» tocca la voce per esportare i dati di Spostamenti e salva su File.', 'Torna qui e scegli quel file.']), h('p.piccolo-testo', { style: 'margin-top:18px' }, 'Puoi rifarlo quando vuoi, anche con lo stesso file: l\'app riconosce quello che c\'è già, non fa doppioni e non tocca quello che hai corretto.')]);
   } });
 }
-function mostraProposte(l, vg, n, tr) {
-  const gia = vg.gia || 0; if (!l.length && !vg.length && !tr) { avviso(gia ? tx`Niente di nuovo: ${plurale(gia, 'viaggio di questo file c\'è già', 'viaggi di questo file ci sono già')}, non aggiungo doppioni` : 'Niente di nuovo: la tua mappa è già aggiornata', { ms: 7000 }); return; }
-  let conT = !!tr;
-  const si = new Set(l.filter((q) => !(q.nuovo && q.passaggio) && !q.lasciato).map((q) => q.k)), siV = new Set(vg.filter((q) => (q.estero || q.v) && !q.scartato)); // i viaggi vicini a casa partono spenti: possono essere tanti
+// Tutto quello che si è trovato, e le scelte della persona. Prima le domande, una per volta; poi si salva. L'elenco completo resta a un tocco.
+function proponiTutto(l, vg, n, tr, mo, us, pc) {
+  vg.forEach((q) => { if (!q.v && q.tipo === 'casa' && !q.scartato && dati.scartati.includes(`b|${q.nome}`)) q.scartato = [`b|${q.nome}`]; }); // «sì, è casa»: non lo richiede
+  const km = Object.values(mo).reduce((s, q) => [s[0] + q[0], s[1] + q[1]], [0, 0]), casa = (q) => !q.v && q.tipo === 'casa', st = { l, vg, n, tr, mo, us, pc, km, conKm: km[0] + km[1] >= 1, gia: vg.gia || 0, giorniP: Object.keys(pc).length, conT: !!tr, conM: true, conU: true, casa,
+    si: new Set(l.filter((q) => !(q.nuovo && q.passaggio) && !q.lasciato).map((q) => q.k)), siV: new Set(vg.filter((q) => !casa(q) && !q.scartato)) }; // i ritorni a casa partono spenti: sono tanti e non sono viaggi
+  const visti = l.length + vg.length > 0, niente = l.every((q) => q.lasciato) && vg.every((q) => q.scartato) && !tr && !st.conKm && !us.length; if (niente) { mettiPercorsi(pc).catch(() => {}); avviso(st.gia ? tx`Niente di nuovo: ${plurale(st.gia, 'viaggio di questo file c\'è già', 'viaggi di questo file ci sono già')}, non aggiungo doppioni` : 'Niente di nuovo: la tua mappa è già aggiornata', { ms: visti ? 12000 : 7000, ...(visti ? { azione: 'Cosa avevo lasciato fuori', fai: () => mostraProposte(st) } : {}) }); return; }
+  st.domande = preparaDomande(st); const salva = () => salvaTutto(st), elenco = () => mostraProposte(st);
+  if (st.domande.length) apriDomande(st, { salva, elenco }); else elenco();
+}
+function salvaTutto(st) {
+  const { l, vg, tr, mo, us, si } = st, vs = [...st.siV], ops = applicaViaggi(vs, applicaProposte(l, si)), no = vg.filter((q) => !q.scartato && !st.siV.has(q)).flatMap((q) => (q.aggiunge ? segniTratte(q.aggiunge) : q.v ? [] : st.casa(q) ? [`b|${q.nome}`] : [`v|${q.dal}|${q.al}`])), t = tr && st.conT, m = st.conKm && st.conM, u = us.length > 0 && st.conU;
+  if (t) ops.push(tr.op); if (m) ops.push({ t: 'moto', g: mo }); if (u) ops.push({ t: 'uscite', l: us }); if (no.length) ops.push({ t: 'scartati', l: no }); if (!si.size && !vs.length && !t && !m && !u) { if (!no.length) { avviso('Non hai scelto niente'); return false; } const an = cambiaAnnullabile({ t: 'scartati', l: no }); chiudiTutti(); avviso('Va bene, non te lo chiedo più', { azione: 'Annulla', fai: an, ms: 7000 }); return true; }
+  if (!dati.viaggi.some((v) => v.mosse)) ops.push({ t: 'fatto', cosa: 'mezzi' }); // i mezzi si sono appena potuti controllare qui
+  const an = cambiaAnnullabile({ t: 'insieme', ops }); mettiPercorsi(st.pc).catch(() => {}); chiudiTutti();
+  avviso([si.size ? plurale(si.size, 'paese aggiornato', 'paesi aggiornati') : '', vs.length ? plurale(vs.length, 'viaggio aggiornato', 'viaggi aggiornati') : '', t ? plurale(tr.cambiati, 'spostamento fra città', 'spostamenti fra città') : ''].filter(Boolean).join(', ') || 'Attività aggiornate', { azione: 'Annulla', fai: an, ms: 9000 }); return true;
+}
+function mostraProposte(st) {
+  const { l, vg, n, tr, km, conKm, gia, si, siV, casa, us } = st;
   apriFoglio({ nome: 'proposte', titolo: 'Ci sei stato davvero?', sotto: tx`Trovate ${plurale(l.length + vg.length + (tr ? tr.nuovi : 0), 'novità', 'novità')} in ${n.toLocaleString(LOC)} soste`, vivo: false, corpo: (c, f) => {
     const sez = (t, r) => (r.length ? h('section.sezione', h('h3', t), r.map((q) => h('label.interruttore', { style: 'padding:8px 0' }, h('span', h('b', { style: 'font-weight:500;display:block' }, `${info(q.k).f} ${info(q.k).n}`), h('small.piccolo-testo', [q.passaggio ? tx`solo ${Math.max(1, Math.round(q.ore))} ore, forse uno scalo` : q.da === q.a ? dataLunga(q.da) : tx`dal ${dataLunga(q.da)} al ${dataLunga(q.a)}`, q.regioni.length ? plurale(q.regioni.length, 'regione', 'regioni') : '', q.posti.length ? q.posti.map((z) => z.c.n).join(', ') : ''].filter(Boolean).join('; '))), h('input', { type: 'checkbox', checked: si.has(q.k), onchange: (e) => { if (e.target.checked) si.add(q.k); else si.delete(q.k); } })))) : null);
     const mezzi = (q) => perMezzo(q.mosse).filter((z) => z.km >= 1).slice(0, 3).map((z) => `${dico(MEZZI[z.m]).toLowerCase()} ${Math.round(z.km).toLocaleString(LOC)} km`).join(', ');
-    const sezV = (t, r, tutti) => { if (!r.length) return null; const box = r.map((q) => h('div.proposta', h('label.interruttore', { style: 'padding:8px 0 0' }, h('span', h('b', { style: 'font-weight:500;display:block' }, `${[...new Set(q.paesi)].slice(0, 4).map((k) => info(k).f).join(' ')} ${q.v ? q.v.nome : q.nome}`), h('small.piccolo-testo', [periodo(q.dal, q.al), mezzi(q)].filter(Boolean).join('; '))), h('input', { type: 'checkbox', checked: siV.has(q), onchange: (e) => { if (e.target.checked) siV.add(q); else siV.delete(q); } })), bottone('.testuale', 'matita', 'Controlla e correggi', () => apriControllo(q, (toccato) => { if (toccato) siV.add(q); f.ridisegna(); }))));
-      return h('section.sezione', h('h3', t, h('small', String(r.length))), tutti ? h('button.testuale', { type: 'button', style: 'padding:4px 0', onclick: (e) => { const on = !r.every((q) => siV.has(q)); r.forEach((q) => (on ? siV.add(q) : siV.delete(q))); box.forEach((b) => { b.querySelector('input').checked = on; }); e.currentTarget.textContent = dico(on ? 'Spegni tutti' : 'Accendi tutti'); } }, 'Accendi tutti') : null, box); };
-    metti(c, [h('p.testo', 'Lascia acceso quello che vuoi aggiungere. Google a volte sbaglia mezzo: con «Controlla e correggi» sistemi nome, tappe e spostamenti.'), gia ? h('p.piccolo-testo.riconosciuti', icona('fatto', 18), h('span', plurale(gia, 'viaggio c\'è già e non lo aggiungo di nuovo', 'viaggi ci sono già e non li aggiungo di nuovo'))) : null,
-      tr ? h('section.sezione', h('h3', 'Gli spostamenti fra città'), h('label.interruttore', { style: 'padding:8px 0' }, h('span', h('b', { style: 'font-weight:500;display:block' }, tr.nuovi ? plurale(tr.nuovi, 'spostamento nuovo', 'spostamenti nuovi') : plurale(tr.cambiati, 'spostamento da aggiornare', 'spostamenti da aggiornare')), h('small.piccolo-testo', 'Anche le giornate e i giri brevi. Li trovi nei ricordi di ogni anno.')), h('input', { type: 'checkbox', checked: conT, onchange: (e) => { conT = e.target.checked; } }))) : null,
-      sezV('Viaggi trovati', vg.filter((q) => !q.v && q.estero && !q.scartato)), sezV('Viaggi che nel frattempo sono continuati', vg.filter((q) => q.continua)), sezV('Viaggi che hai già: aggiungo come ti sei mosso', vg.filter((q) => q.v && !q.continua && !q.aggiorna)), sezV('Viaggi che hai già: spostamenti più precisi', vg.filter((q) => q.aggiorna)), sezV('Viaggi nel tuo paese', vg.filter((q) => !q.v && !q.estero && !q.scartato), true), sez('Paesi nuovi', l.filter((q) => q.nuovo && !q.lasciato)), sez('Già grattati, con qualcosa in più', l.filter((q) => !q.nuovo)), sezV('Lasciati fuori l\'altra volta', vg.filter((q) => q.scartato)), sez('Paesi lasciati fuori l\'altra volta', l.filter((q) => q.lasciato)), h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => { const vs = [...siV], prime = applicaProposte(l, si), ops = applicaViaggi(vs, prime), no = vg.filter((q) => !q.v && !siV.has(q)).map((q) => `v|${q.dal}|${q.al}`); if (tr && conT) ops.push(tr.op); if (no.length) ops.push({ t: 'scartati', l: no }); if (!si.size && !vs.length && !(tr && conT)) { avviso('Non hai scelto niente'); return; } if (!dati.viaggi.some((v) => v.mosse)) ops.push({ t: 'fatto', cosa: 'mezzi' }); /* i mezzi si sono appena potuti controllare qui */ const an = cambiaAnnullabile({ t: 'insieme', ops }); chiudiTutti(); avviso([si.size ? plurale(si.size, 'paese aggiornato', 'paesi aggiornati') : '', vs.length ? plurale(vs.length, 'viaggio aggiornato', 'viaggi aggiornati') : '', tr && conT ? plurale(tr.cambiati, 'spostamento fra città', 'spostamenti fra città') : ''].filter(Boolean).join(', '), { azione: 'Annulla', fai: an, ms: 9000 }); } }, 'Aggiungi alla mappa'), h('button.secondario', { type: 'button', onclick: () => chiudiFoglio(f) }, 'Annulla'))]);
+    const sotto = (q) => (q.aggiunge ? tx`Aggiungo il volo di ${Math.round(q.aggiunge.reduce((s, m) => s + m.km, 0)).toLocaleString(LOC)} km che mancava. Le tue correzioni restano.` : [q.v ? '' : dico(TIPI[q.tipo] ? TIPI[q.tipo][0] : ''), periodo(q.dal, q.al), mezzi(q)].filter(Boolean).join('; '));
+    const sezV = (t, r, tutti, spiega) => { if (!r.length) return null; const pieno = () => r.every((q) => siV.has(q)), box = r.map((q) => h('div.proposta', h('label.interruttore', { style: 'padding:8px 0 0' }, h('span', h('b', { style: 'font-weight:500;display:block' }, `${[...new Set(q.paesi)].slice(0, 4).map((k) => info(k).f).join(' ')} ${q.v ? q.v.nome : q.nome}`), h('small.piccolo-testo', sotto(q))), h('input', { type: 'checkbox', checked: siV.has(q), onchange: (e) => { if (e.target.checked) siV.add(q); else siV.delete(q); } })), bottone('.testuale', 'matita', 'Controlla e correggi', () => apriControllo(q, (toccato) => { if (toccato) siV.add(q); f.ridisegna(); }))));
+      return h('section.sezione', h('h3', t, h('small', String(r.length))), spiega ? h('p.piccolo-testo', spiega) : null, tutti ? h('button.testuale', { type: 'button', style: 'padding:4px 0', onclick: (e) => { const on = !pieno(); r.forEach((q) => (on ? siV.add(q) : siV.delete(q))); box.forEach((b) => { b.querySelector('input').checked = on; }); e.currentTarget.textContent = dico(on ? 'Spegni tutti' : 'Accendi tutti'); } }, pieno() ? 'Spegni tutti' : 'Accendi tutti') : null, box); };
+    const interr = (t, s, v, fai) => h('label.interruttore', { style: 'padding:8px 0' }, h('span', h('b', { style: 'font-weight:500;display:block' }, t), h('small.piccolo-testo', s)), h('input', { type: 'checkbox', checked: v, onchange: (e) => fai(e.target.checked) }));
+    const nuovi = vg.filter((q) => !q.v && !q.scartato), rit = nuovi.filter(casa), dove = [...new Set(rit.map((q) => q.nome))];
+    metti(c, [h('p.testo', 'Lascia acceso quello che vuoi aggiungere. Google a volte sbaglia mezzo: con «Controlla e correggi» sistemi nome, tipo, tappe e spostamenti.'), gia ? h('p.piccolo-testo.riconosciuti', icona('fatto', 18), h('span', plurale(gia, 'viaggio c\'è già e non lo aggiungo di nuovo', 'viaggi ci sono già e non li aggiungo di nuovo'))) : null,
+      tr || conKm || us.length ? h('section.sezione', h('h3', 'Ogni giorno'), tr ? interr(tr.nuovi ? plurale(tr.nuovi, 'spostamento nuovo', 'spostamenti nuovi') : plurale(tr.cambiati, 'spostamento da aggiornare', 'spostamenti da aggiornare'), 'Da una città all\'altra, anche in giornata. Li trovi nei ricordi di ogni anno.', st.conT, (v) => { st.conT = v; }) : null,
+        conKm ? interr([km[0] >= 1 ? tx`${Math.round(km[0]).toLocaleString(LOC)} km a piedi` : '', km[1] >= 1 ? tx`${Math.round(km[1]).toLocaleString(LOC)} km in bici` : ''].filter(Boolean).join(', '), 'Giorno per giorno, per la schermata Attività.', st.conM, (v) => { st.conM = v; }) : null,
+        us.length ? interr(plurale(us.length, 'uscita', 'uscite'), 'Trekking, camminate e giri in bici.', st.conU, (v) => { st.conU = v; }) : null) : null,
+      sezV('Viaggi che hai già: manca un volo', vg.filter((q) => q.aggiunge)), sezV('Viaggi trovati', nuovi.filter((q) => !casa(q)), true), sezV('Viaggi che nel frattempo sono continuati', vg.filter((q) => q.continua)), sezV('Viaggi che hai già: aggiungo come ti sei mosso', vg.filter((q) => q.v && !q.continua && !q.aggiorna && !q.aggiunge)), sezV('Viaggi che hai già: spostamenti più precisi', vg.filter((q) => q.aggiorna)),
+      sez('Paesi nuovi', l.filter((q) => q.nuovo && !q.lasciato)), sez('Già grattati, con qualcosa in più', l.filter((q) => !q.nuovo)), sezV(dove.length === 1 ? tx`Quando torni a ${dove[0]}` : 'Quando torni a casa', rit, true, 'Ci hai abitato o ci dormi spesso: per me non sono viaggi, ma se vuoi li aggiungo.'), sezV('Lasciati fuori l\'altra volta', vg.filter((q) => q.scartato)), sez('Paesi lasciati fuori l\'altra volta', l.filter((q) => q.lasciato)),
+      h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => salvaTutto(st) }, 'Aggiungi alla mappa'), h('button.secondario', { type: 'button', onclick: () => chiudiFoglio(f) }, 'Annulla'))]);
   } });
 }
 // All'apertura: se sei in un paese o in una regione nuova, te lo propone (una volta al giorno per posto)

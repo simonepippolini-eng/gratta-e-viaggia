@@ -263,6 +263,15 @@ export async function caricaFoto(blob, nome) {
 export const scaricaFoto = (id) => drive(`${API}/files/${id}?alt=media`).then((r) => r.blob());
 export const cestinaFoto = (id) => drive(`${API}/files/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) });
 
+// ---------- Altri file dell'app nella stessa cartella (i percorsi di un anno) ----------
+export const cercaFile = (tipo) => cerca(tipo);
+export const leggiFileDrive = (id) => scaricaTesto(id);
+export async function scriviFileDrive(tipo, nome, testo, id = '') {
+  const b = new Blob([testo], { type: 'application/json' });
+  if (id) { await drive(`${CARICA}/files/${id}?uploadType=media&fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: b }); return id; }
+  return (await drive(`${CARICA}/files?uploadType=multipart&fields=id`, { method: 'POST', ...corpoMisto({ name: nome, parents: [await cartella()], appProperties: { gev: tipo } }, b, 'application/json') }).then(j)).id;
+}
+
 // ---------- Avvio ----------
 export function avviaDrive() {
   if (collegato()) sincronizza().then((ok) => { if (!ok) girodaGoogle(); }); else metti('locale', 'Solo su questo dispositivo');

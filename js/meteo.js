@@ -4,7 +4,7 @@ import { dico, tx, LOC } from './lingua.js';
 import { oggi } from './base.js';
 import { h } from './fogli.js';
 import { icona } from './icone.js';
-import { cambia, dateViaggio, postiDelViaggio, viaggioVero } from './dati.js';
+import { cambia, dateViaggio, tappeNeiGiorni, viaggioVero } from './dati.js';
 
 const ARCHIVIO = 'https://archive-api.open-meteo.com/v1/archive', RECENTE = 'https://api.open-meteo.com/v1/forecast', QUOTE = 'https://api.open-meteo.com/v1/elevation', G = 864e5, MAX_GIORNI = 62;
 const piu = (g, n) => new Date(Date.parse(g + 'T12:00:00Z') + n * G).toISOString().slice(0, 10), due = (x) => Math.round(x * 100) / 100;
@@ -16,7 +16,7 @@ export function tempoDi(c, mm) {
 }
 // Dov'era ogni giorno: l'ultima tappa raggiunta. [{ g, p }]
 function giorniDi(v) {
-  const d = dateViaggio(v), l = postiDelViaggio(v.id).filter((p) => p.data).sort((a, b) => a.data.localeCompare(b.data)), tutte = l.length ? l : postiDelViaggio(v.id), o = [];
+  const d = dateViaggio(v), t = tappeNeiGiorni(v), l = t.filter((p) => p.data).sort((a, b) => a.data.localeCompare(b.data)), tutte = l.length ? l : t, o = [];
   if (!d.dal || !viaggioVero(v) || !tutte.length) return o; const fine = (d.al || d.dal) < oggi() ? d.al || d.dal : oggi();
   for (let g = d.dal, i = 0; g <= fine && i < MAX_GIORNI; g = piu(g, 1), i++) { const p = l.filter((q) => q.data <= g).pop() || tutte[0]; o.push({ g, p }); }
   return o;
@@ -31,7 +31,7 @@ async function scaricaMeteo(v, mancano) {
 }
 // La tappa più alta. Si chiede solo la quota delle città: le strade percorse non escono dal dispositivo.
 async function scaricaQuota(v) {
-  const l = postiDelViaggio(v.id).slice(0, 50); if (!l.length) return null;
+  const l = tappeNeiGiorni(v).slice(0, 50); if (!l.length) return null;
   const e = (await chiedi(`${QUOTE}?latitude=${l.map((p) => due(p.lat)).join()}&longitude=${l.map((p) => due(p.lon)).join()}`)).elevation || []; let k = -1; e.forEach((x, i) => { if (typeof x === 'number' && (k < 0 || x > e[k])) k = i; });
   return k < 0 ? null : { m: Math.round(e[k]), n: l[k].nome };
 }

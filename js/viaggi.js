@@ -15,6 +15,7 @@ import { MEZZI, perMezzo, tratteDi, kmMosse, dubbia } from './mosse.js';
 import { apriTratte } from './tratte.js';
 import { passiDelViaggio, salitaDelViaggio, quanti } from './passi.js';
 import { completa, sezioneMeteo } from './meteo.js';
+import { tipoViaggio, sceltaTipo, filtroTipi, segnoTipo } from './tipi.js';
 
 const giorni = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
 export const tra = (d) => giorni(oggi(), d);
@@ -102,7 +103,7 @@ function ordina(l, come) {
 function rigaViaggio(v) { return h('button.voce.viaggio-riga', { type: 'button', onclick: () => apriViaggio(v.id) }, copertina(v), h('span.testi', h('b', v.nome), h('small', [rigaDate(v), paesiDelViaggio(v).slice(0, 4).map((k) => info(k).f).join(' ')].filter(Boolean).join('  '))), icona('avanti', 18)); }
 function cartaViaggio(v) {
   const ks = paesiDelViaggio(v);
-  return h('button.viaggio', { type: 'button', onclick: () => apriViaggio(v.id) }, copertina(v), h('span.righe', h('span.testi', h('h3', v.nome), h('span.piccolo-testo', rigaDate(v))), h('span', { style: 'font-size:1.25rem' }, ks.slice(0, 4).map((k) => info(k).f).join(' ')), facce(compagni(v), 3)));
+  return h('button.viaggio', { type: 'button', onclick: () => apriViaggio(v.id) }, copertina(v), h('span.righe', h('span.testi', h('h3', v.nome), h('span.piccolo-testo', rigaDate(v)), segnoTipo(tipoViaggio(v))), h('span', { style: 'font-size:1.25rem' }, ks.slice(0, 4).map((k) => info(k).f).join(' ')), facce(compagni(v), 3)));
 }
 export function contoRovescia(q) {
   const n = tra(q.d.dal);
@@ -117,10 +118,13 @@ export function apriViaggi() {
       return;
     }
     if (pr) c.append(contoRovescia(pr));
+    const tipi = l.map((q) => tipoViaggio(q.v)); if (f.tipo && !tipi.includes(f.tipo)) f.tipo = '';
     const s = vista(), metti2 = (x) => { scriviLS('gev.elenco', { ...s, ...x }); f.ridisegna(); };
     if (l.length > 1) c.append(h('div.ordina', h('select', { 'aria-label': 'Ordina i viaggi', onchange: (e) => metti2({ ordine: e.target.value }) }, Object.entries(ORDINI).map(([k, t]) => h('option', { value: k, selected: k === s.ordine }, t))),
       h('div.taglie', { role: 'group', 'aria-label': 'Grandezza' }, Object.entries(TAGLIE).map(([k, t]) => h('button', { type: 'button', 'aria-label': t, 'aria-pressed': String(k === s.taglia), onclick: () => metti2({ taglia: k }) }, icona(k, 20))))));
-    const perAnno = s.ordine === 'recenti' || s.ordine === 'vecchi', gruppi = []; ordina(l, s.ordine).forEach((q) => { const a = perAnno ? (s.ordine === 'vecchi' ? q.d.dal || q.d.al : q.d.al || q.d.dal || '').slice(0, 4) || 'Senza data' : ''; if (!gruppi.length || gruppi[gruppi.length - 1].a !== a) gruppi.push({ a, l: [] }); gruppi[gruppi.length - 1].l.push(q.v); });
+    if (dati.viaggi.length || dati.tragitti.length) c.append(h('button.voce.tutti-giri', { type: 'button', onclick: () => import('./giri.js').then((m) => m.apriGiri()) }, h('span.segno', icona('percorso')), h('span.testi', h('b', 'Tutti i tuoi spostamenti'), h('small', 'Anche le giornate, da una città all\'altra')), icona('avanti', 18)));
+    const ft = filtroTipi(tipi, f.tipo || '', (t) => { f.tipo = t; f.ridisegna(); }); if (ft) c.append(ft);
+    const perAnno = s.ordine === 'recenti' || s.ordine === 'vecchi', gruppi = []; ordina(l.filter((q, i) => !f.tipo || tipi[i] === f.tipo), s.ordine).forEach((q) => { const a = perAnno ? (s.ordine === 'vecchi' ? q.d.dal || q.d.al : q.d.al || q.d.dal || '').slice(0, 4) || 'Senza data' : ''; if (!gruppi.length || gruppi[gruppi.length - 1].a !== a) gruppi.push({ a, l: [] }); gruppi[gruppi.length - 1].l.push(q.v); });
     gruppi.forEach((g) => { if (g.a) c.append(h('h3.anno', g.a, h('small', String(g.l.length)))); c.append(h(`div.elenco.${s.taglia}`, g.l.map(s.taglia === 'righe' ? rigaViaggio : cartaViaggio))); });
     if (dati.mete.length) c.append(h('section.sezione', h('h3', 'Dove vuoi andare', h('small', String(dati.mete.length))), h('div.lista', dati.mete.map(rigaMeta)), bottone('.testuale', 'piu', 'Aggiungi una città', () => apriCerca())));
     if (sfusi.length) c.append(h('section.sezione', h('h3', 'Posti senza viaggio', h('small', String(sfusi.length))), h('div.lista', sfusi.map((p) => rigaPosto(p)))));
@@ -141,6 +145,7 @@ export function apriViaggio(id) {
     if (futuro) c.append(h('div.conto-rovescia', h('b', tra(d.dal)), h('span', tra(d.dal) === 1 ? 'giorno alla partenza' : 'giorni alla partenza')));
     else c.append(copertina(v, true));
     c.append(h('div.righe-bottoni', puntiPercorso(id).length > 1 || tratteDi(v) ? bottone('.primario', 'percorso', 'Percorso', () => { chiudiTutti(); percorsoSuMappa(id); }) : null, bottone('.secondario', 'condividi', 'Condividi', () => condividiViaggio(id))));
+    if (d.dal && viaggioVero(v)) c.append(sceltaTipo(tipoViaggio(v), (tipo) => cambia({ t: 'viaggio', v: { ...viaggioDi(id), tipo } })));
     if (!futuro) { const num = numeriViaggio(v, t, n); if (num) c.append(num); }
     const daGrattare = futuro ? [] : ks.filter((k) => !visto(k));
     if (daGrattare.length) c.append(h('section.sezione', h('h3', 'Da grattare'), h('div.etichette', daGrattare.map((k) => h('button.etichetta.oro', { type: 'button', onclick: () => apriGrattata({ k }, { viaggio: id, data: d.dal }) }, `${info(k).f} ${info(k).n}`)))));

@@ -1,6 +1,6 @@
 // Ricordi: numeri, traguardi, «un anno fa», riepilogo dell'anno.
 import { LOC, dico, tx } from './lingua.js';
-import { oggi, plurale, percTesto, leggiLS, scriviLS } from './base.js';
+import { oggi, plurale, periodo, percTesto, leggiLS, scriviLS } from './base.js';
 import { h, metti, apriFoglio, avviso } from './fogli.js';
 import { icona } from './icone.js';
 import { dati, statistiche, personaDi, paesiDelViaggio, dateViaggio, visto, volteDi, regioniGrattate, aspettoPaese } from './dati.js';
@@ -11,7 +11,8 @@ import { apriViaggio, apriPersona, faccia, puntoCasa, durataViaggio, righeMezzi 
 import { schedaPosto, apriPaese } from './schede.js';
 import { haPassi, passi as tuttiPassi, sezionePassi } from './passi.js';
 import { apriGiri, giriDi, mosseDi } from './giri.js';
-import { apriGiornata, siVede } from './giornata.js';
+import { tipoViaggio } from './tipi.js';
+import { apriAttivita, siVede } from './attivita.js';
 
 const fatto = (v) => { const d = dateViaggio(v); return !d.dal || d.dal <= oggi(); };
 // Numeri su tutti i viaggi, o su quelli di un anno
@@ -19,10 +20,10 @@ export function numeri(anno = '') {
   const vs = dati.viaggi.filter((v) => fatto(v) && (!anno || (dateViaggio(v).dal || dateViaggio(v).al || '').startsWith(anno)));
   const giri = giriDi(anno), km = giri.reduce((s, g) => s + g.km, 0), mosse = giri.flatMap(mosseDi), giorni = new Set(), con = new Map(), casa = puntoCasa();
   vs.forEach((v) => {
+    v.con.forEach((id) => con.set(id, (con.get(id) || 0) + 1)); if (tipoViaggio(v) === 'casa') return; // tornare a casa dei suoi non è essere in viaggio
     const d = dateViaggio(v), n = Math.min(400, durataViaggio(v)); for (let i = 0; i < n; i++) { const g = new Date(d.dal + 'T12:00:00'); g.setDate(g.getDate() + i); if (g <= new Date()) giorni.add(g.toISOString().slice(0, 10)); }
-    v.con.forEach((id) => con.set(id, (con.get(id) || 0) + 1));
   });
-  giri.forEach((q) => { if (q.v) return; for (let g = q.dal, i = 0; g <= q.al && i < 400; i++) { giorni.add(g); g = new Date(Date.parse(g + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10); } });
+  giri.forEach((q) => { if (q.v || q.base) return; for (let g = q.dal, i = 0; g <= q.al && i < 400; i++) { giorni.add(g); g = new Date(Date.parse(g + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10); } });
   const posti = dati.posti.filter((p) => (!anno || p.data.startsWith(anno)) && !(p.data > oggi()));
   const lontano = casa ? posti.map((p) => ({ p, km: distanzaKm(casa, [p.lon, p.lat]) })).sort((a, b) => b.km - a.km)[0] : null;
   const compagno = [...con].map(([id, n]) => ({ q: personaDi(id), n })).filter((x) => x.q).sort((a, b) => b.n - a.n)[0] || null;
@@ -69,21 +70,26 @@ export function unAnnoFa() {
   return p ? { quando: anniT(p.data), cosa: p.nome, apri: () => schedaPosto(p.id) } : null;
 }
 
+const racconto = (a) => import('./riepilogo.js').then((m) => m.apriRiepilogo(a)).catch(() => avviso('Non riesco a caricare il riepilogo: controlla la connessione'));
 export function apriRicordi() {
-  apriFoglio({ nome: 'ricordi', titolo: 'Ricordi', corpo: (c) => {
-    const s = statistiche(), n = numeri(), anni = anniConDati(), ieri = unAnnoFa();
+  let anno = '';
+  apriFoglio({ nome: 'ricordi', titolo: 'Ricordi', corpo: (c, f) => {
+    const s = statistiche(), anni = anniConDati(); if (anno && !anni.includes(anno)) anno = ''; const n = numeri(anno), ieri = anno ? null : unAnnoFa();
     if (!s.paesi && !s.posti) { metti(c, [h('div.invito', h('img', { src: 'marchio.svg', alt: '', width: 84, height: 84 }), h('h3', 'Ancora niente da ricordare'), h('p', 'Gratta il primo paese: qui trovi numeri, traguardi e il racconto di ogni anno.'))]); return; }
-    if (ieri) c.append(h('button.voce', { type: 'button', onclick: ieri.apri, style: 'background:var(--piano-2);padding:14px 16px;margin-bottom:12px' }, h('span.segno', icona('cronologia')), h('span.testi', h('small', ieri.quando + dico(' eri in viaggio')), h('b', ieri.cosa)), icona('avanti', 18)));
-    if (anni.length) c.append(h('button.grande-invito', { type: 'button', onclick: () => import('./riepilogo.js').then((m) => m.apriRiepilogo(anni[0])).catch(() => avviso('Non riesco a caricare il riepilogo: controlla la connessione')) }, tx`Il tuo ${anni[0]}`, h('small', 'Un racconto da guardare e condividere')));
-    if (anni.length > 1) c.append(h('div.etichette', anni.slice(1).map((a) => h('button.etichetta', { type: 'button', onclick: () => import('./riepilogo.js').then((m) => m.apriRiepilogo(a)).catch(() => avviso('Non riesco a caricare il riepilogo: controlla la connessione')) }, a))));
-    const num = (b, t) => h('div.numero', h('b', b), h('span', t));
-    c.append(h('section.sezione', h('h3', 'I tuoi numeri'), h('div.numeri', num(s.paesi, s.paesi === 1 ? 'paese' : 'paesi'), num(percTesto(s.perc), 'delle terre emerse'), num(s.regioni, s.regioni === 1 ? 'regione' : 'regioni'), num(n.giorni.toLocaleString(LOC), n.giorni === 1 ? 'giorno in viaggio' : 'giorni in viaggio'), num(n.km.toLocaleString(LOC), n.mosse.length ? 'km in viaggio' : 'km in linea d\'aria'), num(n.vs.length, n.vs.length === 1 ? 'viaggio' : 'viaggi'),
+    if (anni.length > 1) c.append(h('div.etichette.anni', { role: 'group', 'aria-label': 'Anno' }, ['', ...anni].map((a) => h('button.etichetta', { type: 'button', 'aria-pressed': String(a === anno), onclick: () => { anno = a; f.ridisegna(); f.corpoEl.scrollTop = 0; } }, a || 'Sempre'))));
+    if (ieri) c.append(h('button.voce', { type: 'button', onclick: ieri.apri, style: 'background:var(--piano-2);padding:14px 16px;margin:12px 0' }, h('span.segno', icona('cronologia')), h('span.testi', h('small', ieri.quando + dico(' eri in viaggio')), h('b', ieri.cosa)), icona('avanti', 18)));
+    if (anni.length) c.append(h('button.grande-invito', { type: 'button', style: 'margin-top:12px', onclick: () => racconto(anno || anni[0]) }, tx`Il tuo ${anno || anni[0]}`, h('small', 'Un racconto da guardare e condividere')));
+    const num = (b, t) => h('div.numero', h('b', b), h('span', t)), regs = anno ? 0 : s.regioni, paesi = anno ? n.paesi.length : s.paesi;
+    c.append(h('section.sezione', h('h3', anno ? tx`Il ${anno} in numeri` : 'I tuoi numeri'), h('div.numeri', num(paesi, paesi === 1 ? 'paese' : 'paesi'), anno ? null : num(percTesto(s.perc), 'delle terre emerse'), anno ? null : num(regs, regs === 1 ? 'regione' : 'regioni'), num(n.giorni.toLocaleString(LOC), n.giorni === 1 ? 'giorno in viaggio' : 'giorni in viaggio'), num(n.km.toLocaleString(LOC), n.mosse.length ? 'km in viaggio' : 'km in linea d\'aria'), num(n.vs.length, n.vs.length === 1 ? 'viaggio' : 'viaggi'),
       n.compagno ? h('button.numero.largo', { type: 'button', style: 'text-align:left', onclick: () => apriPersona(n.compagno.q.id) }, h('span', h('b', n.compagno.q.nome), tx`Con chi viaggi di più: ${plurale(n.compagno.n, 'viaggio', 'viaggi')}`), faccia(n.compagno.q)) : null,
       n.lontano && n.lontano.km > 300 ? h('button.numero.largo', { type: 'button', style: 'text-align:left', onclick: () => schedaPosto(n.lontano.p.id) }, h('span', h('b', n.lontano.p.nome), tx`Il punto più lontano da casa: ${Math.round(n.lontano.km).toLocaleString(LOC)} km`)) : null)));
-    if (siVede()) c.append(h('div.lista', h('button.voce', { type: 'button', onclick: () => apriGiornata() }, h('span.segno', icona('piedi')), h('span.testi', h('b', 'Oggi'), h('small', 'Passi, ultimi sette giorni e dove sei stato')), icona('avanti', 18))));
-    if (n.giri.length) c.append(h('div.lista', h('button.voce', { type: 'button', onclick: () => apriGiri() }, h('span.segno', icona('percorso')), h('span.testi', h('b', 'I tuoi spostamenti'), h('small', 'Tutti i giri di ogni anno, da una città all\'altra')), icona('avanti', 18))));
+    const righe = []; if (siVede()) righe.push(h('button.voce', { type: 'button', onclick: () => apriAttivita(anno ? { periodo: 'anno', giorno: anno === oggi().slice(0, 4) ? oggi() : `${anno}-12-31` } : {}) }, h('span.segno', icona('attivita')), h('span.testi', h('b', 'Attività'), h('small', 'Passi, dislivello, uscite e percorsi')), icona('avanti', 18)));
+    if (n.giri.length) righe.push(h('button.voce', { type: 'button', onclick: () => apriGiri(anno || undefined) }, h('span.segno', icona('percorso')), h('span.testi', h('b', 'I tuoi spostamenti'), h('small', anno ? tx`${plurale(n.giri.length, 'giro', 'giri')} da una città all'altra` : 'Tutti i giri di ogni anno, da una città all\'altra')), icona('avanti', 18)));
+    if (righe.length) c.append(h('div.lista', righe));
+    if (anno && n.vs.length) c.append(h('section.sezione', h('h3', 'I viaggi'), h('div.lista', n.vs.slice().sort((a, b) => String(dateViaggio(a).dal).localeCompare(String(dateViaggio(b).dal))).map((v) => h('button.voce', { type: 'button', onclick: () => apriViaggio(v.id) }, h('span.segno', paesiDelViaggio(v).slice(0, 1).map((k) => info(k).f)), h('span.testi', h('b', v.nome), h('small', periodo(dateViaggio(v).dal, dateViaggio(v).al))), icona('avanti', 18))))));
     if (n.mosse.length) c.append(h('section.sezione', h('h3', 'Come ti sei mosso'), righeMezzi(n.mosse)));
-    const sp = sezionePassi(apriViaggio); if (sp) c.append(sp);
+    const sp = sezionePassi(apriViaggio, anno); if (sp) c.append(sp);
+    if (anno) return;
     const tr = traguardi().sort((a, b) => b.preso - a.preso || b.ora / b.serve - a.ora / a.serve);
     c.append(h('section.sezione', h('h3', 'Traguardi', h('small', tx`${tr.filter((t) => t.preso).length} su ${tr.length}`)), h('div.traguardi', tr.map((t) => h('div.traguardo' + (t.preso ? '.preso' : ''), h('span.medaglia' + (t.preso ? '.presa-si' : ''), { 'aria-hidden': 'true' }, t.segno), h('span', t.nome, t.preso ? null : h('small', { style: 'display:block' }, t.serve > 1 ? tx`${t.ora.toLocaleString(LOC)} di ${t.serve.toLocaleString(LOC)}` : 'Da fare')))))));
     const tot = {}, miei = {}; Object.keys(PAESI).forEach((k) => { const q = PAESI[k].c; if (q) tot[q] = (tot[q] || 0) + 1; }); Object.keys(dati.paesi).forEach((k) => { const q = info(k).c; if (q) miei[q] = (miei[q] || 0) + 1; });

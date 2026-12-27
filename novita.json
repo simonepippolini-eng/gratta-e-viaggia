@@ -1,5 +1,33 @@
 [
   {
+    "v": "2.8",
+    "data": "2026-12-27",
+    "it": [
+      "Ricarica una volta il file di Google: adesso ci sono davvero tutti gli spostamenti, anche le giornate, con i nomi dei comuni e gli scali aerei al loro posto.",
+      "Prima di aggiungere qualcosa ti faccio qualche domanda, una scheda alla volta: era un trekking? era lavoro? con che mezzo? In alto vedi quante ne mancano, e puoi fermarti quando vuoi.",
+      "Attività, la sezione nuova per il fitness: tocca i passi in basso a destra e guardi giorno, settimana, mese, anno o tutto, senza limiti. Passi, dislivello, chilometri a piedi e in bici.",
+      "Il percorso di ogni giorno sulla mappa, con le uscite, il profilo del terreno e i posti dove ti sei fermato.",
+      "Il dislivello dei trekking passati lo ricavo dal percorso e dal terreno, anche se il telefono non l'aveva misurato.",
+      "Ogni viaggio ha il suo tipo: vacanza, weekend, gita, camminata, lavoro, ritorno a casa. Se sbaglio lo cambi con un tocco.",
+      "Correggere mezzi, tratte e scali è sempre possibile, per tutti gli spostamenti di ogni anno: Altro, «Correggi come ti sei mosso».",
+      "Ricordi: scegli l'anno e vedi le sue statistiche. Nel racconto dell'anno contano i paesi, niente elenco di paesini.",
+      "App Android: i permessi si danno tutti prima di entrare. Se ne manca uno, il triangolo rosso è subito sulla mappa.",
+      "Widget: il dislivello di oggi si vede sempre, anche quando è zero."
+    ],
+    "en": [
+      "Load your Google file once more: now every journey is really there, day trips included, with proper town names and stopovers in their place.",
+      "Before adding anything I ask you a few questions, one card at a time: was it a hike? was it work? how did you travel? You see how many are left at the top, and you can stop whenever you like.",
+      "Activity, the new fitness section: tap the steps in the bottom right corner to see a day, week, month, year or everything, with no limits. Steps, climb, kilometres on foot and by bike.",
+      "The route of every day on the map, with your outings, the terrain profile and the places where you stopped.",
+      "The climb of past hikes comes from the route and the terrain, even when the phone hadn't measured it.",
+      "Every trip has its type: holiday, weekend, day trip, walk, work, back home. If I get it wrong, change it with a tap.",
+      "Fixing transport, legs and stopovers is always possible, for every journey of every year: More, “Fix how you got around”.",
+      "Memories: pick a year and see its statistics. The story of the year counts countries, with no list of small towns.",
+      "Android app: you give all permissions before going in. If one is missing, the red triangle is right on the map.",
+      "Widget: today's climb always shows, even when it is zero."
+    ]
+  },
+  {
     "v": "2.7",
     "data": "2026-12-27",
     "it": [

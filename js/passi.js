@@ -4,7 +4,7 @@ import { oggi, dataLunga, plurale } from './base.js';
 import { h } from './fogli.js';
 import { info } from './geo.js';
 import { icona } from './icone.js';
-import { dati, cambia, dateViaggio, postiDelViaggio, viaggioVero } from './dati.js';
+import { dati, cambia, dateViaggio, tappeNeiGiorni, viaggioVero } from './dati.js';
 
 export const haPassi = () => Object.keys(dati.passi).length > 0;
 export const quanti = (n) => Math.round(n).toLocaleString(LOC, { useGrouping: 'always' }); // 6.904, come sul widget
@@ -20,14 +20,19 @@ export async function leggiPassi(app) {
   if (scrivi) cambia({ t: 'salite', g: su });
 }
 let sale = null;
-export const salitaDi = (g) => Math.max(dati.salite[g] || 0, sale && sale.g === g ? sale.n : 0);
-export const haSalite = () => Object.keys(dati.salite).length > 0 || !!sale;
+// Il dislivello stimato dal percorso delle uscite a piedi, giorno per giorno. Vale quando il telefono non l'ha misurato, o ne sa meno.
+let stime = null, delle = null;
+function stimate() { if (delle !== dati.uscite) { delle = dati.uscite; stime = {}; dati.uscite.forEach((u) => { if (!u.x && u.t !== 'bici' && u.su) stime[u.g] = (stime[u.g] || 0) + u.su; }); } return stime; }
+export const salitaDi = (g) => Math.max(dati.salite[g] || 0, sale && sale.g === g ? sale.n : 0, stimate()[g] || 0);
+export const salitaStimata = (g) => (stimate()[g] || 0) > Math.max(dati.salite[g] || 0, sale && sale.g === g ? sale.n : 0);
+function saliteTutte() { const o = { ...dati.salite }; for (const [g, n] of Object.entries(stimate())) if (n > (o[g] || 0)) o[g] = n; return o; }
+export const haSalite = () => Object.keys(dati.salite).length > 0 || !!sale || Object.keys(stimate()).length > 0;
 let vivi = null; // l'ultimo numero letto dal telefono, anche se non ancora salvato
 export const passiDi = (g) => Math.max(dati.passi[g] || 0, vivi && vivi.g === g ? vivi.n : 0);
 // Il paese in cui eri quel giorno: l'ultima tappa raggiunta
-function paeseNelGiorno(v, g) { const l = postiDelViaggio(v.id).filter((p) => p.paese && p.data).sort((a, b) => a.data.localeCompare(b.data)), p = l.filter((q) => q.data <= g).pop() || l[0]; return p ? p.paese : v.paesi[0] || ''; }
+function paeseNelGiorno(v, g) { const l = tappeNeiGiorni(v).filter((p) => p.paese && p.data).sort((a, b) => a.data.localeCompare(b.data)), p = l.filter((q) => q.data <= g).pop() || l[0]; return p ? p.paese : v.paesi[0] || ''; }
 const casaK = () => dati.casa || (dati.zona && dati.zona.k) || '';
-export const passi = (anno = '') => dividi(dati.passi, anno), salite = (anno = '') => dividi(dati.salite, anno);
+export const passi = (anno = '') => dividi(dati.passi, anno), salite = (anno = '') => dividi(saliteTutte(), anno);
 function dividi(tutti, anno) {
   const giorni = Object.entries(tutti).filter(([g]) => g.startsWith(anno)), dove = new Map(), paesi = new Map(), viaggi = new Map(); let tot = 0, fuori = 0, record = null;
   dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).filter((q) => q.d.dal && q.d.dal <= oggi() && viaggioVero(q.v)).sort((a, b) => Date.parse(b.d.al) - Date.parse(b.d.dal) - (Date.parse(a.d.al) - Date.parse(a.d.dal))) // il più corto per ultimo: vale lui
@@ -40,12 +45,12 @@ function dividi(tutti, anno) {
   return { tot, fuori, giorni: giorni.length, record, paesi: ordina([...paesi].map(([k, n]) => ({ k, n }))), viaggi: ordina(viaggi.values()) };
 }
 export const passiDelViaggio = (id) => (haPassi() ? passi().viaggi.find((q) => q.v.id === id) || null : null);
-export const salitaDelViaggio = (id) => (Object.keys(dati.salite).length ? salite().viaggi.find((q) => q.v.id === id) || null : null);
+export const salitaDelViaggio = (id) => (haSalite() ? salite().viaggi.find((q) => q.v.id === id) || null : null);
 
 const barra = (t, n, max, fai) => h(fai ? 'button.mezzo.tocca' : 'div.mezzo', fai ? { type: 'button', onclick: fai } : {}, h('b', { style: 'grid-column:1/3' }, t), h('span.quanto', quanti(n)), h('div.barretta', { style: 'grid-column:1/4' }, h('i', { style: `width:${Math.max(1.5, (n / max) * 100)}%` })));
-export function sezionePassi(apriViaggio) {
-  if (!haPassi()) return null; const a = oggi().slice(0, 4), anno = Object.keys(dati.passi).some((g) => g.startsWith(a)) ? a : Object.keys(dati.passi).sort().pop().slice(0, 4), p = passi(anno), v = p.viaggi.slice(0, 5), sal = salite(anno);
-  return h('section.sezione', h('h3', 'I tuoi passi', h('small', anno)), h('p.testo', tx`Hai fatto ${quanti(p.tot)} passi`, p.fuori ? tx`, ${quanti(p.fuori)} in viaggio.` : '.'), p.paesi.length ? h('div.mezzi', p.paesi.slice(0, 8).map((q) => barra(`${info(q.k).f} ${info(q.k).n}`, q.n, p.paesi[0].n))) : null,
+export function sezionePassi(apriViaggio, anno = '') {
+  if (!Object.keys(dati.passi).some((g) => g.startsWith(anno))) return null; const p = passi(anno), v = p.viaggi.slice(0, 5), sal = salite(anno);
+  return h('section.sezione', h('h3', 'I tuoi passi', h('small', anno || null)), h('p.testo', tx`${quanti(p.tot)} passi`, p.fuori ? tx`, ${quanti(p.fuori)} in viaggio.` : '.'), p.paesi.length ? h('div.mezzi', p.paesi.slice(0, 8).map((q) => barra(`${info(q.k).f} ${info(q.k).n}`, q.n, p.paesi[0].n))) : null,
     sal.tot ? h('p.testo.con-icona', { style: 'margin-top:14px' }, icona('salita', 20), h('span', tx`${quanti(sal.tot)} metri di dislivello`, sal.record ? tx`. Il giorno in cui sei salito di più: ${dataLunga(sal.record.g)}, ${quanti(sal.record.n)} m.` : '.')) : null,
     v.length ? h('div', h('h4', 'Viaggio per viaggio'), h('div.mezzi', v.map((q) => barra(q.v.nome, q.n, v[0].n, () => apriViaggio(q.v.id))))) : null,
     p.record ? h('p.piccolo-testo', { style: 'margin-top:14px' }, tx`Il giorno in cui hai camminato di più: ${dataLunga(p.record.g)}, ${quanti(p.record.n)} passi.`) : null);
