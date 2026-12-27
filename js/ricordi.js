@@ -7,6 +7,7 @@ import { dati, statistiche, personaDi, paesiDelViaggio, dateViaggio, visto, volt
 import { info, CONTINENTI, distanzaKm, PAESI, corpoPaese } from './geo.js';
 import { METALLI, PLATINO, css } from './metalli.js';
 import { LUOGHI } from './leggende.js';
+import { rigaFile } from './cronologia.js';
 import { apriViaggio, apriPersona, faccia, puntoCasa, durataViaggio, righeMezzi } from './viaggi.js';
 import { schedaPosto, apriPaese } from './schede.js';
 import { haPassi, passi as tuttiPassi, sezionePassi } from './passi.js';
@@ -77,6 +78,7 @@ export function apriRicordi() {
     const s = statistiche(), anni = anniConDati(); if (anno && !anni.includes(anno)) anno = ''; const n = numeri(anno), ieri = anno ? null : unAnnoFa();
     if (!s.paesi && !s.posti) { metti(c, [h('div.invito', h('img', { src: 'marchio.svg', alt: '', width: 84, height: 84 }), h('h3', 'Ancora niente da ricordare'), h('p', 'Gratta il primo paese: qui trovi numeri, traguardi e il racconto di ogni anno.'))]); return; }
     if (anni.length > 1) c.append(h('div.etichette.anni', { role: 'group', 'aria-label': 'Anno' }, ['', ...anni].map((a) => h('button.etichetta', { type: 'button', 'aria-pressed': String(a === anno), onclick: () => { anno = a; f.ridisegna(); f.corpoEl.scrollTop = 0; } }, a || 'Sempre'))));
+    const file = anno ? null : rigaFile(); if (file) c.append(h('div', { style: 'margin-top:12px' }, file));
     if (ieri) c.append(h('button.voce', { type: 'button', onclick: ieri.apri, style: 'background:var(--piano-2);padding:14px 16px;margin:12px 0' }, h('span.segno', icona('cronologia')), h('span.testi', h('small', ieri.quando + dico(' eri in viaggio')), h('b', ieri.cosa)), icona('avanti', 18)));
     if (anni.length) c.append(h('button.grande-invito', { type: 'button', style: 'margin-top:12px', onclick: () => racconto(anno || anni[0]) }, tx`Il tuo ${anno || anni[0]}`, h('small', 'Un racconto da guardare e condividere')));
     const num = (b, t) => h('div.numero', h('b', b), h('span', t)), regs = anno ? 0 : s.regioni, paesi = anno ? n.paesi.length : s.paesi;

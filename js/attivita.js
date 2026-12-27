@@ -15,6 +15,9 @@ import { paeseDi, distanzaKm } from './geo.js';
 import { apriPosizione } from './posizione.js';
 import { apriGiri, giriDi, apriUnGiro, titolo } from './giri.js';
 import { tempo } from './viaggi.js';
+import { rigaCorso, situazione } from './corso.js';
+import { rigaFile } from './cronologia.js';
+import { interruttorePreciso } from './preciso.js';
 
 const G = 864e5, T = (g) => Date.parse(g + 'T12:00:00Z'), piu = (g, n) => new Date(T(g) + n * G).toISOString().slice(0, 10), nome = (g, f) => new Date(g + 'T12:00:00').toLocaleDateString(LOC, f);
 const ora = (m) => `${Math.floor((m % 1440) / 60)}:${String(m % 60).padStart(2, '0')}`, uno = (v) => (v < 100 ? v.toLocaleString(LOC, { maximumFractionDigits: 1 }) : quanti(v));
@@ -48,28 +51,31 @@ function detto(per, g) {
 
 export function apriAttivita({ periodo = '', giorno = '' } = {}) {
   let per = PERIODI[periodo] ? periodo : giorno ? 'giorno' : leggiLS('gev.attivita', 'giorno'), g = giorno || oggi(), mis = '', s = null, posti = null, avanza = ''; if (!PERIODI[per]) per = 'giorno'; const a = app();
-  const vai = (p, d) => { per = p; g = d > oggi() ? oggi() : d; scriviLS('gev.attivita', p); f0.ridisegna(); f0.corpoEl.scrollTop = 0; };
+  const storia = []; // da un anno a un mese a un giorno: «indietro» ripercorre la strada
+  const vai = (p, d, dentro = false) => { if (dentro === true) storia.push([per, g, mis]); else if (!dentro && p !== per) storia.length = 0; per = p; g = d > oggi() ? oggi() : d; scriviLS('gev.attivita', p); f0.ridisegna(); f0.corpoEl.scrollTop = 0; };
   const cache = new Map(); // i giorni guardati: percorso, nomi delle soste, profilo
   const lascia = ascolta('percorsi', () => { if (f0.chiuso) { lascia(); return; } cache.clear(); if (per === 'giorno') f0.ridisegna(); });
   const vuoto = (st) => h('div', { style: 'margin-top:18px' }, st && st.contapassi ? (st.passi ? h('p.testo', 'Sto contando i passi: i primi arrivano tra poco. Per vedere anche gli anni passati dammi il file degli Spostamenti di Google.') : h('div', h('p.testo', 'Non sto ancora contando i passi.'), h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => apriPosizione() }, 'Conta i miei passi')))) : h('p.testo', 'Qui vedi quanto cammini, giorno per giorno e anno per anno. Per cominciare dammi il file degli Spostamenti di Google.'), h('div.righe-bottoni', bottone('.secondario', 'cronologia', 'Scegli il file', () => import('./cronologia.js').then((m) => m.apriCronologia()))));
-  const f0 = apriFoglio({ nome: 'attivita', titolo: 'Attività', corpo: (c, f) => {
+  const f0 = apriFoglio({ nome: 'attivita', titolo: 'Attività', passo: () => { const q = storia.pop(); if (!q) return false; mis = q[2]; vai(q[0], q[1], 'torna'); return true; }, corpo: (c, f) => {
+    if (f.conIndietro) f.conIndietro(storia.length > 0);
     const ms = Object.keys(MISURE).filter((m) => MISURE[m].c_e()); if (!ms.includes(mis)) mis = '';
     const barra = h('div.periodi', { role: 'tablist', 'aria-label': 'Periodo' }, Object.entries(PERIODI).map(([k, t]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === per), onclick: () => vai(k, g) }, t)));
     const ini = inizio[per](g), dopo = per === 'sempre' ? null : passo[per](ini, 1), campo = h('input', { type: 'date', max: oggi(), min: '2000-01-01', value: g, tabindex: -1, 'aria-hidden': 'true', onchange: (e) => { if (e.target.value) vai(per, e.target.value); } });
     const naviga = per === 'sempre' ? null : h('div.naviga', h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Prima', onclick: () => vai(per, per === 'giorno' ? piu(g, -1) : passo[per](ini, -1)) }, icona('indietro', 20)),
       h('button.quando', { type: 'button', 'aria-label': tx`${detto(per, g)}, scegli un\u2019altra data`, onclick: () => { try { campo.showPicker(); } catch (e) { campo.focus(); campo.click(); } } }, h('span', detto(per, g)), icona('calendario', 18), campo), h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Dopo', disabled: dopo > oggi(), onclick: () => vai(per, dopo) }, icona('avanti', 20)));
-    if (!ms.length) { metti(c, [barra, vuoto(s)]); return; }
-    if (per === 'giorno') { metti(c, [barra, naviga, unGiorno(f), avanza ? h('p.piccolo-testo', { role: 'status', style: 'margin-top:12px' }, avanza) : null]); return; }
+    const corso = rigaCorso(); // il viaggio in corso resta in cima, qualunque periodo si guardi
+    if (!ms.length) { metti(c, [corso, rigaFile(), barra, vuoto(s)]); return; }
+    if (per === 'giorno') { metti(c, [corso, rigaFile(), barra, naviga, unGiorno(f), avanza ? h('p.piccolo-testo', { role: 'status', style: 'margin-top:12px' }, avanza) : null]); return; }
     const col = colonne(per, g); let vista = mis; const dal = col[0].dal, al = col[col.length - 1].al, tot = Object.fromEntries(ms.map((m) => [m, somma(m, dal, al)])); if (!vista) vista = ms.slice().sort((x, y) => tot[y].n - tot[x].n)[0]; // si parte da quello che si sa di più
     const v = col.map((q) => somma(vista, q.dal, q.al).tot), max = Math.max(1e-9, ...v), q = tot[vista];
-    const pre = per === 'sempre' ? null : somma(vista, passo[per](dal, -1), piu(dal, -1)), corso = al >= oggi(), diff = pre && pre.tot > 0 && q.tot > 0 && !corso ? Math.round((q.tot / pre.tot - 1) * 100) : null;
+    const pre = per === 'sempre' ? null : somma(vista, passo[per](dal, -1), piu(dal, -1)), aperto = al >= oggi(), diff = pre && pre.tot > 0 && q.tot > 0 && !aperto ? Math.round((q.tot / pre.tot - 1) * 100) : null;
     const us = dati.uscite.filter((u) => !u.x && u.g >= dal && u.g <= al).reverse(), giri = per === 'anno' || per === 'mese' ? giriDi(g.slice(0, 4)).filter((r) => r.dal <= al && r.al >= dal) : [];
-    metti(c, [barra, naviga,
+    metti(c, [corso, rigaFile(), barra, naviga,
       h('div.misure', { role: 'group', 'aria-label': 'Cosa guardare' }, ms.map((m) => h('button', { type: 'button', 'aria-pressed': String(m === vista), onclick: () => { mis = m; f.ridisegna(); } }, icona(MISURE[m].ico, 20), h('b', tot[m].n ? scritto(m, tot[m].tot) : '–'), h('span', MISURE[m].t)))),
-      h(`div.colonne.c-${per}`, { role: 'group', 'aria-label': dico(MISURE[vista].t), style: `grid-template-columns:repeat(${col.length},minmax(0,1fr))` }, col.map((k, i) => h('button', { type: 'button', 'aria-label': `${per === 'settimana' || per === 'mese' ? dataLunga(k.g) : per === 'anno' ? nome(k.g, { month: 'long' }) : k.g.slice(0, 4)}: ${scritto(vista, v[i])}`, disabled: k.dal > oggi(), onclick: () => vai(per === 'sempre' ? 'anno' : per === 'anno' ? 'mese' : 'giorno', k.g) }, h('i' + (k.dal <= oggi() && k.al >= oggi() ? '.ora' : ''), { style: `height:${v[i] ? Math.max(3, (v[i] / max) * 100) : 0}%` }), h('span', k.corto)))),
-      q.n ? h('dl.fatti', [[per === 'sempre' || per === 'anno' ? 'Al giorno, quando li ho' : 'Media al giorno', scritto(vista, q.tot / q.n)], ['Giorni con dati', String(q.n)], q.rec && per !== 'giorno' ? ['Il giorno migliore', scritto(vista, q.rec.v), q.rec.g] : null, diff != null ? ['Rispetto a prima', `${diff > 0 ? '+' : ''}${diff}%`] : null].filter(Boolean).map(([t, b, d]) => h('div', h('dt', t), h('dd', b, d ? h('button.testuale', { type: 'button', onclick: () => vai('giorno', d) }, dataLunga(d)) : null)))) : h('p.vuoto', tx`Nessun dato per ${dico(MISURE[vista].t).toLowerCase()} in questo periodo.`),
+      h(`div.colonne.c-${per}`, { role: 'group', 'aria-label': dico(MISURE[vista].t), style: `grid-template-columns:repeat(${col.length},minmax(0,1fr))` }, col.map((k, i) => h('button', { type: 'button', 'aria-label': `${per === 'settimana' || per === 'mese' ? dataLunga(k.g) : per === 'anno' ? nome(k.g, { month: 'long' }) : k.g.slice(0, 4)}: ${scritto(vista, v[i])}`, disabled: k.dal > oggi(), onclick: () => vai(per === 'sempre' ? 'anno' : per === 'anno' ? 'mese' : 'giorno', k.g, true) }, h('i' + (k.dal <= oggi() && k.al >= oggi() ? '.ora' : ''), { style: `height:${v[i] ? Math.max(3, (v[i] / max) * 100) : 0}%` }), h('span', k.corto)))),
+      q.n ? h('dl.fatti', [[per === 'sempre' || per === 'anno' ? 'Al giorno, quando li ho' : 'Media al giorno', scritto(vista, q.tot / q.n)], ['Giorni con dati', String(q.n)], q.rec && per !== 'giorno' ? ['Il giorno migliore', scritto(vista, q.rec.v), q.rec.g] : null, diff != null ? ['Rispetto a prima', `${diff > 0 ? '+' : ''}${diff}%`] : null].filter(Boolean).map(([t, b, d]) => h('div', h('dt', t), h('dd', b, d ? h('button.testuale', { type: 'button', onclick: () => vai('giorno', d, true) }, dataLunga(d)) : null)))) : h('p.vuoto', tx`Nessun dato per ${dico(MISURE[vista].t).toLowerCase()} in questo periodo.`),
       avanza ? h('p.piccolo-testo', { role: 'status', style: 'margin-top:12px' }, avanza) : null,
-      us.length ? h('section.sezione', h('h3', 'Le uscite', h('small', String(us.length))), h('div.lista', us.slice(0, 40).map((u) => rigaUscita(u, () => vai('giorno', u.g)))), us.length > 40 ? h('p.piccolo-testo', tx`e altre ${us.length - 40}: scegli un mese per vederle`) : null) : null,
+      us.length ? h('section.sezione', h('h3', 'Le uscite', h('small', String(us.length))), h('div.lista', us.slice(0, 40).map((u) => rigaUscita(u, () => vai('giorno', u.g, true)))), us.length > 40 ? h('p.piccolo-testo', tx`e altre ${us.length - 40}: scegli un mese per vederle`) : null) : null,
       giri.length ? h('div.lista', { style: 'margin-top:18px' }, h('button.voce', { type: 'button', onclick: () => apriGiri(g.slice(0, 4)) }, h('span.segno', icona('percorso')), h('span.testi', h('b', plurale(giri.length, 'giro fuori casa', 'giri fuori casa')), h('small', giri.slice(-3).reverse().map(titolo).join(', '))), icona('avanti', 18))) : null]);
   } });
   function unGiorno(f) {
@@ -83,7 +89,7 @@ export function apriAttivita({ periodo = '', giorno = '' } = {}) {
   }
   // Oggi, nell'app: da quanto è fuori casa e a quando risale l'ultima posizione
   function coda() {
-    return s && s.diario && posti ? h('div', posti.fuori ? h('p.testo', { style: 'margin-top:14px' }, posti.fuori > 1 ? tx`Sei fuori casa da ${plurale(posti.fuori, 'giorno', 'giorni')}. Quando torni ti propongo il viaggio già fatto.` : 'Sei fuori casa. Quando torni ti propongo il viaggio già fatto.') : null,
+    return s && s.diario && posti ? h('div', interruttorePreciso(), posti.fuori && !situazione() ? h('p.testo', { style: 'margin-top:14px' }, 'Sei fuori casa. Se resti a dormire ti chiedo se è un viaggio.') : null,
     posti.ultimo ? h('p.piccolo-testo', { style: 'margin-top:12px' }, isoDi(new Date(posti.ultimo)) === oggi() ? tx`Ultima posizione segnata alle ${new Date(posti.ultimo).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' })}` : tx`Ultima posizione segnata il ${dataLunga(isoDi(new Date(posti.ultimo)))} alle ${new Date(posti.ultimo).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' })}`) : null) : null;
   }
   // Quello che il telefono ha segnato da solo, quando un percorso ancora non c'è

@@ -9,13 +9,14 @@ import { apriCerca } from './schede.js';
 import { apriGrattata } from './grattata.js';
 import { app, zonaDa, controllaDiario, segnaTragitti, spegniTragitti } from './diario.js';
 import { leggiPassi, haPassi, passi, quanti } from './passi.js';
+import { passoPreciso } from './preciso.js';
 
 let qui = null; // dove si trova adesso: { n, lat, lon, k }
 const chiediPosizione = () => new Promise((ok, ko) => { if (!navigator.geolocation) { ko(new Error('no')); return; } navigator.geolocation.getCurrentPosition((p) => ok([p.coords.longitude, p.coords.latitude]), ko, { maximumAge: 6e5, timeout: 20000 }); });
 export function mettiCasa(z) { cambia({ t: 'insieme', ops: [{ t: 'zona', z }, ...(z && z.k ? [{ t: 'casa', k: z.k }] : [])] }); avvisa('zona'); }
 export const scegliCasa = (dopo) => apriCerca({ soloPosti: true, titolo: 'In che città vivi?', scelto: async (p) => { const z = await zonaDa(p.lon, p.lat); mettiCasa({ n: (p.nome || (z && z.n) || '').split(',')[0], lat: p.lat, lon: p.lon, k: p.paese || (z && z.k) || '' }); if (dopo) dopo(); } });
 
-const passo = (ico, t, s, stato, ...resto) => h('section.passo' + (stato ? '.fatto' : ''), h('span.segno', icona(stato ? 'fatto' : ico)), h('div', h('h3', t), h('p.piccolo-testo', s), ...resto));
+export const passo = (ico, t, s, stato, ...resto) => h('section.passo' + (stato ? '.fatto' : ''), h('span.segno', icona(stato ? 'fatto' : ico)), h('div', h('h3', t), h('p.piccolo-testo', s), ...resto));
 export async function apriPosizione({ primo = false, alChiudere = () => {} } = {}) {
   const a = app(); let s = a ? await a.permessi().catch(() => null) : null, attesa = false; if (foglioAperto() && foglioAperto().nome === 'posizione') return;
   if (primo) scriviLS('gev.dove', true);
@@ -43,8 +44,9 @@ export async function apriPosizione({ primo = false, alChiudere = () => {} } = {
           : h('div', h('p.piccolo-testo', { style: 'margin-top:8px' }, s.sempre ? '' : 'Nella schermata che si apre scegli «Consenti sempre».'), h('div.righe-bottoni', bottone('.primario', null, 'Accendi', async () => { if (s.sempre) { s = await a.diario(true); f.ridisegna(); return; } if (!s.posizione) await chiedi('posizione'); if (s.posizione) await chiedi('sempre'); if (s.diario) controllaDiario().catch(() => {}); })))) : null,
       s && s.contapassi ? passo('scarpa', 'Conto i tuoi passi', s.passi ? (haPassi() ? tx`Finora ${quanti(passi().tot)} passi. Li trovi in Attività.` : 'Acceso. I primi arrivano tra poco.') : 'Quanti ne fai a casa, in ogni paese e in ogni viaggio. Li conta il telefono, senza altre app.', s.passi,
         s.passi ? null : h('div.righe-bottoni', bottone('.primario', null, 'Accendi', async () => { await chiedi('passi'); if (s.passi) { await leggiPassi(a).catch(() => {}); f.ridisegna(); } }))) : null,
-      s && s.salitaPuo ? passo('salita', 'Leggo il dislivello', s.salita ? (Object.keys(dati.salite).length ? 'Acceso. Lo trovi in ogni viaggio e in Attività.' : 'Acceso. Per ora nessuna app della salute ha registrato salite.') : 'I metri che sali, se un\'app della salute come Samsung Health o Google Health li registra.', s.salita,
+      s && s.salitaPuo ? passo('salita', 'Leggo il dislivello', s.salita ? (Object.keys(dati.salite).length ? 'Acceso. Lo trovi in ogni viaggio e in Attività.' : s.barometro ? 'Acceso. Se nessuna app della salute misura le salite, le misuro io col barometro del telefono quando accendi il percorso preciso.' : 'Acceso. Per ora nessuna app della salute ha registrato salite.') : s.barometro ? 'I metri che sali: li prendo da un\'app della salute, se ne hai una. Senza, li misuro io col barometro del telefono quando accendi il percorso preciso.' : 'I metri che sali, se un\'app della salute come Samsung Health o Google Health li registra.', s.salita,
         s.salita ? null : h('div.righe-bottoni', bottone('.primario', null, 'Accendi', async () => { await chiedi('salita'); if (s.salita) { await leggiPassi(a).catch(() => {}); f.ridisegna(); } }))) : null,
+      s && s.diario ? passoPreciso(s) : null,
       !s && /Android/i.test(navigator.userAgent) ? h('p.piccolo-testo', { style: 'margin-top:16px' }, 'Con l\'app Android la mappa segna da sola i viaggi e conta i passi. La trovi in Altro.') : null,
       primo ? h('div.righe-bottoni', h('button.secondario', { type: 'button', onclick: () => chiudiFoglio(f) }, 'Vai alla mappa')) : null]);
   } });
@@ -52,6 +54,7 @@ export async function apriPosizione({ primo = false, alChiudere = () => {} } = {
 // ---------- Tutti i permessi in una volta, e cosa non si può fare senza ----------
 // Vale nell'app Android: sul sito il telefono non dà né passi né posizione ad app chiusa.
 let stato = null;
+export const statoPermessi = () => stato;
 export async function guardaPermessi() { const a = app(); if (!a) return null; stato = await a.permessi().catch(() => stato); avvisa('permessi'); return stato; }
 const PERMESSI = [
   { cosa: 'posizione', ico: 'qui', t: 'Posizione', breve: 'Manca la posizione', s: 'Per sapere dove sei, proporti i posti nuovi e disegnare i percorsi. Nella finestra di Android scegli «Esatta».', manca: (s) => !s.posizione, occhio: 'Occhio: non posso segnare i viaggi da solo, perché non mi hai dato la posizione.' },

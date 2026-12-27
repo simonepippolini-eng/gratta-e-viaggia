@@ -16,6 +16,7 @@ import { apriTratte } from './tratte.js';
 import { passiDelViaggio, salitaDelViaggio, quanti } from './passi.js';
 import { completa, sezioneMeteo } from './meteo.js';
 import { tipoViaggio, sceltaTipo, filtroTipi, segnoTipo } from './tipi.js';
+import { rigaCorso } from './corso.js';
 
 const giorni = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
 export const tra = (d) => giorni(oggi(), d);
@@ -82,7 +83,7 @@ export function copertina(v, alta = false) {
 }
 const rigaDate = (v) => { const d = dateViaggio(v); return periodo(d.dal, d.al) || 'Senza date'; };
 // I numeri di un viaggio: solo quelli che si sanno
-function numeriViaggio(v, t, n) {
+export function numeriViaggio(v, t, n) {
   const p = passiDelViaggio(v.id), s = salitaDelViaggio(v.id), km = Math.round(kmMosse(v)), l = [
     n > 0 ? ['calendario', String(n), n === 1 ? 'giorno' : 'giorni'] : null, t.length > 1 ? ['posto', String(t.length), 'tappe'] : null, km > 1 ? ['percorso', quanti(km), 'km'] : null,
     p ? ['scarpa', quanti(p.n), p.giorni > 1 ? tx`passi, ${quanti(p.n / p.giorni)} al giorno` : 'passi'] : null, s ? ['salita', `${quanti(s.n)} m`, 'di dislivello'] : null,
@@ -113,6 +114,7 @@ export function apriViaggi() {
   apriFoglio({ nome: 'viaggi', titolo: 'I tuoi viaggi', corpo: (c, f) => {
     f.azioni(h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Nuovo viaggio', onclick: () => modificaViaggio(null) }, icona('piu')));
     const l = inOrdine(), pr = prossimoViaggio(), sfusi = dati.posti.filter((p) => !p.viaggio).sort((a, b) => String(b.data).localeCompare(String(a.data)));
+    const cor = rigaCorso(); if (cor) c.append(cor);
     if (!l.length && !sfusi.length && !dati.mete.length) {
       metti(c, [h('div.invito', h('img', { src: 'marchio.svg', alt: '', width: 84, height: 84 }), h('h3', 'Il primo viaggio'), h('p', 'Un viaggio tiene insieme le tappe, le foto e chi c\'era.'), bottone('.primario', 'piu', 'Crea un viaggio', () => modificaViaggio(null))), bottone('.testuale', 'scarica', 'Apri un viaggio ricevuto', apriFileViaggio)]);
       return;

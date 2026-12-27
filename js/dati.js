@@ -13,7 +13,7 @@ const data = (v) => (dataOk(v) ? v : '');
 const volte = (v) => Math.max(1, Math.min(99, Math.floor(+v) || 1));
 
 export const MAX_FOTO = 5;
-export const vuoto = () => ({ versione: 2, nome: '', casa: '', paesi: {}, regioni: {}, posti: [], viaggi: [], persone: [], desideri: [], canzoni: {}, zona: null, passi: {}, salite: {}, moto: {}, uscite: [], mete: [], tragitti: [], scartati: [], fatti: [], aggiornato: null });
+export const vuoto = () => ({ versione: 2, nome: '', casa: '', paesi: {}, regioni: {}, posti: [], viaggi: [], persone: [], desideri: [], canzoni: {}, zona: null, passi: {}, salite: {}, moto: {}, uscite: [], mete: [], tragitti: [], scartati: [], fatti: [], archivio: null, aggiornato: null });
 const canzoneOk = (a, c) => /^\d{4}$/.test(a) && /^(track|album|playlist|artist):[A-Za-z0-9]{22}$/.test(c); // la musica del riepilogo di un anno, da Spotify
 // la città da cui partono i viaggi, e i passi di ogni giorno: stanno solo nei dati di chi usa l'app, mai nei link condivisi
 const pulisciZona = (z) => (z && isFinite(+z.lat) && isFinite(+z.lon) && Math.abs(+z.lat) <= 90 && Math.abs(+z.lon) <= 180 && testo(z.n, 60).trim() ? { n: testo(z.n, 60).trim(), lat: Math.round(+z.lat * 100) / 100, lon: Math.round(+z.lon * 100) / 100, k: paeseEsiste(String(z.k)) ? String(z.k) : '' } : null);
@@ -83,6 +83,8 @@ function pulisciViaggio(v) {
 // un tragitto da una città all'altra: { id, g giorno, o minuto del giorno, m mezzo, km, min, da, a, f fonte: g Google, d diario; c corretto dalla persona, x tolto, s scali, w km a piedi all'arrivo, tp tipo scelto dalla persona }
 // da, a: { n città, c comune se è un altro, lat, lon, k, h: 1 casa, 2 una casa di prima }
 const capo = (z) => (z && isFinite(+z.lat) && isFinite(+z.lon) && Math.abs(+z.lat) <= 90 && Math.abs(+z.lon) <= 180 ? { n: testo(z.n, 60), lat: Math.round(+z.lat * 1e3) / 1e3, lon: Math.round(+z.lon * 1e3) / 1e3, k: paeseEsiste(String(z.k)) ? String(z.k) : '', ...(z.c && z.c !== z.n ? { c: testo(z.c, 60) } : {}), ...(z.h ? { h: +z.h === 2 ? 2 : 1 } : {}) } : null);
+// Le case di prima: quelle trovate nel file di Google e quelle dette dalla persona («b|nome|lat|lon»)
+export const altreCase = () => [...dati.tragitti.flatMap((t) => [t.da, t.a]).filter((z) => z.h === 2).map((z) => [z.lon, z.lat]), ...dati.scartati.filter((x) => x.startsWith('b|')).map((x) => x.split('|')).filter((x) => x.length === 4 && isFinite(x[2]) && isFinite(x[3])).map((x) => [+x[3], +x[2]])];
 export function pulisciTragitto(t) {
   const s = (t && Array.isArray(t.s) ? t.s : []).map((z) => capo(z)).filter((z) => z && z.n).slice(0, 6).map(({ n, lat, lon }) => ({ n, lat, lon })), w = t ? Math.round(+t.w * 10) / 10 : 0;
   const da = t && capo(t.da), a = t && capo(t.a); if (!da || !a || !da.n || !a.n || !data(t.g) || !MEZZI[t.m]) return null;
@@ -98,6 +100,8 @@ function mettiTragitti(d, op) {
   (Array.isArray(op.l) ? op.l : []).map(pulisciTragitto).forEach((t) => { if (!t || suo(t.id)) return; const u = m.get(t.id); if (u && u.tp && !t.tp) t.tp = u.tp; m.set(t.id, t); });
   d.tragitti = inFila([...m.values()]);
 }
+// La copia del file di Google: che giorni racconta
+const pulisciArchivio = (q) => (q && data(q.dal) && data(q.al) ? { dal: q.dal, al: q.al } : null);
 // Cosa la persona ha lasciato fuori o tolto: un file caricato di nuovo non glielo ripropone acceso. «v|dal|al», «k|paese», «r|regione», «p|lat|lon», «t|giorno|da|a» una tratta tolta
 const scarta = (d, l) => { d.scartati = [...new Set([...d.scartati, ...l.map((x) => testo(x, 80)).filter((x) => /^[vkrptb]\|/.test(x))])].slice(-1500); };
 const vicini = (p, q) => Math.abs(p.lat - q.lat) < 0.1 && Math.abs(p.lon - q.lon) < 0.14;
@@ -126,7 +130,7 @@ export function normalizza(d) {
   { const ids = new Set(); v.tragitti = inFila((Array.isArray(d.tragitti) ? d.tragitti : []).map(pulisciTragitto).filter((t) => t && !ids.has(t.id) && ids.add(t.id))); }
   if (Array.isArray(d.scartati)) scarta(v, d.scartati);
   v.fatti = [...new Set((Array.isArray(d.fatti) ? d.fatti : []).map((x) => testo(x, 30)).filter(Boolean))].slice(0, 50);
-  v.zona = pulisciZona(d.zona); mettiPassi(v, d.passi); mettiPassi(v, d.salite, 'salite'); mettiMoto(v, d.moto); mettiUscite(v, d.uscite);
+  v.archivio = pulisciArchivio(d.archivio); v.zona = pulisciZona(d.zona); mettiPassi(v, d.passi); mettiPassi(v, d.salite, 'salite'); mettiMoto(v, d.moto); mettiUscite(v, d.uscite);
   v.aggiornato = typeof d.aggiornato === 'string' ? d.aggiornato : null;
   return v;
 }
@@ -174,6 +178,7 @@ function applica(d, op) {
     case 'desiderio': d.desideri = d.desideri.filter((k) => k !== op.k); if (op.si && paeseEsiste(op.k)) d.desideri.push(op.k); break;
     case 'canzone': d.canzoni = { ...d.canzoni }; if (canzoneOk(op.anno, op.id)) d.canzoni[op.anno] = op.id; else delete d.canzoni[op.anno]; break;
     case 'zona': d.zona = pulisciZona(op.z); break;
+    case 'archivio': d.archivio = pulisciArchivio(op.q); break;
     case 'passi': d.passi = { ...d.passi }; mettiPassi(d, op.g); break; // contano solo in salita: un telefono che ne sa meno non toglie niente
     case 'salite': d.salite = { ...d.salite }; mettiPassi(d, op.g, 'salite'); break; // i metri saliti, giorno per giorno
     case 'moto': d.moto = { ...d.moto }; mettiMoto(d, op.g); break;
@@ -209,7 +214,7 @@ function unisci(d, o) {
   for (const l of ['viaggi', 'persone', 'posti', 'mete', 'tragitti']) for (const x of o[l]) if (!d[l].some((q) => q.id === x.id)) d[l].push(x);
   for (const k of o.desideri) if (!d.desideri.includes(k)) d.desideri.push(k);
   d.tragitti = inFila(d.tragitti); scarta(d, o.scartati); d.fatti = [...new Set([...d.fatti, ...o.fatti])]; d.canzoni = { ...o.canzoni, ...d.canzoni };
-  mettiPassi(d, o.passi); mettiPassi(d, o.salite, 'salite'); mettiMoto(d, o.moto); mettiUscite(d, o.uscite); if (!d.zona) d.zona = o.zona;
+  mettiPassi(d, o.passi); mettiPassi(d, o.salite, 'salite'); mettiMoto(d, o.moto); mettiUscite(d, o.uscite); if (!d.zona) d.zona = o.zona; if (!d.archivio) d.archivio = o.archivio;
   if (!d.nome) d.nome = o.nome;
   if (!d.casa) d.casa = o.casa;
 }
@@ -255,7 +260,7 @@ function differenza(prima, dopo) {
     const a = new Map(prima[l].map((x) => [x.id, x])), b = new Map(dopo[l].map((x) => [x.id, x]));
     for (const id of new Set([...a.keys(), ...b.keys()])) if (diverso(a.get(id), b.get(id))) op.liste[l][id] = a.get(id) || null;
   }
-  for (const c of ['nome', 'casa', 'desideri', 'canzoni', 'zona', 'passi', 'salite', 'moto', 'uscite', 'tragitti', 'scartati', 'fatti']) if (diverso(prima[c], dopo[c])) op.campi[c] = prima[c];
+  for (const c of ['nome', 'casa', 'desideri', 'canzoni', 'zona', 'passi', 'salite', 'moto', 'uscite', 'tragitti', 'scartati', 'fatti', 'archivio']) if (diverso(prima[c], dopo[c])) op.campi[c] = prima[c];
   return op;
 }
 // Come cambia(), ma restituisce la funzione che annulla solo questa modifica

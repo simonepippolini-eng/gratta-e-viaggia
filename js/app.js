@@ -21,12 +21,15 @@ import { leggiHash } from './link.js';
 import { avviaAggiornamenti, versionePronta, apriNovita } from './aggiornamenti.js';
 import { avviaApp } from './app-android.js';
 import { app, aspettaApp, controllaDiario, daConfermare, apriConferma } from './diario.js';
+import { stato as statoCorso, daRispondere, apriCorso, dilloCorso, giornoNumero, situazione } from './corso.js';
 import { leggiPassi, quanti, haPassi } from './passi.js';
 import { apriAttivita, siVede, passiOggi } from './attivita.js';
 import { mandaPercorsi } from './percorsi.js';
 import { sistemaNomi } from './nomi-luoghi.js';
 import { apriPosizione, apriPermessi, rimedia, proponiPermessi, proponiCasa, guardaPermessi, occhi } from './posizione.js';
 import { proponiRevisione, mezziDaVedere } from './tratte.js';
+import { daRicaricare, apriCronologia, novitaDalFile, apriNovitaDalFile, rileggiSeServe } from './cronologia.js';
+import { mandaArchivio } from './archivio.js';
 
 const CORNICE = location.hash === '#cornice';
 applicaSfondo(sfondoScelto());
@@ -58,11 +61,14 @@ function pillole() {
   const s = statistiche(), l = [], pr = prossimoViaggio(), corso = viaggioInCorso(), ieri = unAnnoFa();
   const manca = occhi(); if (manca.length) l.push(h('button.pillola.rossa', { type: 'button', onclick: () => (manca.length > 1 ? apriPermessi() : rimedia(manca[0])) }, icona('avviso', 18), manca.length > 1 ? tx`Mancano ${manca.length} permessi` : manca[0].breve));
   if (versionePronta()) l.push(h('button.pillola.calda', { type: 'button', onclick: apriNovita }, icona('aggiorna', 18), 'Aggiornamento pronto'));
+  if (daRispondere()) l.push(h('button.pillola.calda', { type: 'button', onclick: apriCorso }, icona('viaggi', 18), tx`Sei in viaggio? ${situazione().qui}`)); else if (statoCorso() === 'fine') l.push(h('button.pillola.calda', { type: 'button', onclick: apriCorso }, icona('fatto', 18), 'Bentornato: com\'è andata'));
   if (daConfermare().length) l.push(h('button.pillola.calda', { type: 'button', onclick: apriConferma }, icona('percorso', 18), tx`Bentornato: aggiungo ${daConfermare()[0].nome}?`));
   if (siVede()) l.push(h('button.pillola', { type: 'button', onclick: () => apriAttivita() }, icona('attivita', 18), passiOggi() ? h('span', h('b', quanti(passiOggi())), dico(' passi oggi')) : 'Attività'));
+  if (novitaDalFile()) l.push(h('button.pillola.calda', { type: 'button', onclick: apriNovitaDalFile }, icona('cronologia', 18), 'Novità dal tuo file di Google'));
+  if (daRicaricare()) l.push(h('button.pillola', { type: 'button', onclick: apriCronologia }, icona('cronologia', 18), 'Ricarica il file di Google'));
   const quiCasa = LINGUA === 'en' ? daAlpha2((navigator.language || '').split('-')[1]) || '826' : '380';
   if (!s.paesi) l.push(h('button.pillola.calda', { type: 'button', onclick: () => apriGrattata({ k: quiCasa }, { dopo: dopoPaese }) }, LINGUA === 'en' ? `Start at home: ${info(quiCasa).n}` : 'Inizia da casa: gratta l\'Italia'));
-  if (corso) l.push(h('button.pillola.calda', { type: 'button', onclick: () => apriViaggio(corso.id) }, icona('viaggi', 18), corso.nome));
+  if (corso) l.push(h('button.pillola.calda', { type: 'button', onclick: () => (statoCorso() === 'si' ? apriCorso() : apriViaggio(corso.id)) }, icona('viaggi', 18), tx`${corso.nome}, giorno ${giornoNumero(corso)}`));
   else if (pr && tra(pr.d.dal) <= 120) l.push(h('button.pillola.calda', { type: 'button', onclick: () => apriViaggio(pr.v.id) }, `${pr.v.nome} ${nomeTra(tra(pr.d.dal))}`));
   if (ieri && nascosto !== oggi()) l.push(h('button.pillola', { type: 'button', onclick: () => { nascosto = oggi(); scriviLS('gev.ricordo-visto', nascosto); ieri.apri(); pillole(); } }, icona('cronologia', 18), h('span', `${ieri.quando}: `, h('b', ieri.cosa))));
   if (s.paesi) l.push(h('button.pillola', { type: 'button', onclick: apriRicordi }, h('span', h('b', plurale(s.paesi, 'paese', 'paesi')), tx` su ${mondoS ? mondoS.paesi.size : 240}`)));
@@ -93,14 +99,15 @@ async function daLink() {
 const riepilogo = (fai) => import('./riepilogo.js').then(fai).catch(() => avviso('Non riesco a caricare il riepilogo: controlla la connessione'));
 function daIcona() {
   const via = location.hash.slice(1), par = new URLSearchParams(location.search), ricevuto = ['link', 'testo', 'titolo'].map((k) => par.get(k)).filter(Boolean).join(' ');
-  if (!['gratta', 'viaggi', 'anno'].includes(via) && !ricevuto) return false;
+  if (!['gratta', 'viaggi', 'anno', 'corso'].includes(via) && !ricevuto) return false;
   history.replaceState(history.state, '', location.pathname); if (!cfg) mettiCfg({ modo: 'locale' }); chiudiTutti();
   const anno = anniConDati()[0];
   if (ricevuto) {
     const id = daSpotify(ricevuto);
     if (!id) avviso('Qui puoi mandare solo la musica di Spotify, per il riepilogo dell\'anno', { ms: 6000 }); else if (!anno) avviso('Prima segna un viaggio con la data: poi la musica va nel suo riepilogo', { ms: 6000 });
     else riepilogo((m) => { const annulla = m.mettiCanzone(anno, id); avviso(tx`Ora è la musica del ${anno}`, { azione: 'Annulla', fai: annulla, ms: 8000 }); return m.apriRiepilogo(anno); });
-  } else if (via === 'gratta') apriCerca(); else if (via === 'viaggi') apriViaggi(); else if (anno) riepilogo((m) => m.apriRiepilogo(anno)); else apriRicordi();
+  } else if (via === 'corso') dilloCorso(true); // dalla notifica: se il diario non è ancora letto, si apre appena lo è
+  else if (via === 'gratta') apriCerca(); else if (via === 'viaggi') apriViaggi(); else if (anno) riepilogo((m) => m.apriRiepilogo(anno)); else apriRicordi();
   return true;
 }
 
@@ -127,8 +134,8 @@ async function avvia() {
   ascolta('da-salvare', daSalvare);
   ascolta('stato', () => { mostraConto(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
   ascolta('versione', (p) => { pillole(); $('b-altro').toggleAttribute('data-nuova', !!p); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
-  ascolta('diario', pillole); ascolta('permessi', () => { occhio(); pillole(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); }); occhio();
-  ascolta('sincronizzato', () => { mandaFoto(); mandaPercorsi(); if (!toccata() && !foglioAperto()) casa(); });
+  ascolta('diario', () => { pillole(); const f = foglioAperto(); if (f && (f.nome === 'viaggi' || f.nome === 'attivita')) f.ridisegna(); }); ascolta('permessi', () => { occhio(); pillole(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); }); occhio();
+  ascolta('sincronizzato', () => { mandaFoto(); mandaPercorsi(); mandaArchivio(); if (!toccata() && !foglioAperto()) casa(); });
   ascolta('memoria-piena', () => avviso('Il dispositivo non ha più spazio per i dati del sito: libera memoria o collega Google.', { ms: 8000 }));
   alCambioFogli((f) => { margini(); const n = f ? f.nome : ''; for (const id of ['mappa', 'viaggi', 'ricordi', 'altro']) $('b-' + id).setAttribute('aria-current', String((n || 'mappa') === id)); });
   $('b-mappa').setAttribute('aria-current', 'true');
@@ -143,14 +150,14 @@ async function avvia() {
     if (await aspettaApp()) { await guardaPermessi(); if (!proponiPermessi(() => setTimeout(benvenuto, 300), true)) benvenuto(); } else benvenuto();
   } else if (!cfg) mettiCfg({ modo: 'locale' });
   if (leggiLS('gev.posizione', false) && !link) setTimeout(() => import('./cronologia.js').then((m) => m.controllaPosizione()).catch(() => {}), 2500);
-  avviaAggiornamenti(); avviaApp(); setTimeout(() => sistemaNomi().catch(() => {}), 4000);
+  avviaAggiornamenti(); avviaApp(); setTimeout(() => sistemaNomi().catch(() => {}), 4000); setTimeout(() => { rileggiSeServe().then((ok) => { if (ok && novitaDalFile()) avviso('Ho riletto il tuo file di Google e ho trovato qualcosa di nuovo', { azione: 'Vedi', fai: apriNovitaDalFile, ms: 12000 }); }); }, 9000);
   // nell'app Android: i viaggi trovati dal telefono e i passi, a ogni apertura e quando si torna sull'app
   aspettaApp().then(async (a) => {
     // una cosa per volta: prima i permessi che mancano, poi la città di casa, poi i mezzi da ricontrollare
     const inFila = [(poi) => proponiPermessi(poi), proponiCasa, proponiRevisione], prossima = () => { while (inFila.length && !foglioAperto()) if (inFila.shift()(() => setTimeout(prossima, 600))) return; };
     if (a) await guardaPermessi(); if (!link && cfg && haDati()) setTimeout(prossima, 2200);
     if (!a) return; let ultimo = 0;
-    const guarda = () => { if (document.visibilityState !== 'visible' || Date.now() - ultimo < 6e4) return; ultimo = Date.now(); guardaPermessi(); leggiPassi(a).catch(() => {}).then(pillole).then(controllaDiario).catch(() => {}); };
+    const guarda = () => { if (document.visibilityState !== 'visible' || Date.now() - ultimo < 6e4) return; ultimo = Date.now(); guardaPermessi(); leggiPassi(a).catch(() => {}).then(pillole).then(controllaDiario).then(() => setTimeout(dilloCorso, 900)).catch(() => {}); };
     guarda(); document.addEventListener('visibilitychange', guarda);
   });
 }

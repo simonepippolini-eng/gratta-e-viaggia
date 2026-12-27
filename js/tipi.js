@@ -1,7 +1,7 @@
 // Che tipo di viaggio è: lavoro, weekend, vacanza, gita, camminata o ritorno a casa. L'app lo capisce dai giorni; se sbaglia lo cambia la persona.
 import { h } from './fogli.js';
 import { icona } from './icone.js';
-import { dati, dateViaggio, tappeNeiGiorni, viaggioVero } from './dati.js';
+import { dati, altreCase, dateViaggio, tappeNeiGiorni, viaggioVero } from './dati.js';
 import { distanzaKm } from './geo.js';
 
 export const TIPI = { vacanza: ['Vacanza', 'Vacanze', 'sole'], weekend: ['Weekend', 'Weekend', 'calendario'], gita: ['Gita', 'Gite', 'posto'], camminata: ['Camminata', 'Camminate', 'vetta'], lavoro: ['Lavoro', 'Lavoro', 'valigetta'], casa: ['Ritorno a casa', 'Ritorni a casa', 'casa'] };
@@ -24,7 +24,7 @@ export function tipoDi({ dal, al, base = false, daBase = false, piedi = 0, picco
 // Il tipo di un viaggio della mappa: quello scelto o trovato all'importazione, altrimenti lo dicono le date
 export function tipoViaggio(v) {
   if (TIPI[v.tipo]) return v.tipo; if (!viaggioVero(v)) return ''; const d = dateViaggio(v), p = tappeNeiGiorni(v).filter((q) => q.data).sort((a, b) => a.data.localeCompare(b.data))[0];
-  if (p && dati.tragitti.some((t) => [t.da, t.a].some((z) => z.h === 2 && distanzaKm([z.lon, z.lat], [p.lon, p.lat]) < 25))) return 'casa'; return tipoDi({ dal: d.dal, al: d.al, k: dati.casa || '380' });
+  if (p && altreCase().some((z) => distanzaKm(z, [p.lon, p.lat]) < 25)) return 'casa'; return tipoDi({ dal: d.dal, al: d.al, k: dati.casa || '380' });
 }
 export const segnoTipo = (t) => (TIPI[t] ? h('span.tipo', { 'data-tipo': t }, icona(TIPI[t][2], 15), TIPI[t][0]) : null);
 // Il tipo si vede come un'etichetta; toccandola compaiono gli altri

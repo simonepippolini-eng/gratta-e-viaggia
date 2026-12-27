@@ -1,5 +1,35 @@
 [
   {
+    "v": "2.9",
+    "data": "2026-12-27",
+    "it": [
+      "Il viaggio in corso: quando noto che sei fuori te lo dico e ti chiedo se ho ragione. Se lo confermi lo tengo aggiornato, in cima ad Attività, e al ritorno ti faccio il riassunto.",
+      "Il file di Google lo tengo io, compresso, su questo dispositivo e nel tuo Drive. Ridammelo un'ultima volta: da adesso, quando imparo a leggerlo meglio, me lo rileggo da sola.",
+      "Trovo i viaggi che perdevo, come quelli con una notte in traghetto o qualche giorno senza segnale, e ti chiedo se vuoi segnare le città dove sei solo passato.",
+      "Il tasto indietro torna di un passo alla volta. Per uscire si tocca due volte.",
+      "Le impostazioni stanno quasi in cima ad «Altro».",
+      "App Android, percorso preciso: le strade vere col GPS. Si accende solo quando serve, da te o con la notifica che ti arriva in viaggio, e si spegne da solo a casa.",
+      "Widget: orario, data, posto, meteo con i gradi, passi, dislivello e bandierine si accendono e si spegnono uno per uno, da «Componi».",
+      "Un mappamondo nuovo, «Dal vivo»: la Terra com'è in questo momento, con il giorno, la notte, le luci delle città, l'alba e il tramonto.",
+      "Una bandierina in rilievo, piccola, nel punto del mondo dove sei.",
+      "Il mappamondo si stacca dal widget, cresce a tutto schermo e quando ha finito rientra nel suo posto.",
+      "Senza un'app della salute il dislivello lo misura il barometro del telefono, con il percorso preciso acceso."
+    ],
+    "en": [
+      "The trip you're on: when I notice you're away I tell you and ask whether I'm right. If you confirm, I keep it up to date at the top of Activity, and give you the summary when you're back.",
+      "I now keep your Google file, compressed, on this device and in your Drive. Give it to me one last time: from now on, when I learn to read it better, I read it again by myself.",
+      "I find trips I used to miss, such as those with a night on a ferry or a few days without signal, and ask whether you want to mark the cities you only passed through.",
+      "The back button goes back one step at a time. Tap it twice to leave.",
+      "Settings are now near the top of “More”.",
+      "Android app, precise route: the real roads, by GPS. It's on only when needed, turned on by you or from the notification you get on a trip, and turns itself off at home.",
+      "Widget: time, date, place, weather with the temperature, steps, climb and flags can each be turned on or off, from the widget editor.",
+      "A new globe, “Live”: Earth as it is right now, with day, night, city lights, dawn and dusk.",
+      "A small raised flag on the spot where you are in the world.",
+      "The globe lifts off the widget, grows to full screen and goes back to its place when it's done.",
+      "Without a health app, the phone's barometer measures your climb while the precise route is on."
+    ]
+  },
+  {
     "v": "2.8",
     "data": "2026-12-27",
     "it": [

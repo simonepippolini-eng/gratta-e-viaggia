@@ -472,3 +472,12 @@ button.mezzo { width: 100%; text-align: left; }
 .ingresso .foglio-corpo { display: flex; flex-direction: column; } .ingresso .dentro { flex: 1; width: min(560px, 100%); margin: 0 auto; } .ingresso .dentro > img { display: block; margin: 4px 0 14px; } .ingresso .piede { position: sticky; bottom: 0; width: min(560px, 100%); margin: 18px auto 0; padding: 12px 0 calc(6px + var(--giu)); background: linear-gradient(transparent, var(--nero) 16px); display: grid; gap: 4px; justify-items: center; text-align: center; } .ingresso .piede .primario { width: 100%; }
 @media (min-width: 700px) { .misure { grid-template-columns: repeat(4, minmax(0, 1fr)); } .foglio:not(.tutto) .misure { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .anni { flex-wrap: nowrap; overflow-x: auto; margin-left: -20px; margin-right: -20px; padding: 2px 20px; scrollbar-width: none; } .anni::-webkit-scrollbar { display: none; } .anni .etichetta { flex: none; }
+
+/* il viaggio in corso: in cima ad Attività e a Viaggi */
+.corso { margin: 0 0 16px; border-radius: 22px; background: var(--piano-2); } section.corso { padding: 18px; box-shadow: inset 0 0 0 1px var(--oro); }
+section.corso h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 6px; font-size: 1.2rem; } section.corso h3 .ico { color: var(--oro); } section.corso p { margin: 0; line-height: 1.45; } section.corso .righe-bottoni { margin-top: 14px; }
+button.corso.voce { padding: 12px 14px; } button.corso.voce .segno { background: var(--piano-3); } button.corso.c-si .segno, button.corso.c-fine .segno { background: var(--oro); color: #1d1405; }
+section.corso .secondario { background: var(--piano-3); }
+.passaggi { margin-top: 10px; } .passaggi .interruttore { padding: 9px 0; } .passaggi .interruttore + .interruttore { border-top: 1px solid var(--linea); } .passaggi b { display: block; font-weight: 500; }
+.impostazioni > h3 > span { display: inline-flex; align-items: center; gap: 9px; } .impostazioni > h3 .ico { color: var(--oro); }
+.interruttore.preciso { padding: 12px 10px; } .passo .interruttore.preciso, .tappe-oggi + div .interruttore.preciso { padding: 10px 0; }

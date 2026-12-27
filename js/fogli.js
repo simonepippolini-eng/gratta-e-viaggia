@@ -26,9 +26,29 @@ export function metti(e, figli) { figli.flat(3).forEach((f) => { if (f != null &
 export const bottone = (cls, ico, testo, onclick, attr = {}) => h('button' + cls, { type: 'button', onclick, ...attr }, ico ? icona(ico, 20) : null, testo ? h('span', testo) : null);
 
 const pila = [];
-// Una sola voce in più nella cronologia finché c'è qualcosa da chiudere: «indietro» la consuma e, se serve, si rimette.
-let guardia = false;
-const metteGuardia = () => { if (!guardia) { history.pushState({ gev: 1 }, ''); guardia = true; } };
+let altroIndietro = null; // cosa fa «indietro» quando non ci sono pannelli (es. uscire dalla mappa di un paese)
+// Una voce di cronologia per ogni cosa da chiudere, messa quando si apre: il browser salta quelle aggiunte senza un tocco, e premendo «indietro» due volte di fila si usciva.
+// Nell'app e nel sito installato ce n'è una in più per la mappa: da lì si esce solo premendo due volte.
+let voci = (history.state && history.state.gev) || 0, taglia = false, tTaglia = 0, uscita = 0;
+const sola = () => !!window.__gevPonte || matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
+const strati = () => pila.length + (altroIndietro ? 1 : 0) + (sola() ? 1 : 0);
+function metteVoci() {
+  while (voci < strati()) history.pushState({ gev: ++voci }, '');
+  clearTimeout(tTaglia); if (voci > strati()) tTaglia = setTimeout(() => { const n = strati() - voci; if (n < 0) { taglia = true; history.go(n); setTimeout(() => { taglia = false; }, 900); } }, 350); // quelle di troppo, dopo aver chiuso dalla pagina
+}
+// Un passo indietro: prima dentro il pannello, poi il pannello, poi la mappa del paese. Falso se si era già sulla mappa del mondo.
+function unPasso() {
+  const f = pila[pila.length - 1];
+  if (f) { if (!(f.passo && f.passo())) togli(f); return true; }
+  if (altroIndietro) { const fn = altroIndietro; altroIndietro = null; fn(); return true; }
+  return false;
+}
+// Il tasto del telefono: «fatto» se c'era qualcosa da chiudere, «resta» al primo tocco sulla mappa, «esci» al secondo. L'app Android chiede qui.
+function tastoIndietro() {
+  if (unPasso()) { uscita = 0; metteVoci(); return 'fatto'; } const ora = Date.now();
+  if (ora - uscita < 2600) { uscita = 0; return 'esci'; } uscita = ora; avviso('Tocca ancora indietro per uscire', { ms: 2500 }); return 'resta';
+}
+window.__gevIndietro = tastoIndietro;
 export const foglioAperto = () => pila[pila.length - 1] || null;
 export const nomeFoglio = () => (pila.length ? pila[pila.length - 1].nome : '');
 let quandoCambia = () => {};
@@ -38,7 +58,7 @@ export const alCambioFogli = (fn) => { quandoCambia = fn; };
 export function apriFoglio(opz) {
   const f = { ...opz, chiuso: false };
   const testata = opz.libero ? null : h('header.foglio-testa',
-    h('button.tondo.chiaro.foglio-indietro', { type: 'button', 'aria-label': 'Indietro', onclick: () => indietro() }, icona('indietro')),
+    h('button.tondo.chiaro.foglio-indietro', { type: 'button', 'aria-label': 'Indietro', onclick: () => unPasso() }, icona('indietro')),
     h('div.foglio-titoli', h('h2', { id: 'tf' + pila.length, tabindex: '-1' }, opz.titolo || ''), opz.sotto ? h('p', opz.sotto) : null),
     h('div.foglio-azioni'), h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Chiudi', onclick: () => chiudiTutti() }, icona('chiudi')));
   f.testata = testata;
@@ -47,6 +67,7 @@ export function apriFoglio(opz) {
   f.primaAttivo = document.activeElement;
   f.ridisegna = () => { if (f.chiuso) return; const s = f.corpoEl.scrollTop; f.corpoEl.replaceChildren(); opz.corpo(f.corpoEl, f); f.corpoEl.scrollTop = s; };
   f.titolo = (t, s) => { if (testata) testata.querySelector('.foglio-titoli').replaceChildren(h('h2', { tabindex: '-1' }, t), ...(s ? [h('p', s)] : [])); f.el.setAttribute('aria-label', dico(t)); };
+  f.conIndietro = (si) => { if (testata) testata.querySelector('.foglio-indietro').hidden = pila.indexOf(f) < 1 && !si; }; // la freccia serve anche se il pannello è uno solo ma dentro si è andati avanti
   f.azioni = (...l) => { if (testata) testata.querySelector('.foglio-azioni').replaceChildren(...l.filter(Boolean)); };
   if (pila.length) pila[pila.length - 1].el.classList.add('sotto');
   pila.push(f);
@@ -55,7 +76,7 @@ export function apriFoglio(opz) {
   opz.corpo(f.corpoEl, f);
   if (!opz.tutto) trascinaPerChiudere(f);
   aggiorna();
-  metteGuardia();
+  metteVoci();
   requestAnimationFrame(() => { f.el.classList.add('aperto'); const a = f.el.querySelector('[autofocus]') || (testata ? testata.querySelector('h2') : f.el.querySelector('button')); if (a) a.focus({ preventScroll: true }); });
   return f;
 }
@@ -75,24 +96,24 @@ function togli(f) {
   setTimeout(() => f.el.remove(), movimentoRidotto() ? 0 : 260);
   const sotto = pila[pila.length - 1];
   if (sotto) { sotto.el.classList.remove('sotto'); if (sotto.vivo !== false) sotto.ridisegna(); }
-  aggiorna();
+  aggiorna(); metteVoci();
   if (f.alChiudere) f.alChiudere();
   if (f.primaAttivo && f.primaAttivo.isConnected) f.primaAttivo.focus({ preventScroll: true });
 }
 export function indietro() { const f = pila[pila.length - 1]; if (f) togli(f); }
 export function chiudiFoglio(f) { if (f && !f.chiuso) togli(f); }
 export function chiudiTutti() { while (pila.length) togli(pila[pila.length - 1]); }
-let altroIndietro = null; // cosa fa «indietro» quando non ci sono pannelli (es. uscire dalla mappa di un paese)
-export function conIndietro(fn) { altroIndietro = fn; if (fn) metteGuardia(); }
+export function conIndietro(fn) { altroIndietro = fn; metteVoci(); }
 window.addEventListener('popstate', (e) => {
-  if (e.state && e.state.gev) return; // «avanti»: niente da fare
-  guardia = false;
-  if (pila.length) togli(pila[pila.length - 1]);
-  else if (altroIndietro) { const fn = altroIndietro; altroIndietro = null; fn(); }
-  if (pila.length || altroIndietro) metteGuardia();
+  const prima = voci; voci = (e.state && e.state.gev) || 0;
+  if (taglia) { taglia = false; metteVoci(); return; }
+  if (voci >= prima || (!e.state && location.hash.length > 1)) { metteVoci(); return; } // «avanti», o un link aperto sopra la pagina
+  if (unPasso()) { metteVoci(); return; }
+  if (sola()) avviso('Tocca ancora indietro per uscire', { ms: 2500 }); // la voce si rimette al prossimo tocco: premendo ancora si esce
 });
+document.addEventListener('pointerup', () => { if (voci < strati()) metteVoci(); }, true);
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (pila.length) indietro(); else if (altroIndietro) { const fn = altroIndietro; altroIndietro = null; fn(); } return; }
+  if (e.key === 'Escape') { if (pila.length) indietro(); else unPasso(); return; }
   // il tasto Tab resta dentro il pannello
   const f = pila[pila.length - 1];
   if (e.key !== 'Tab' || !f) return;
