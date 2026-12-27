@@ -1257,4 +1257,16 @@ export const EN = {
   'dai passi': 'from your steps',
   'si misura con «Precisa»': 'measured with “Precise”',
   'Google segna solo le camminate che riconosce: quando i passi dicono di più, i km li stimo da lì, 70 centimetri a passo.': 'Google only records the walks it recognises: when your steps say more, I estimate the km from those, 70 centimetres a step.',
+  // 2.11
+  'Altezza adesso': 'Altitude now',
+  'Cerco dove sei': 'Finding where you are',
+  'Attivala': 'Turn it on',
+  'Mi serve la posizione esatta': 'I need your precise location',
+  'Il barometro va ({0}), cerco dove sei': 'The barometer works ({0}), finding where you are',
+  'barometro, {0} m da quando guardi': 'barometer, {0} m since you started looking',
+  'barometro, {0}: prova a fare le scale': 'barometer, {0}: try taking the stairs',
+  'dal terreno, il barometro sta partendo': 'from the terrain, the barometer is starting',
+  'dal terreno: questo telefono non ha il barometro': 'from the terrain: this phone has no barometer',
+  'di dislivello, stimato': 'of climb, estimated',
+  'di dislivello, tutto in piano': 'of climb, all flat',
 };

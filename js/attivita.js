@@ -18,6 +18,7 @@ import { tempo } from './viaggi.js';
 import { rigaCorso, situazione } from './corso.js';
 import { rigaFile } from './cronologia.js';
 import { interruttorePreciso } from './preciso.js';
+import { rigaAltezza } from './altezza.js';
 
 const G = 864e5, T = (g) => Date.parse(g + 'T12:00:00Z'), piu = (g, n) => new Date(T(g) + n * G).toISOString().slice(0, 10), nome = (g, f) => new Date(g + 'T12:00:00').toLocaleDateString(LOC, f);
 const ora = (m) => `${Math.floor((m % 1440) / 60)}:${String(m % 60).padStart(2, '0')}`, uno = (v) => (v < 100 ? v.toLocaleString(LOC, { maximumFractionDigits: 1 }) : quanti(v));
@@ -53,6 +54,7 @@ export function apriAttivita({ periodo = '', giorno = '' } = {}) {
   let per = PERIODI[periodo] ? periodo : giorno ? 'giorno' : leggiLS('gev.attivita', 'giorno'), g = giorno || oggi(), mis = '', s = null, posti = null, avanza = ''; if (!PERIODI[per]) per = 'giorno'; const a = app();
   const storia = []; // da un anno a un mese a un giorno: «indietro» ripercorre la strada
   const vai = (p, d, dentro = false) => { if (dentro === true) storia.push([per, g, mis]); else if (!dentro && p !== per) storia.length = 0; per = p; g = d > oggi() ? oggi() : d; scriviLS('gev.attivita', p); f0.ridisegna(); f0.corpoEl.scrollTop = 0; };
+  let quota = null; // la riga «Altezza adesso»
   const cache = new Map(); // i giorni guardati: percorso, nomi delle soste, profilo
   const lascia = ascolta('percorsi', () => { if (f0.chiuso) { lascia(); return; } cache.clear(); if (per === 'giorno') f0.ridisegna(); });
   const vuoto = (st) => h('div', { style: 'margin-top:18px' }, st && st.contapassi ? (st.passi ? h('p.testo', 'Sto contando i passi: i primi arrivano tra poco. Per vedere anche gli anni passati dammi il file degli Spostamenti di Google.') : h('div', h('p.testo', 'Non sto ancora contando i passi.'), h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => apriPosizione() }, 'Conta i miei passi')))) : h('p.testo', 'Qui vedi quanto cammini, giorno per giorno e anno per anno. Per cominciare dammi il file degli Spostamenti di Google.'), h('div.righe-bottoni', bottone('.secondario', 'cronologia', 'Scegli il file', () => import('./cronologia.js').then((m) => m.apriCronologia()))));
@@ -83,11 +85,13 @@ export function apriAttivita({ periodo = '', giorno = '' } = {}) {
     const n = passiDi(g), su = salitaDi(g), km = [kmPiedi(g), (dati.moto[g] || [0, 0])[1]], sett = [6, 5, 4, 3, 2, 1, 0].map((i) => piu(g > piu(oggi(), -3) ? oggi() : piu(g, 3), -i)), m0 = haPassi() && (sett.some(passiDi) || !haMoto()) ? 'passi' : 'piedi', max = Math.max(1e-9, ...sett.map(MISURE[m0].di)), d = cache.get(g), us = dati.uscite.filter((u) => u.g === g && !u.x), giro = giriDi(g.slice(0, 4)).filter((r) => r.dal <= g && r.al >= g && !r.base).sort((x, y) => T(x.al) - T(x.dal) - T(y.al) + T(y.dal))[0];
     if (!d) { cache.set(g, { attesa: true }); caricaGiorno(g).then((r) => { cache.set(r.g, r); if (f.chiuso || per !== 'giorno' || r.g !== g) return; f.ridisegna(); }).catch(() => {}); }
     const misura = (ico, b, t, nota) => h('div', icona(ico, 20), h('b', b), h('span', t, nota ? h('small', nota) : null));
-    return h('div', h('div.misure.ferme', haPassi() ? misura('scarpa', n || g === oggi() ? quanti(n) : '–', 'Passi') : null, haSalite() ? misura('salita', su || n || km[0] || g === oggi() ? `${quanti(su)} m` : '–', 'Dislivello', su ? (salitaStimata(g) ? 'stimato' : '') : g === oggi() && s && s.barometro && !s.precisoVivo ? 'si misura con «Precisa»' : '') : null, MISURE.piedi.c_e() ? misura('piedi', `${uno(km[0])} km`, 'A piedi', kmStimati(g) ? 'dai passi' : '') : null, km[1] ? misura('bici', `${uno(km[1])} km`, 'In bici') : null),
+    return h('div', h('div.misure.ferme', haPassi() ? misura('scarpa', n || g === oggi() ? quanti(n) : '–', 'Passi') : null, haSalite() ? misura('salita', su || n || km[0] || g === oggi() ? `${quanti(su)} m` : '–', 'Dislivello', su ? (salitaStimata(g) ? 'stimato' : '') : g === oggi() && s && s.barometro && !s.precisoVivo ? 'si misura con «Precisa»' : '') : null, MISURE.piedi.c_e() ? misura('piedi', `${uno(km[0])} km`, 'A piedi', kmStimati(g) ? 'dai passi' : '') : null, km[1] ? misura('bici', `${uno(km[1])} km`, 'In bici') : null), g === oggi() ? altezza() : null,
       h('div.settimana', { role: 'group', 'aria-label': 'I giorni vicini' }, sett.map((k) => h('button', { type: 'button', 'aria-pressed': String(k === g), 'aria-label': `${dataLunga(k)}: ${scritto(m0, MISURE[m0].di(k))}`, onclick: () => vai('giorno', k) }, h('i', { style: `height:${MISURE[m0].di(k) ? Math.max(4, (MISURE[m0].di(k) / max) * 96) : 0}px` }), h('span', nome(k, { weekday: 'short' }), h('small', String(+k.slice(8))))))),
       us.map((u) => cartaUscita(u, f)), giro ? h('div.lista', { style: 'margin-top:14px' }, h('button.voce', { type: 'button', onclick: () => apriUnGiro(giro) }, h('span.segno', icona('viaggi')), h('span.testi', h('b', titolo(giro)), h('small', 'In giro quel giorno')), icona('avanti', 18))) : null,
       d && d.linee ? h('section.sezione', h('h3', 'Dove sei stato'), d.scelta, d.mappa, d.graf, h('ol.tappe-oggi', d.righe.map((r) => h('li' + (r.m ? '.va' : ''), { 'data-m': r.m || '' }, h('b', r.t), h('span', r.q)))), g === oggi() && a ? coda() : null) : g === oggi() && a ? diOggi() : d && !d.attesa ? h('p.piccolo-testo', { style: 'margin-top:18px' }, haMoto() ? 'Per questo giorno non ho il percorso.' : 'Per vedere il percorso di un giorno dammi il file degli Spostamenti di Google, in Altro.') : null);
   }
+  // La stessa riga per tutto il tempo che la schermata resta aperta: si aggiorna da sola
+  function altezza() { quota = quota ? quota.parti() : rigaAltezza(() => apriPosizione()); return quota; }
   // Oggi, nell'app: da quanto è fuori casa e a quando risale l'ultima posizione
   function coda() {
     return s && s.diario && posti ? h('div', interruttorePreciso(), posti.fuori && !situazione() ? h('p.testo', { style: 'margin-top:14px' }, 'Sei fuori casa. Se resti a dormire ti chiedo se è un viaggio.') : null,

@@ -1,5 +1,21 @@
 [
   {
+    "v": "2.11",
+    "data": "2026-12-28",
+    "it": [
+      "Widget: al posto dei metri saliti oggi c'è l'altezza a cui sei adesso. Ad app chiusa si aggiorna con la posizione, ogni venti minuti circa.",
+      "Attività di oggi: «Altezza adesso» si muove mentre sali le scale e dice se il numero viene dal barometro o dal terreno.",
+      "Dentro ogni viaggio c'è il dislivello complessivo: misurato dal telefono o, nei giorni in cui non l'ha fatto, stimato dalle strade fatte a piedi.",
+      "App Android: con «Precisa» accesa contano anche le scale di casa. Ascensore, auto e cambi di tempo non contano più come salite."
+    ],
+    "en": [
+      "Widget: instead of the metres climbed today you see how high you are now. With the app closed it updates with your location, about every twenty minutes.",
+      "Today's activity: “Altitude now” moves as you climb the stairs and says whether the number comes from the barometer or the terrain.",
+      "Every trip now has its total climb: measured by the phone or, on days it wasn't, estimated from the streets you walked.",
+      "Android app: with “Precise” on, the stairs at home count too. Lifts, cars and changes in the weather no longer count as climbs."
+    ]
+  },
+  {
     "v": "2.10.1",
     "data": "2026-12-27",
     "it": [

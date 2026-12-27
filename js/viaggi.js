@@ -15,6 +15,7 @@ import { MEZZI, perMezzo, tratteDi, kmMosse, dubbia } from './mosse.js';
 import { apriTratte } from './tratte.js';
 import { passiDelViaggio, salitaDelViaggio, quanti } from './passi.js';
 import { completa, sezioneMeteo } from './meteo.js';
+import { stimaSalite } from './altezza.js';
 import { tipoViaggio, sceltaTipo, filtroTipi, segnoTipo } from './tipi.js';
 import { rigaCorso } from './corso.js';
 
@@ -84,9 +85,9 @@ export function copertina(v, alta = false) {
 const rigaDate = (v) => { const d = dateViaggio(v); return periodo(d.dal, d.al) || 'Senza date'; };
 // I numeri di un viaggio: solo quelli che si sanno
 export function numeriViaggio(v, t, n) {
-  const p = passiDelViaggio(v.id), s = salitaDelViaggio(v.id), km = Math.round(kmMosse(v)), l = [
+  const p = passiDelViaggio(v.id), s = salitaDelViaggio(v), km = Math.round(kmMosse(v)), l = [
     n > 0 ? ['calendario', String(n), n === 1 ? 'giorno' : 'giorni'] : null, t.length > 1 ? ['posto', String(t.length), 'tappe'] : null, km > 1 ? ['percorso', quanti(km), 'km'] : null,
-    p ? ['scarpa', quanti(p.n), p.giorni > 1 ? tx`passi, ${quanti(p.n / p.giorni)} al giorno` : 'passi'] : null, s ? ['salita', `${quanti(s.n)} m`, 'di dislivello'] : null,
+    p ? ['scarpa', quanti(p.n), p.giorni > 1 ? tx`passi, ${quanti(p.n / p.giorni)} al giorno` : 'passi'] : null, s ? ['salita', `${quanti(s.n)} m`, !s.n ? 'di dislivello, tutto in piano' : s.stima ? 'di dislivello, stimato' : 'di dislivello'] : null,
     v.quota && v.quota.m > 0 ? ['vetta', `${quanti(v.quota.m)} m`, t.length > 1 && v.quota.n ? tx`la tappa più alta, ${v.quota.n}` : 'di altitudine'] : null].filter(Boolean);
   return l.length > 1 ? h('dl.numeri-viaggio', l.map(([i, a, b]) => h('div', icona(i, 22), h('dt', b), h('dd', a)))) : null;
 }
@@ -157,7 +158,7 @@ export function apriViaggio(id) {
     if (v.mosse) c.append(h('section.sezione', h('h3', 'Come ti sei mosso', h('small', tx`${Math.round(kmMosse(v)).toLocaleString(LOC)} km`)), righeMezzi(v.mosse), v.mosse.some(dubbia) ? h('p.avvertenza', { style: 'margin-top:14px' }, icona('avviso', 18), h('span', 'Qualche mezzo non torna: a quella velocità non era possibile.')) : null,
       h('div.righe-bottoni', bottone('.secondario', 'matita', 'Correggi', () => apriTratte(id))), bottone('.testuale', 'cestino', 'Togli gli spostamenti', () => { const { mosse, mano, ...senza } = viaggioDi(id), a = cambiaAnnullabile({ t: 'viaggio', v: senza }); avviso('Spostamenti tolti da questo viaggio', { azione: 'Annulla', fai: a }); })));
     else if (!futuro && t.length && (dati.zona || t.length > 1)) c.append(h('section.sezione', h('h3', 'Come ti sei mosso'), bottone('.testuale', 'piu', 'Segna come ti sei mosso', () => apriTratte(id))));
-    const met = sezioneMeteo(v); if (met) c.append(met); if (!futuro) completa(v).then((ok) => { if (ok && c.isConnected) f.ridisegna(); }).catch(() => {});
+    const met = sezioneMeteo(v); if (met) c.append(met); if (!futuro) [completa, stimaSalite].forEach((fai) => fai(v).then((ok) => { if (ok && c.isConnected) f.ridisegna(); }).catch(() => {}));
     c.append(sezioneFoto(v, f));
     if (v.nota) c.append(h('section.sezione', h('h3', 'Note'), h('p.nota-lunga', v.nota)));
     c.append(h('div.sezione', bottone('.testuale.pericolo', 'cestino', 'Elimina il viaggio', async () => {

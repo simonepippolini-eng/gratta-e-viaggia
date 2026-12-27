@@ -11,6 +11,7 @@ import { applicaViaggi, continua, stesseMosse } from './spostamenti.js';
 import { caricaLuoghi, luogo } from './luoghi.js';
 import { sceltaTipo, tipoViaggio } from './tipi.js';
 import { interruttorePreciso } from './preciso.js';
+import { stimaSalite } from './altezza.js';
 import { apriViaggio, numeriViaggio, durataViaggio, tappe } from './viaggi.js';
 
 // La risposta: { dal, r: 'si' | 'no' | 'fine', id viaggio, nato: l'ha creato l'app, mezzo, tp: il tipo messo dall'app, visto: fino a quando il telefono aveva guardato }
@@ -110,7 +111,7 @@ export function apriCorso() {
       metti(c, [h('p.testo', 'Va bene, ho sbagliato io: non lo segno e non te lo chiedo più finché non torni.'), h('h4', 'Dimmi perché, così la prossima volta lo so'), h('div.etichette', h('button.etichetta', { type: 'button', onclick: () => eCasa(false) }, icona('casa', 18), tx`Anche ${ora.qui} è casa mia`), h('button.etichetta', { type: 'button', onclick: () => eCasa(true) }, icona('posto', 18), 'Ho cambiato casa'), h('button.etichetta', { type: 'button', onclick: () => chiudiFoglio(f) }, 'Sono solo in giro')),
         bottone('.testuale', 'viaggi', 'Ho cambiato idea, è un viaggio', rifai(si))]); return;
     }
-    const ap = bottone('.primario', 'viaggi', 'Apri il viaggio', () => { chiudiFoglio(f); apriViaggio(v.id); }), senza = (v.mosse || []).some((x) => x.m === 'altro' && !x.c), num = numeriViaggio(v, tappe(v.id), durataViaggio(v));
+    const ap = bottone('.primario', 'viaggi', 'Apri il viaggio', () => { chiudiFoglio(f); apriViaggio(v.id); }), senza = (v.mosse || []).some((x) => x.m === 'altro' && !x.c), num = numeriViaggio(v, tappe(v.id), durataViaggio(v)); stimaSalite(v).then((ok) => { if (ok && c.isConnected) f.ridisegna(); }).catch(() => {});
     metti(c, [s === 'si' ? h('p.testo', ora && ora.qui ? tx`Adesso sei a ${ora.qui}. ` : '', 'Lo tengo aggiornato io: al ritorno lo chiudo e ti faccio il riassunto.') : h('p.testo', 'Ho chiuso il viaggio. Ecco com\'è andata.'), num,
       s === 'si' || senza ? [h('h4', s === 'si' ? 'Come ti stai muovendo?' : 'Con che mezzo?'), h('div.etichette', { role: 'group', 'aria-label': 'Mezzo' }, ['auto', 'treno', 'bus', 'nave'].map((m) => h('button.etichetta', { type: 'button', 'aria-pressed': String(r.mezzo === m), onclick: rifai(() => mezzo(m)) }, icona(m, 18), MEZZI[m]))), h('p.piccolo-testo', { style: 'margin-top:8px' }, 'I voli li riconosco da solo. Le singole tratte le correggi nel viaggio.')] : null,
       s === 'si' ? interruttorePreciso() : null,

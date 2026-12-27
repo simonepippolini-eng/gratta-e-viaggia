@@ -1,6 +1,6 @@
 // I passi e i metri saliti: li conta il telefono, qui si dividono fra casa, paesi e viaggi.
 import { LOC, tx } from './lingua.js';
-import { oggi, dataLunga, plurale } from './base.js';
+import { oggi, dataLunga, plurale, leggiLS, scriviLS, ascolta } from './base.js';
 import { h } from './fogli.js';
 import { info } from './geo.js';
 import { icona } from './icone.js';
@@ -22,7 +22,12 @@ export async function leggiPassi(app) {
 let sale = null;
 // Il dislivello stimato dal percorso delle uscite a piedi, giorno per giorno. Vale quando il telefono non l'ha misurato, o ne sa meno.
 let stime = null, delle = null;
-function stimate() { if (delle !== dati.uscite) { delle = dati.uscite; stime = {}; dati.uscite.forEach((u) => { if (!u.x && u.t !== 'bici' && u.su) stime[u.g] = (stime[u.g] || 0) + u.su; }); } return stime; }
+// Nei giorni di viaggio si guardano tutte le tratte a piedi, non solo le uscite: { giorno: [quanti punti, metri] }. Sta su questo dispositivo, come i percorsi.
+let terre = null; const terra = () => terre || (terre = Object.fromEntries(Object.entries(leggiLS('gev.quote', null) || {}).filter(([, q]) => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite))));
+export const stimaDi = (g) => terra()[g] || null;
+export function segnaStima(g, peso, su) { const era = stimaDi(g); terra()[g] = [peso, Math.round(su)]; scriviLS('gev.quote', terre); delle = null; return !era || era[1] !== Math.round(su); }
+ascolta('percorsi', () => { if (leggiLS('gev.quote', null)) return; terre = null; delle = null; }); // cancellati i percorsi, via anche le stime
+function stimate() { if (delle !== dati.uscite) { delle = dati.uscite; stime = {}; dati.uscite.forEach((u) => { if (!u.x && u.t !== 'bici' && u.su) stime[u.g] = (stime[u.g] || 0) + u.su; }); for (const [g, [, su]] of Object.entries(terra())) if (su > (stime[g] || 0)) stime[g] = su; } return stime; }
 export const salitaDi = (g) => Math.max(dati.salite[g] || 0, sale && sale.g === g ? sale.n : 0, stimate()[g] || 0);
 export const salitaStimata = (g) => (stimate()[g] || 0) > Math.max(dati.salite[g] || 0, sale && sale.g === g ? sale.n : 0);
 function saliteTutte() { const o = { ...dati.salite }; for (const [g, n] of Object.entries(stimate())) if (n > (o[g] || 0)) o[g] = n; return o; }
@@ -50,7 +55,11 @@ function dividi(tutti, anno) {
   return { tot, fuori, giorni: giorni.length, record, paesi: ordina([...paesi].map(([k, n]) => ({ k, n }))), viaggi: ordina(viaggi.values()) };
 }
 export const passiDelViaggio = (id) => (haPassi() ? passi().viaggi.find((q) => q.v.id === id) || null : null);
-export const salitaDelViaggio = (id) => (haSalite() ? salite().viaggi.find((q) => q.v.id === id) || null : null);
+// Il dislivello di tutto il viaggio: metri, se è in parte stimato dal percorso, e zero solo quando i giorni sono stati guardati davvero
+export function salitaDelViaggio(v) {
+  const d = dateViaggio(v), q = haSalite() ? salite().viaggi.find((x) => x.v.id === v.id) : null; if (!d.dal) return null; let stima = false, visto = !!q;
+  for (const g of new Set([...Object.keys(terra()), ...Object.keys(stimate())])) if (g >= d.dal && g <= d.al) { if (stimaDi(g)) visto = true; if (salitaStimata(g)) stima = true; } return visto ? { n: q ? q.n : 0, stima } : null;
+}
 
 const barra = (t, n, max, fai) => h(fai ? 'button.mezzo.tocca' : 'div.mezzo', fai ? { type: 'button', onclick: fai } : {}, h('b', { style: 'grid-column:1/3' }, t), h('span.quanto', quanti(n)), h('div.barretta', { style: 'grid-column:1/4' }, h('i', { style: `width:${Math.max(1.5, (n / max) * 100)}%` })));
 export function sezionePassi(apriViaggio, anno = '') {
