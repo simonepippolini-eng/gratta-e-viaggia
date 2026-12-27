@@ -1,5 +1,19 @@
 [
   {
+    "v": "2.9.1",
+    "data": "2026-12-27",
+    "it": [
+      "Percorso preciso: quando lo spegni te lo confermo, e ogni schermata lo mostra spento, anche se l'hai fatto dalla notifica.",
+      "Se in viaggio lo accendi o lo spegni tu, la notifica non te lo richiede più fino al ritorno.",
+      "App Android: spegnerlo ferma subito GPS e barometro, anche se tocchi l'interruttore più volte di fila."
+    ],
+    "en": [
+      "Precise route: when you turn it off I confirm it, and every screen shows it off, even if you did it from the notification.",
+      "If you turn it on or off yourself during a trip, the notification won't ask again until you're back.",
+      "Android app: turning it off stops GPS and the barometer right away, even if you tap the switch several times in a row."
+    ]
+  },
+  {
     "v": "2.9",
     "data": "2026-12-27",
     "it": [

@@ -157,7 +157,7 @@ async function avvia() {
     const inFila = [(poi) => proponiPermessi(poi), proponiCasa, proponiRevisione], prossima = () => { while (inFila.length && !foglioAperto()) if (inFila.shift()(() => setTimeout(prossima, 600))) return; };
     if (a) await guardaPermessi(); if (!link && cfg && haDati()) setTimeout(prossima, 2200);
     if (!a) return; let ultimo = 0;
-    const guarda = () => { if (document.visibilityState !== 'visible' || Date.now() - ultimo < 6e4) return; ultimo = Date.now(); guardaPermessi(); leggiPassi(a).catch(() => {}).then(pillole).then(controllaDiario).then(() => setTimeout(dilloCorso, 900)).catch(() => {}); };
+    const guarda = () => { if (document.visibilityState !== 'visible') return; guardaPermessi(); if (Date.now() - ultimo < 6e4) return; ultimo = Date.now(); leggiPassi(a).catch(() => {}).then(pillole).then(controllaDiario).then(() => setTimeout(dilloCorso, 900)).catch(() => {}); };
     guarda(); document.addEventListener('visibilitychange', guarda);
   });
 }
