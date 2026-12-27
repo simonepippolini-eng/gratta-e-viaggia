@@ -1,6 +1,6 @@
 // Dove sei, dove vivi e, nell'app Android, i viaggi segnati da soli e i passi. Ogni permesso si chiede da qui, spiegando a cosa serve.
 import { dico, tx } from './lingua.js';
-import { leggiLS, scriviLS, avvisa } from './base.js';
+import { leggiLS, scriviLS, avvisa, ascolta } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, avviso, foglioAperto, conferma } from './fogli.js';
 import { icona } from './icone.js';
 import { info } from './geo.js';
@@ -9,7 +9,7 @@ import { apriCerca } from './schede.js';
 import { apriGrattata } from './grattata.js';
 import { app, zonaDa, controllaDiario, segnaTragitti, spegniTragitti } from './diario.js';
 import { leggiPassi, haPassi, passi, quanti } from './passi.js';
-import { passoPreciso } from './preciso.js';
+import { passoMessaggi, sceltaPosizione, siPuo } from './preciso.js';
 
 let qui = null; // dove si trova adesso: { n, lat, lon, k }
 const chiediPosizione = () => new Promise((ok, ko) => { if (!navigator.geolocation) { ko(new Error('no')); return; } navigator.geolocation.getCurrentPosition((p) => ok([p.coords.longitude, p.coords.latitude]), ko, { maximumAge: 6e5, timeout: 20000 }); });
@@ -23,7 +23,8 @@ export async function apriPosizione({ primo = false, alChiudere = () => {} } = {
   // di ritorno dalle impostazioni del telefono qualcosa può essere cambiato
   const torna = () => { if (a && document.visibilityState === 'visible') a.permessi().then((n) => { if (JSON.stringify({ ...n, id: 0 }) !== JSON.stringify({ ...s, id: 0 })) { s = n; foglio.ridisegna(); } }).catch(() => {}); };
   document.addEventListener('visibilitychange', torna);
-  const foglio = apriFoglio({ nome: 'posizione', titolo: primo ? 'Dove sei adesso?' : 'Posizione, spostamenti e passi', alChiudere: () => { document.removeEventListener('visibilitychange', torna); alChiudere(); }, corpo: (c, f) => {
+  const zitto = ascolta('permessi', () => { if (s && stato && foglio && !foglio.chiuso && ['diario', 'fissa', 'posizione', 'sempre'].some((k) => !!s[k] !== !!stato[k])) { s = { ...stato }; foglio.ridisegna(); } });
+  const foglio = apriFoglio({ nome: 'posizione', titolo: primo ? 'Dove sei adesso?' : 'Posizione, spostamenti e passi', alChiudere: () => { zitto(); document.removeEventListener('visibilitychange', torna); alChiudere(); }, corpo: (c, f) => {
     const bloccato = () => avviso('Android non me lo fa più chiedere: attivalo tu dalle impostazioni', { azione: 'Apri', fai: () => a.impostazioni(), ms: 12000 });
     const chiedi = async (cosa) => { s = await a.chiedi(cosa); if (s.bloccato) bloccato(); f.ridisegna(); return s; };
     const usa = async () => {
@@ -39,14 +40,14 @@ export async function apriPosizione({ primo = false, alChiudere = () => {} } = {
         qui && !dati.zona ? h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => { mettiCasa(qui); f.ridisegna(); } }, 'Sì, vivo qui'), h('button.secondario', { type: 'button', onclick: () => scegliCasa() }, 'No, sono in giro')) : null,
         nuovo ? h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => { chiudiFoglio(f); apriGrattata({ k: qui.k }); } }, tx`Gratta ${info(qui.k).n}`)) : null),
       passo('casa', dati.zona ? tx`Casa: ${dati.zona.n}` : 'Dove vivi', dati.zona ? 'I giri in questa zona non contano come viaggi.' : 'La zona di casa non conta come viaggio.', !!dati.zona, h('button.testuale', { type: 'button', style: 'padding:6px 0', onclick: () => scegliCasa() }, dati.zona ? 'Cambia città' : 'Scrivi la città')),
-      s ? passo('percorso', 'Segno i viaggi da solo', s.diario ? 'Acceso. Quando torni da un viaggio te lo propongo già fatto, e segno gli spostamenti fra città e il percorso di ogni giorno.' : 'L\'app raccoglie la posizione anche quando è chiusa, ogni venti minuti circa, per ricostruire i tuoi viaggi. I punti restano su questo telefono: nel tuo Drive vanno i viaggi che confermi, gli spostamenti fra una città e l\'altra e il percorso di ogni giorno.', s.diario,
-        s.diario ? h('div', h('label.interruttore', { style: 'padding:6px 0' }, h('span', 'Salva gli spostamenti fra città'), h('input', { type: 'checkbox', checked: !leggiLS('gev.tragitti-no', false), onchange: (e) => { spegniTragitti(!e.target.checked); if (e.target.checked) segnaTragitti(a).catch(() => {}); } })), h('div', { style: 'display:flex;gap:18px;flex-wrap:wrap' }, h('button.testuale', { type: 'button', style: 'padding:6px 0', onclick: async () => { s = await a.diario(false); f.ridisegna(); } }, 'Spegni'), h('button.testuale.pericolo', { type: 'button', style: 'padding:6px 0', onclick: async () => { if (await conferma({ titolo: 'Cancellare i punti?', testo: 'Spariscono dal telefono le posizioni raccolte finora. I viaggi già aggiunti restano.', si: 'Cancella', pericolo: true })) { await a.cancellaDiario(); avviso('Punti cancellati'); } } }, 'Cancella i punti')))
-          : h('div', h('p.piccolo-testo', { style: 'margin-top:8px' }, s.sempre ? '' : 'Nella schermata che si apre scegli «Consenti sempre».'), h('div.righe-bottoni', bottone('.primario', null, 'Accendi', async () => { if (s.sempre) { s = await a.diario(true); f.ridisegna(); return; } if (!s.posizione) await chiedi('posizione'); if (s.posizione) await chiedi('sempre'); if (s.diario) controllaDiario().catch(() => {}); })))) : null,
+      s ? passo('percorso', 'Segno i viaggi da solo', s.diario ? 'Acceso. Quando torni da un viaggio te lo propongo già fatto, e segno gli spostamenti fra città e il percorso di ogni giorno.' : 'L\'app raccoglie la posizione anche quando è chiusa, ogni venti minuti circa, per ricostruire i tuoi viaggi. I punti restano su questo telefono: nel tuo Drive vanno i viaggi che confermi, gli spostamenti fra una città e l\'altra e il percorso di ogni giorno.', s.diario, sceltaPosizione(),
+        s.diario ? h('div', h('label.interruttore', { style: 'padding:6px 0' }, h('span', 'Salva gli spostamenti fra città'), h('input', { type: 'checkbox', checked: !leggiLS('gev.tragitti-no', false), onchange: (e) => { spegniTragitti(!e.target.checked); if (e.target.checked) segnaTragitti(a).catch(() => {}); } })), h('div', { style: 'display:flex;gap:18px;flex-wrap:wrap' }, siPuo() ? null : h('button.testuale', { type: 'button', style: 'padding:6px 0', onclick: async () => { s = await a.diario(false); f.ridisegna(); } }, 'Spegni'), h('button.testuale.pericolo', { type: 'button', style: 'padding:6px 0', onclick: async () => { if (await conferma({ titolo: 'Cancellare i punti?', testo: 'Spariscono dal telefono le posizioni raccolte finora. I viaggi già aggiunti restano.', si: 'Cancella', pericolo: true })) { await a.cancellaDiario(); avviso('Punti cancellati'); } } }, 'Cancella i punti')))
+          : siPuo() ? null : h('div', h('p.piccolo-testo', { style: 'margin-top:8px' }, s.sempre ? '' : 'Nella schermata che si apre scegli «Consenti sempre».'), h('div.righe-bottoni', bottone('.primario', null, 'Accendi', async () => { if (s.sempre) { s = await a.diario(true); f.ridisegna(); return; } if (!s.posizione) await chiedi('posizione'); if (s.posizione) await chiedi('sempre'); if (s.diario) controllaDiario().catch(() => {}); })))) : null,
       s && s.contapassi ? passo('scarpa', 'Conto i tuoi passi', s.passi ? (haPassi() ? tx`Finora ${quanti(passi().tot)} passi. Li trovi in Attività.` : 'Acceso. I primi arrivano tra poco.') : 'Quanti ne fai a casa, in ogni paese e in ogni viaggio. Li conta il telefono, senza altre app.', s.passi,
         s.passi ? null : h('div.righe-bottoni', bottone('.primario', null, 'Accendi', async () => { await chiedi('passi'); if (s.passi) { await leggiPassi(a).catch(() => {}); f.ridisegna(); } }))) : null,
       s && s.salitaPuo ? passo('salita', 'Leggo il dislivello', s.salita ? (Object.keys(dati.salite).length ? 'Acceso. Lo trovi in ogni viaggio e in Attività.' : s.barometro ? 'Acceso. Se nessuna app della salute misura le salite, le misuro io col barometro del telefono quando accendi il percorso preciso.' : 'Acceso. Per ora nessuna app della salute ha registrato salite.') : s.barometro ? 'I metri che sali: li prendo da un\'app della salute, se ne hai una. Senza, li misuro io col barometro del telefono quando accendi il percorso preciso.' : 'I metri che sali, se un\'app della salute come Samsung Health o Google Health li registra.', s.salita,
         s.salita ? null : h('div.righe-bottoni', bottone('.primario', null, 'Accendi', async () => { await chiedi('salita'); if (s.salita) { await leggiPassi(a).catch(() => {}); f.ridisegna(); } }))) : null,
-      s && s.diario ? passoPreciso(s) : null,
+      s ? passoMessaggi(s) : null,
       !s && /Android/i.test(navigator.userAgent) ? h('p.piccolo-testo', { style: 'margin-top:16px' }, 'Con l\'app Android la mappa segna da sola i viaggi e conta i passi. La trovi in Altro.') : null,
       primo ? h('div.righe-bottoni', h('button.secondario', { type: 'button', onclick: () => chiudiFoglio(f) }, 'Vai alla mappa')) : null]);
   } });
@@ -61,7 +62,8 @@ const PERMESSI = [
   { cosa: 'sempre', ico: 'percorso', t: 'Posizione anche ad app chiusa', breve: 'Posizione solo ad app aperta', s: 'Gratta & Viaggia raccoglie la posizione anche quando l\'app è chiusa o non la stai usando, per segnare da solo viaggi, spostamenti e percorsi. Android ti fa scegliere: tocca «Consenti sempre».', manca: (s) => !s.sempre, occhio: 'Occhio: i viaggi non li vedo, perché posso leggere la posizione solo con l\'app aperta. Serve «Consenti sempre».' },
   { cosa: 'esatta', ico: 'mappa', t: 'Posizione esatta', s: 'Per disegnare il percorso di ogni giorno. Con quella approssimativa segno i viaggi, ma le strade no.', c_e: (s) => s.posizione && s.esatta === false, manca: (s) => s.posizione && s.esatta === false },
   { cosa: 'passi', ico: 'scarpa', t: 'Passi', breve: 'Mancano i passi', s: 'Per contare quanto cammini, a casa e in ogni viaggio.', c_e: (s) => s.contapassi, manca: (s) => s.contapassi && !s.passi, occhio: 'Occhio: non posso contare i passi, perché non mi hai dato il permesso.' },
-  { cosa: 'salita', ico: 'salita', t: 'Dislivello', s: 'I metri saliti che misura un\'app della salute, come Samsung Health. Quelli dei trekking li stimo anche dal percorso.', c_e: (s) => s.salitaPuo, manca: (s) => s.salitaPuo && !s.salita }]; // senza dislivello o posizione esatta si perde poco: niente triangolo
+  { cosa: 'salita', ico: 'salita', t: 'Dislivello', s: 'I metri saliti che misura un\'app della salute, come Samsung Health. Quelli dei trekking li stimo anche dal percorso.', c_e: (s) => s.salitaPuo, manca: (s) => s.salitaPuo && !s.salita },
+  { cosa: 'notifiche', ico: 'campana', t: 'Notifiche', s: 'Per dirti quando noto un viaggio o un paese nuovo. Al massimo due al giorno, mai di notte e mai mentre ti muovi.', c_e: (s) => s.notifiche !== undefined, manca: (s) => s.notifiche === false }]; // senza dislivello, notifiche o posizione esatta si perde poco: niente triangolo
 const mancanti = () => (app() && stato ? PERMESSI.filter((p) => p.manca(stato)) : []);
 // Gli avvisi da mettere in cima ad «Altro»: senza la posizione non serve parlare anche di quella ad app chiusa
 export const occhi = () => mancanti().filter((p) => p.occhio).filter((p, _, l) => p.cosa !== 'sempre' || !l.some((q) => q.cosa === 'posizione'));
@@ -76,7 +78,7 @@ export function apriPermessi({ alChiudere = () => {}, primo = false } = {}) {
     const attiva = async () => {
       if (lavora) return; lavora = true; f.ridisegna(); let bloccato = false;
       try { for (const p of tutti) { if (!p.manca(stato)) continue; if (p.cosa === 'sempre' && !stato.posizione) continue; const s = await chiediUno(a, p.cosa); if (s.bloccato) bloccato = true; f.ridisegna(); } } catch (e) { /* resta com'è: si vede dalle spunte */ }
-      lavora = false; if (f.chiuso) return; f.ridisegna(); if (bloccato) daImpostazioni(a); if (mancanti().every((p) => p.cosa === 'esatta')) { avviso('Fatto: da adesso penso a tutto io'); setTimeout(() => chiudiFoglio(f), 900); }
+      lavora = false; if (f.chiuso) return; f.ridisegna(); if (bloccato) daImpostazioni(a); if (mancanti().every((p) => p.cosa === 'esatta' || p.cosa === 'notifiche')) { avviso('Fatto: da adesso penso a tutto io'); setTimeout(() => chiudiFoglio(f), 900); }
     };
     const gravi = m.filter((p) => p.occhio);
     metti(c, [h('div.dentro', h('img', { src: 'marchio.svg', alt: '', width: 72, height: 72 }), h('p.testo', 'Con questi permessi la mappa si riempie da sola: viaggi, percorsi, passi e dislivello. Quello che raccolgo resta sul telefono e nel tuo Drive.'),

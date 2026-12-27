@@ -99,7 +99,7 @@ async function daLink() {
 const riepilogo = (fai) => import('./riepilogo.js').then(fai).catch(() => avviso('Non riesco a caricare il riepilogo: controlla la connessione'));
 function daIcona() {
   const via = location.hash.slice(1), par = new URLSearchParams(location.search), ricevuto = ['link', 'testo', 'titolo'].map((k) => par.get(k)).filter(Boolean).join(' ');
-  if (!['gratta', 'viaggi', 'anno', 'corso'].includes(via) && !ricevuto) return false;
+  if (!['gratta', 'viaggi', 'anno', 'corso', 'attivita'].includes(via) && !ricevuto) return false;
   history.replaceState(history.state, '', location.pathname); if (!cfg) mettiCfg({ modo: 'locale' }); chiudiTutti();
   const anno = anniConDati()[0];
   if (ricevuto) {
@@ -107,7 +107,7 @@ function daIcona() {
     if (!id) avviso('Qui puoi mandare solo la musica di Spotify, per il riepilogo dell\'anno', { ms: 6000 }); else if (!anno) avviso('Prima segna un viaggio con la data: poi la musica va nel suo riepilogo', { ms: 6000 });
     else riepilogo((m) => { const annulla = m.mettiCanzone(anno, id); avviso(tx`Ora è la musica del ${anno}`, { azione: 'Annulla', fai: annulla, ms: 8000 }); return m.apriRiepilogo(anno); });
   } else if (via === 'corso') dilloCorso(true); // dalla notifica: se il diario non è ancora letto, si apre appena lo è
-  else if (via === 'gratta') apriCerca(); else if (via === 'viaggi') apriViaggi(); else if (anno) riepilogo((m) => m.apriRiepilogo(anno)); else apriRicordi();
+  else if (via === 'gratta') apriCerca(); else if (via === 'viaggi') apriViaggi(); else if (via === 'attivita') apriAttivita(); else if (anno) riepilogo((m) => m.apriRiepilogo(anno)); else apriRicordi();
   return true;
 }
 

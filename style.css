@@ -241,6 +241,8 @@ button.voce:hover, .voce.tocca:hover { background: var(--piano-2); }
 .segmenti { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 26px; background: var(--piano-2); }
 .segmenti button { min-height: 44px; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; color: var(--testo-2); }
 .segmenti button[aria-checked="true"] { background: var(--oro); color: #1d1405; }
+.segmenti.tre { grid-template-columns: repeat(3, 1fr); } .segmenti.tre button { font-size: .95rem; } .segmenti button:disabled { opacity: .55; }
+.livelli { margin: 10px 0 4px; } .livelli .piccolo-testo { margin: 10px 2px 0; } .riga-livelli { padding: 14px 10px 10px; } .riga-livelli > b { font-weight: 500; }
 .vedute { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
 @media (max-width: 899px) {
   .vedute { display: flex; overflow-x: auto; margin: 14px -20px 0; padding: 3px 20px 6px; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }

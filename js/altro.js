@@ -15,7 +15,7 @@ import { cercaAggiornamenti, apriNovita, versionePronta, versioneMia } from './a
 import { apriPosizione, scegliCasa, casaDetta, occhi, rimedia } from './posizione.js';
 import { mezziDaVedere, apriRevisione } from './tratte.js';
 import { app } from './diario.js';
-import { interruttorePreciso } from './preciso.js';
+import { sceltaPosizione } from './preciso.js';
 import { suAndroid, apriApp, cercaApp } from './app-android.js';
 
 export const SFONDI = { nero: ['Nero', '#060607'], blu: ['Blu notte', '#071020'], grafite: ['Grafite', '#141619'] };
@@ -80,8 +80,9 @@ export function apriAltro() {
       if (haDati() && !await conferma({ titolo: 'Ripristinare la copia?', testo: tx`La copia contiene ${cosa} e prende il posto di quello che c'è adesso.`, si: 'Ripristina', pericolo: true })) return;
       const an = cambiaAnnullabile({ t: 'tutto', dati: d }); avviso(tx`Ripristinati ${cosa}`, { azione: 'Annulla', fai: an });
     } });
+    const scelta = sceltaPosizione();
     metti(c, [sezioneOcchio(), sezioneAccount(f),
-      h('section.sezione.impostazioni', h('h3', h('span', icona('ingranaggio', 20), 'Impostazioni')), h('div.lista', riga('casa', 'La tua città', casaDetta(), () => scegliCasa(() => {})), riga('qui', app() ? 'Posizione, spostamenti e passi' : 'La posizione', app() ? 'Viaggi segnati da soli e contapassi' : 'Per proporti i posti nuovi', () => apriPosizione())), interruttorePreciso(),
+      h('section.sezione.impostazioni', h('h3', h('span', icona('ingranaggio', 20), 'Impostazioni')), h('div.lista', riga('casa', 'La tua città', casaDetta(), () => scegliCasa(() => {})), riga('qui', app() ? 'Posizione, spostamenti e passi' : 'La posizione', app() ? 'Viaggi segnati da soli, messaggi e contapassi' : 'Per proporti i posti nuovi', () => apriPosizione())), scelta ? h('div.riga-livelli', h('b', 'Quanto ti seguo'), scelta) : null,
         h('div.lista', riga('strati', 'Aspetto, lingua e suoni', tx`Sfondo ${dico(SFONDI[sfondoScelto()] ? SFONDI[sfondoScelto()][0] : 'Nero').toLowerCase()}, ${LINGUA === 'en' ? 'English' : 'italiano'}`, () => apriPreferenze()))),
       sezioneVersione(riga),
       suAndroid() ? h('section.sezione', h('h3', 'Sul telefono'), h('div.lista', riga('mondo', 'Metti il mappamondo sulla Home', 'Un widget che gira da solo, con i tuoi paesi', apriApp))) : null,
