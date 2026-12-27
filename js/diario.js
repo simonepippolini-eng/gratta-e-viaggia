@@ -1,14 +1,15 @@
 // Il diario dell'app Android: il telefono segna da solo dove si trova, a grandi linee, e qui i punti diventano viaggi da confermare.
-// I punti restano sul telefono: nei dati finisce solo il viaggio che la persona aggiunge.
+// I punti restano sul telefono: nei dati finiscono i viaggi che la persona aggiunge e, se non lo spegne, i passaggi da una città all'altra.
 import { dico, tx, LOC } from './lingua.js';
 import { leggiLS, scriviLS, periodo, avvisa } from './base.js';
-import { h, metti, apriFoglio, chiudiFoglio, chiudiTutti, avviso } from './fogli.js';
+import { h, metti, bottone, apriFoglio, chiudiFoglio, chiudiTutti, avviso } from './fogli.js';
 import { icona } from './icone.js';
 import { info, distanzaKm, paeseDi } from './geo.js';
 import { dati, visto, cambia, cambiaAnnullabile } from './dati.js';
 import { cittaTutte, cittaVicina } from './schede.js';
 import { MEZZI, perMezzo } from './mosse.js';
-import { trovaViaggi, confrontaViaggi, applicaViaggi, unisciVicine } from './spostamenti.js';
+import { apriControllo } from './tratte.js';
+import { trovaViaggi, confrontaViaggi, applicaViaggi, unisciVicine, tragittiDa, confrontaTragitti } from './spostamenti.js';
 import { aeroporti, vicinoA } from './giri.js';
 
 const ORA = 36e5, G = 864e5, SOSTA = 40 * 6e4;
@@ -62,20 +63,35 @@ const fatti = () => leggiLS('gev.diario', { fino: '' });
 // A ogni apertura: è tornato da qualche parte?
 export async function controllaDiario() {
   const a = app(); if (!a) return; const s = await a.permessi(); if (!s.diario) return;
-  const fino = fatti().fino, da = fino ? Date.parse(fino) - 12 * G : 0, l = await a.punti(da); pronti = confrontaViaggi((await viaggiDaiPunti(l)).filter((q) => q.al > fino)).sort((x, y) => x.dal.localeCompare(y.dal)); avvisa('diario');
+  const fino = fatti().fino, da = fino ? Date.parse(fino) - 12 * G : 0, l = await a.punti(da); pronti = confrontaViaggi((await viaggiDaiPunti(l)).filter((q) => q.al > fino)).filter((q) => !q.scartato && !q.aggiorna).sort((x, y) => x.dal.localeCompare(y.dal)); avvisa('diario'); await segnaTragitti(a).catch(() => {}); // dopo: qui la città di casa si sa già
 }
+// Gli spostamenti fra città, anche in giornata: si salvano da soli per i ricordi dell'anno. Si rilegge un po' indietro, così la partenza c'è sempre.
+let scrivendo = false;
+export async function segnaTragitti(a = app()) {
+  if (!a || scrivendo || leggiLS('gev.tragitti-no', false)) return; scrivendo = true;
+  try {
+    const ultimo = leggiLS('gev.tragitti', 0), l = await a.punti(ultimo ? ultimo - 20 * G : 0); if (!l.length) return; const x = daPunti(l, await aeroporti());
+    if (!dati.zona) return; const citta = [dati.zona.lon, dati.zona.lat], t = await tragittiDa(x, { casa: casaProbabile(x.visite, citta) || citta }), dal = ultimo ? new Date(ultimo - 4 * G).toISOString().slice(0, 10) : '';
+    const c = confrontaTragitti(t.l.filter((q) => q.g >= dal), new Set([...t.coperti].filter((g) => g >= dal)), 'd'); scriviLS('gev.tragitti', Date.now()); if (!c) return; cambia(c.op);
+    if (c.nuovi && !leggiLS('gev.tragitti-detto', false)) { scriviLS('gev.tragitti-detto', true); avviso('Segno anche gli spostamenti fra città: li trovi nei ricordi dell\'anno', { azione: 'Non farlo', fai: () => { spegniTragitti(true); cambia({ t: 'tragitti', l: [], via: dati.tragitti.filter((q) => q.f === 'd').map((q) => q.id) }); }, ms: 12000 }); }
+  } finally { scrivendo = false; }
+}
+export const spegniTragitti = (no) => { scriviLS('gev.tragitti-no', no); if (no) scriviLS('gev.tragitti', null); };
 const passa = (q) => { const f = fatti(); if (q.al > f.fino) scriviLS('gev.diario', { ...f, fino: q.al }); pronti = pronti.filter((x) => x !== q); avvisa('diario'); };
 export function apriConferma() {
   const q = pronti[0]; if (!q) return; let mezzo = 'auto';
-  const terra = q.mosse.filter((m) => m.m !== 'aereo' && m.m !== 'piedi').reduce((s, m) => s + m.km, 0), voli = q.mosse.filter((m) => m.m === 'aereo'), nuovi = q.paesi.filter((k) => !visto(k));
+  const conScelta = () => q.mosse.map((m) => (m.m === 'altro' && !m.c ? { ...m, m: mezzo } : m));
   apriFoglio({ nome: 'conferma-viaggio', titolo: 'Aggiungo questo viaggio?', sotto: `${q.nome}, ${periodo(q.dal, q.al)}`, vivo: false, corpo: (c, f) => {
-    const scelte = ['auto', 'treno', 'bus', 'nave', 'altro'];
+    const scelte = ['auto', 'treno', 'bus', 'nave', 'altro'], terra = q.mano ? 0 : q.mosse.filter((m) => m.m !== 'aereo' && m.m !== 'piedi').reduce((s, m) => s + m.km, 0), voli = q.mosse.filter((m) => m.m === 'aereo'), nuovi = q.paesi.filter((k) => !visto(k));
+    f.titolo('Aggiungo questo viaggio?', `${q.nome}, ${periodo(q.dal, q.al)}`);
     metti(c, [h('p.catena', [dati.zona.n, ...q.tappe.map((t) => t.nome), dati.zona.n].flatMap((t, i) => (i ? [icona('avanti', 16), h('span', t)] : [h('span', t)]))),
       voli.length ? h('p.piccolo-testo', { style: 'margin-top:10px' }, tx`In aereo ${Math.round(voli.reduce((s, m) => s + m.km, 0)).toLocaleString(LOC)} km`) : null,
       terra >= 10 ? h('section.sezione', h('h3', tx`E gli altri ${Math.round(terra).toLocaleString(LOC)} km?`), h('div.etichette', { role: 'group' }, scelte.map((m) => h('button.etichetta', { type: 'button', 'aria-pressed': String(m === mezzo), onclick: () => { mezzo = m; f.ridisegna(); } }, icona(m === 'altro' ? 'altro_mezzo' : m, 18), MEZZI[m])))) : null,
+      q.mano ? h('p.piccolo-testo', { style: 'margin-top:10px' }, riassuntoMezzi(q.mosse).map((z) => `${dico(MEZZI[z.m])} ${Math.round(z.km).toLocaleString(LOC)} km`).join(', ')) : null,
+      bottone('.testuale', 'matita', 'Controlla e correggi', () => { const prima = q.mosse; if (!q.mano) q.mosse = conScelta(); apriControllo(q, () => { if (!q.mano) q.mosse = prima; f.ridisegna(); }); }),
       nuovi.length ? h('p.testo', { style: 'margin-top:16px' }, dico('Gratto anche '), nuovi.map((k) => `${info(k).f} ${info(k).n}`).join(', ')) : null,
       h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => {
-        const v = { ...q, mosse: q.mosse.map((m) => (m.m === 'altro' ? { ...m, m: mezzo } : m)) }, an = cambiaAnnullabile({ t: 'insieme', ops: applicaViaggi([v], []) }); passa(q); chiudiTutti(); avviso(tx`${q.nome} è nei tuoi viaggi`, { azione: 'Annulla', fai: an, ms: 9000 }); if (pronti.length) setTimeout(apriConferma, 700);
+        const v = { ...q, mosse: q.mano ? q.mosse : conScelta() }, an = cambiaAnnullabile({ t: 'insieme', ops: applicaViaggi([v], []) }); passa(q); chiudiTutti(); avviso(tx`${q.nome} è nei tuoi viaggi`, { azione: 'Annulla', fai: an, ms: 9000 }); if (pronti.length) setTimeout(apriConferma, 700);
       } }, q.v ? 'Aggiungi gli spostamenti' : 'Aggiungi il viaggio'), h('button.secondario', { type: 'button', onclick: () => { passa(q); chiudiFoglio(f); if (pronti.length) setTimeout(apriConferma, 500); } }, 'Non è un viaggio'))]);
   } });
 }

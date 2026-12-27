@@ -10,18 +10,21 @@ La mappa del mondo da grattare, con i posti dove sei stato e con chi c'eri.
 - **Il metallo racconta.** 1 visita titanio, 2 acciaio, 3 argento, 4 oro bianco, da 5 in su platino (paese «masterato»). Senza visite vira verso il rame e, dopo 5 anni, il verderame. Un viaggio nuovo lo fa tornare lucido.
 - **Viaggi, posti, persone.** Un viaggio tiene insieme tappe, percorso, note, chi c'era e fino a 5 foto.
 - **Viaggi condivisi.** Mandi un link: chi lo apre aggiunge il viaggio al suo mappamondo, nel suo Drive. Il viaggio sta tutto dentro il link, senza server. Le foto viaggiano in un file a parte. Con la mappa di un amico vedi dove siete stati tutti e due.
+- **Dentro il viaggio.** Passi, dislivello, tappa più alta e che tempo faceva, giorno per giorno (Open-Meteo: si chiede una volta, poi resta nel viaggio). L'elenco si ordina e si guarda in carte grandi, piccole o in lista.
+- **Prossime mete.** Di una città si sceglie «Ci sono stato» o «Ci voglio andare»: quelle desiderate hanno il loro segno sulla mappa e spariscono quando le segni come visitate.
 - **Ricordi.** Numeri, traguardi, «un anno fa» e il racconto dell'anno, con la sua musica: si condivide a immagini o in un video verticale. Al posto della colonna sonora si può mettere una canzone o una playlist di Spotify, incollando il link (o, su Android con l'app installata, da Spotify con Condividi).
 - **Cinque vedute, piatte o sul globo:** Lamina (l'oro), Terra (foto dal satellite), Carta antica (pergamena, velieri, mostri marini, 50 luoghi storici, legenda sul retro, bandiere che si accendono), Atlante (politica) e Notte (le luci delle città). La carta antica sul globo ha un piede di legno che si può spegnere.
 - **Da Google Maps.** Legge sul dispositivo il file degli Spostamenti esportato dal telefono (Google non li dà alle app in nessun altro modo) e propone paesi, regioni e viaggi interi: date, tappe, mezzi, chilometri e percorso vero sulla mappa. Se vuoi, propone anche il posto dove sei ora.
 - **Da stampare e condividere.** Poster in PDF, SVG e immagine (da A4 ad A0, quadri, cornici Frameo), video della grattata, adesivo trasparente, video del giro per la cornice.
 - **Modalità cornice.** Con `#cornice` alla fine dell'indirizzo la mappa gira da sola a tutto schermo.
 - **Si aggiorna.** A ogni apertura cerca una versione nuova e la propone con l'elenco delle novità. Da «Altro» si può cercare a mano. La cornice si aggiorna da sola.
-- **I tuoi spostamenti.** Ogni viaggio in una riga, da casa alle mete e ritorno, con l'aeroporto da cui sei partito e tutto l'anno sulla mappa. Contano le zone: posti a meno di 40 km fra loro sono una tappa sola, e i giri attorno a casa non sono viaggi.
+- **I tuoi spostamenti.** Tutti i giri di un anno, anche in giornata, da casa alle mete e ritorno, con le città e quante volte, i mezzi (si correggono) e tutto l'anno sulla mappa. Vengono dal file di Google, dal diario dell'app Android, dai viaggi e dai posti con la data. Contano le zone: posti a meno di 40 km fra loro sono una tappa sola, e i giri attorno a casa non sono viaggi.
 - **Oggi.** I passi di oggi stanno sulla mappa, anche piccoli in basso a destra; un tocco apre gli ultimi sette giorni e, nell'app Android, i posti della giornata con gli orari e l'ultima posizione segnata.
 - **App Android.** Si scarica dal sito: Altro, «Metti il mappamondo sulla Home». Apre questo stesso sito e aggiunge quello che un sito non può fare:
   - **cinque widget** a sfondo trasparente con il mappamondo che gira: 2×2 e 3×3, oppure con ora e luogo sotto (2×3) o a destra (3×2 e 5×3). Ognuno si compone da sé: cinque mappamondi e cinque orologi, da abbinare come si vuole. Sotto l'orario stanno i passi di oggi e le bandierine dei paesi visitati, montate come i nastrini di una divisa: si scelgono da «Componi». Toccando il mappamondo, questo cresce a tutto schermo con la Home in trasparenza dietro e si gira con il dito; dopo qualche secondo torna al suo posto;
   - **i viaggi segnati da soli**: il telefono annota dove si trova, a grandi linee, e al rientro propone il viaggio da confermare;
-  - **i passi**, per anno, paese e viaggio, con i loro traguardi.
+  - **i passi**, per anno, paese e viaggio, con i loro traguardi, e **il dislivello**, se un'app della salute lo registra in Connessione Salute.
+  I permessi si chiedono tutti insieme la prima volta; se ne manca uno, un triangolo rosso su «Altro» dice cosa l'app non può fare.
 - **Italiano e inglese**, installabile come app, funziona anche senza rete. Tenendo premuta l'icona si va dritti a «Gratta», «Il mio anno» o «Viaggi».
 
 ## Dati e privacy
@@ -44,9 +47,11 @@ Già fatto per questo sito. Serve di nuovo solo se cambia indirizzo o progetto.
 
 Senza ID l'app funziona lo stesso, ma salva solo sul dispositivo.
 
-### Facoltativo: non riaprire mai la finestra di Google
+### Drive che si aggiorna da solo
 
-Il permesso di Google dura un'ora. Finito, basta un tocco per rinnovarlo. Per farlo da solo c'è il piccolo servizio nella cartella `servizio/`, da mettere su Cloud Run (stesso progetto; Google chiede un account di fatturazione, l'uso resta nella fascia gratuita):
+Il permesso di Google dura un'ora e si rinnova da solo: nell'app Android lo dà il telefono, nel browser Google risponde in un riquadro nascosto (`accesso.html`). Per il browser serve, nel client web, l'**URI di reindirizzamento** `https://simonepippolini-eng.github.io/gratta-e-viaggia/accesso.html`; senza, si mette `RITORNO_GOOGLE = ''` in `js/config.js` e ogni tanto basta un tocco.
+
+In alternativa c'è il piccolo servizio nella cartella `servizio/`, da mettere su Cloud Run (stesso progetto; Google chiede un account di fatturazione, l'uso resta nella fascia gratuita):
 
 1. `gcloud run deploy rinnovo --source servizio --region europe-west8 --allow-unauthenticated --set-env-vars ORIGINE=https://simonepippolini-eng.github.io,CLIENT_ID=…` e, come segreti, `CLIENT_SECRET` e `CHIAVE` (una frase lunga a caso).
 2. Metti l'indirizzo del servizio in `SERVIZIO_RINNOVO` (`js/config.js`) e in `connect-src` nella riga Content-Security-Policy di `index.html`.
@@ -64,7 +69,9 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `js/stili.js`, `antica.js`, `leggende.js`, `retro.js`, `vedute.js` | Le vedute e la carta antica |
 | `js/dati.js`, `drive.js`, `foto.js`, `link.js` | Dati, salvataggio su Drive, foto, condivisione |
 | `js/viaggi.js`, `schede.js`, `grattata.js`, `ricordi.js`, `riepilogo.js`, `cronologia.js` | Le schermate |
-| `js/spostamenti.js`, `mosse.js` | Dal file di Google Maps ai viaggi; mezzi, chilometri e percorsi |
+| `js/spostamenti.js`, `mosse.js`, `tratte.js` | Dal file di Google Maps ai viaggi e ai tragitti fra città, senza doppioni se si ricarica; mezzi, chilometri e percorsi; correzione delle tratte |
+| `js/meteo.js` | Meteo e quota delle tappe, da Open-Meteo |
+| `accesso.html`, `js/accesso.js` | Il ritorno da Google quando il permesso di Drive si rinnova da solo |
 | `js/diario.js`, `giri.js`, `passi.js`, `posizione.js`, `giornata.js` | Dai punti dell'app Android ai viaggi da confermare; spostamenti dell'anno; passi; permessi e città di casa; schermata «Oggi» |
 | `dati/aeroporti.json` | Aeroporti, per dire da dove si è partiti |
 | `dati/citta.json` | Città per la ricerca e per dare un nome alle tappe (si scarica solo quando serve) |
@@ -78,4 +85,4 @@ A ogni rilascio, insieme: si aumenta la versione della cache in `sw.js` (è quel
 
 ## Crediti
 
-Musica del riepilogo: «Giro del mondo», scritta per quest'app; suoni di FluidR3 GM e MuseScore General (licenza MIT). Confini, regioni, fiumi, monti e nomi: Natural Earth (pubblico dominio). Aeroporti: OurAirports (pubblico dominio). Bandierine del widget: flag-icons (licenza MIT). Ricerca dei posti: OpenStreetMap Nominatim; città: GeoNames (CC BY 4.0). Foto della Terra: NASA Blue Marble e NASA GIBS. Bandiere: Twemoji Country Flags (codice MIT, disegni CC-BY 4.0). Caratteri: Onest, Unbounded e IM Fell English di Igino Marini (OFL). Video: mp4-muxer e webm-muxer (MIT). PDF: jsPDF e svg2pdf.js (MIT). Incisioni, pergamena e mappamondo della carta antica sono originali.
+Musica del riepilogo: «Giro del mondo», scritta per quest'app; suoni di FluidR3 GM e MuseScore General (licenza MIT). Confini, regioni, fiumi, monti e nomi: Natural Earth (pubblico dominio). Aeroporti: OurAirports (pubblico dominio). Meteo e quote: [Open-Meteo](https://open-meteo.com/) e Copernicus DEM (CC BY 4.0). Bandierine del widget: flag-icons (licenza MIT). Ricerca dei posti: OpenStreetMap Nominatim; città: GeoNames (CC BY 4.0). Foto della Terra: NASA Blue Marble e NASA GIBS. Bandiere: Twemoji Country Flags (codice MIT, disegni CC-BY 4.0). Caratteri: Onest, Unbounded e IM Fell English di Igino Marini (OFL). Video: mp4-muxer e webm-muxer (MIT). PDF: jsPDF e svg2pdf.js (MIT). Incisioni, pergamena e mappamondo della carta antica sono originali.

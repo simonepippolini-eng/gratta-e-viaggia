@@ -15,8 +15,27 @@ export function decodifica(s) {
 export function tracciatoBuono(s) { try { return typeof s === 'string' && s.length > 3 && s.length <= 6000 && /^[?-~]+$/.test(s) && decodifica(s).every((q) => Math.abs(q[0]) <= 180.01 && Math.abs(q[1]) <= 90); } catch (e) { return false; } }
 // Le tratte di un viaggio pronte da disegnare; null se non c'è un tracciato vero
 export function tratteDi(v) {
-  const l = ((v && v.mosse) || []).filter((q) => q.p).map((q) => ({ volo: q.m === 'aereo', m: q.m, punti: decodifica(q.p) })).filter((q) => q.punti.length > 1);
+  const l = ((v && v.mosse) || []).filter((q) => q.p).map((q) => { const p = decodifica(q.p), volo = q.m === 'aereo'; return { volo, m: q.m, punti: volo && p.length > 2 ? [p[0], p[p.length - 1]] : p }; }).filter((q) => q.punti.length > 1); // un volo è un arco, anche se Google aveva segnato una strada
   return l.length ? l : null;
+}
+// Google scambia spesso un volo per un'auto o un treno: lo dicono la velocità in linea d'aria e i salti nel tracciato.
+export function mezzoVero(m, punti, ore) {
+  if (m === 'aereo' || punti.length < 2 || !(ore > 0)) return m;
+  const aria = distanzaKm(punti[0], punti[punti.length - 1]), v = aria / ore; let salto = 0; for (let i = 1; i < punti.length; i++) salto = Math.max(salto, distanzaKm(punti[i - 1], punti[i]));
+  if (aria >= 150 && v > 260) return 'aereo';
+  if (m !== 'treno' && aria >= 120 && v > 170) return aria > 300 ? 'aereo' : 'treno';
+  return (m === 'auto' || m === 'bus') && salto >= 300 && v > 130 ? 'aereo' : m;
+}
+// Una tratta salvata con un mezzo impossibile: { m mezzo più probabile, v km/h }. Quelle guardate dalla persona non si discutono.
+export function dubbia(q) {
+  if (q.c || !q.p || !q.min || q.m === 'aereo') return null; const p = decodifica(q.p), m = mezzoVero(q.m, p, q.min / 60);
+  return m === q.m ? null : { m, v: Math.round(distanzaKm(p[0], p[p.length - 1]) / (q.min / 60)) };
+}
+// La stessa tratta con un altro mezzo: in volo i chilometri sono in linea d'aria. Il tracciato resta, così si può tornare indietro.
+export function conMezzo(q, m) {
+  const p = q.p ? decodifica(q.p) : [], aria = p.length > 1 ? distanzaKm(p[0], p[p.length - 1]) : 0; let km = q.km;
+  if (aria && m !== q.m) { if (m === 'aereo') km = aria; else if (q.m === 'aereo') km = p.length > 2 ? lunghezza(p) : aria * (m === 'nave' ? 1 : 1.2); }
+  return { ...q, m, km: Math.max(0.1, Math.round(km * 10) / 10), c: 1 };
 }
 // Totale per mezzo, dal più usato
 export function perMezzo(l) {

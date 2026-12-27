@@ -18,7 +18,7 @@ const conTastiera = (W, H, m) => W === m.W && !!document.activeElement && /INPUT
 
 export function avviaVista(gestori) {
   tocchi = gestori;
-  mondoS = new ScenaMondo();
+  mondoS = new ScenaMondo(); mondoS.conMete = true;
   mappa = new Mappa($('mappa'), { maxK: 95, suTocco: tocco, suPassaggio: passaggio, suVista });
   margini();
   // la tastiera del telefono non deve far ridisegnare tutto
@@ -141,7 +141,7 @@ export async function entraPaese(k, { riquadro = null } = {}) {
   }
   if (!paeseS) vedutaMondo = { ...mappa.v };
   chiudiSopra();
-  paeseS = new ScenaPaese(k).mettiStile(stile);
+  paeseS = new ScenaPaese(k).mettiStile(stile); paeseS.conMete = true;
   margini();
   cambiaScena(paeseS, riquadro || paeseS.limiti);
   testata();

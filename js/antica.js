@@ -190,7 +190,7 @@ export const antica = {
     return { c: '#231206', alone: 'rgba(238,214,162,.6)', punto: '#231206' };
   },
   // i tuoi posti: una croce rossa
-  posto: (x, X, Y, r) => croce(x, X, Y, 4.6 * r),
+  posto: (x, X, Y, r) => croce(x, X, Y, 4.6 * r), meta: ['#7a2f1b', 'rgba(243,228,192,.75)'],
   // sul globo i simboli stanno sulla tela di sopra
   sopraGlobo(x, k, xy, W, H) { this.luoghi = scegliLuoghi(k, xy, W, H); disegnaLuoghi(x, this.luoghi, k); },
   ostacoliGlobo(k, xy, W, H) { const g = grande(k) / 2; return scegliLuoghi(k, xy, W, H).map((q) => [q.x - g * 0.9, q.y - g * 1.1, q.x + g * 0.9, q.y + g * 0.7]); },

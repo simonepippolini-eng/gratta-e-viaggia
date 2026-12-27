@@ -9,16 +9,18 @@ import { RAME, VERDERAME, ORO } from './metalli.js';
 import { aggiungiFoto, togliFoto, urlFoto, blobFoto, mettiBlob, mandaFoto } from './foto.js';
 import { linkViaggio, linkMappa, pacchettoViaggio, controllaViaggio, daDataUrl } from './link.js';
 import { apriGrattata, telaSagoma } from './grattata.js';
-import { apriPosto, rigaPosto } from './schede.js';
+import { apriPosto, rigaPosto, rigaMeta, apriCerca } from './schede.js';
 import { mostraPercorso, chiudiSopra, confronta } from './vista.js';
-import { MEZZI, perMezzo, tratteDi, kmMosse } from './mosse.js';
-import { rigaPassi } from './passi.js';
+import { MEZZI, perMezzo, tratteDi, kmMosse, dubbia } from './mosse.js';
+import { apriTratte } from './tratte.js';
+import { passiDelViaggio, salitaDelViaggio, quanti } from './passi.js';
+import { completa, sezioneMeteo } from './meteo.js';
 
 const giorni = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
 export const tra = (d) => giorni(oggi(), d);
 export const nomeTra = (n) => (n === 0 ? 'oggi' : n === 1 ? 'domani' : tx`tra ${n} giorni`);
 export const durataViaggio = (v) => { const d = dateViaggio(v); return d.dal && d.al ? giorni(d.dal, d.al) + 1 : 0; };
-export const inOrdine = () => dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).sort((a, b) => String(b.d.al || b.d.dal || '9').localeCompare(String(a.d.al || a.d.dal || '9')) || a.v.nome.localeCompare(b.v.nome));
+export const inOrdine = () => dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).sort((a, b) => String(b.d.al || b.d.dal || '').localeCompare(String(a.d.al || a.d.dal || '')) || a.v.nome.localeCompare(b.v.nome)); // prima i più recenti, in fondo quelli senza data
 export const prossimoViaggio = () => dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).filter((q) => q.d.dal && q.d.dal > oggi()).sort((a, b) => a.d.dal.localeCompare(b.d.dal))[0] || null;
 export const viaggioInCorso = () => dati.viaggi.find((v) => { const d = dateViaggio(v); return viaggioVero(v) && d.dal <= oggi() && d.al >= oggi(); }) || null;
 // Tappe in ordine di data; il percorso parte da casa e ci torna, se si sa dov'è
@@ -78,6 +80,26 @@ export function copertina(v, alta = false) {
   return c;
 }
 const rigaDate = (v) => { const d = dateViaggio(v); return periodo(d.dal, d.al) || 'Senza date'; };
+// I numeri di un viaggio: solo quelli che si sanno
+function numeriViaggio(v, t, n) {
+  const p = passiDelViaggio(v.id), s = salitaDelViaggio(v.id), km = Math.round(kmMosse(v)), l = [
+    n > 0 ? ['calendario', String(n), n === 1 ? 'giorno' : 'giorni'] : null, t.length > 1 ? ['posto', String(t.length), 'tappe'] : null, km > 1 ? ['percorso', quanti(km), 'km'] : null,
+    p ? ['scarpa', quanti(p.n), p.giorni > 1 ? tx`passi, ${quanti(p.n / p.giorni)} al giorno` : 'passi'] : null, s ? ['salita', `${quanti(s.n)} m`, 'di dislivello'] : null,
+    v.quota && v.quota.m > 0 ? ['vetta', `${quanti(v.quota.m)} m`, t.length > 1 && v.quota.n ? tx`la tappa più alta, ${v.quota.n}` : 'di altitudine'] : null].filter(Boolean);
+  return l.length > 1 ? h('dl.numeri-viaggio', l.map(([i, a, b]) => h('div', icona(i, 22), h('dt', b), h('dd', a)))) : null;
+}
+// L'elenco: in che ordine e quanto grande. La scelta resta su questo dispositivo.
+const ORDINI = { recenti: 'Più recenti', vecchi: 'Più vecchi', lunghi: 'Più lunghi', lontani: 'Più km', nome: 'Nome' }, TAGLIE = { grandi: 'Grandi', piccoli: 'Piccoli', righe: 'Lista' };
+const vista = () => { const q = leggiLS('gev.elenco', null) || {}; return { ordine: ORDINI[q.ordine] ? q.ordine : 'recenti', taglia: TAGLIE[q.taglia] ? q.taglia : 'piccoli' }; };
+function ordina(l, come) {
+  const quando = (q) => q.d.dal || q.d.al || '', senza = (a, b) => !quando(a) - !quando(b); // senza data: sempre in fondo
+  if (come === 'vecchi') return l.slice().sort((a, b) => senza(a, b) || quando(a).localeCompare(quando(b)) || a.v.nome.localeCompare(b.v.nome));
+  if (come === 'lunghi') return l.slice().sort((a, b) => (viaggioVero(b.v) ? durataViaggio(b.v) : 0) - (viaggioVero(a.v) ? durataViaggio(a.v) : 0));
+  if (come === 'lontani') { const km = new Map(l.map((q) => [q, kmMosse(q.v) > 1 ? kmMosse(q.v) : puntiPercorso(q.v.id).reduce((s, p, i, t) => (i ? s + distanzaKm(t[i - 1], p) : 0), 0)])); return l.slice().sort((a, b) => km.get(b) - km.get(a)); }
+  if (come === 'nome') return l.slice().sort((a, b) => a.v.nome.localeCompare(b.v.nome));
+  return l;
+}
+function rigaViaggio(v) { return h('button.voce.viaggio-riga', { type: 'button', onclick: () => apriViaggio(v.id) }, copertina(v), h('span.testi', h('b', v.nome), h('small', [rigaDate(v), paesiDelViaggio(v).slice(0, 4).map((k) => info(k).f).join(' ')].filter(Boolean).join('  '))), icona('avanti', 18)); }
 function cartaViaggio(v) {
   const ks = paesiDelViaggio(v);
   return h('button.viaggio', { type: 'button', onclick: () => apriViaggio(v.id) }, copertina(v), h('span.righe', h('span.testi', h('h3', v.nome), h('span.piccolo-testo', rigaDate(v))), h('span', { style: 'font-size:1.25rem' }, ks.slice(0, 4).map((k) => info(k).f).join(' ')), facce(compagni(v), 3)));
@@ -90,13 +112,17 @@ export function apriViaggi() {
   apriFoglio({ nome: 'viaggi', titolo: 'I tuoi viaggi', corpo: (c, f) => {
     f.azioni(h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Nuovo viaggio', onclick: () => modificaViaggio(null) }, icona('piu')));
     const l = inOrdine(), pr = prossimoViaggio(), sfusi = dati.posti.filter((p) => !p.viaggio).sort((a, b) => String(b.data).localeCompare(String(a.data)));
-    if (!l.length && !sfusi.length) {
+    if (!l.length && !sfusi.length && !dati.mete.length) {
       metti(c, [h('div.invito', h('img', { src: 'marchio.svg', alt: '', width: 84, height: 84 }), h('h3', 'Il primo viaggio'), h('p', 'Un viaggio tiene insieme le tappe, le foto e chi c\'era.'), bottone('.primario', 'piu', 'Crea un viaggio', () => modificaViaggio(null))), bottone('.testuale', 'scarica', 'Apri un viaggio ricevuto', apriFileViaggio)]);
       return;
     }
     if (pr) c.append(contoRovescia(pr));
-    let anno = '';
-    l.forEach((q) => { const a = (q.d.al || q.d.dal || '').slice(0, 4) || 'Senza data'; if (a !== anno) { anno = a; c.append(h('h3.anno', a)); } c.append(cartaViaggio(q.v)); });
+    const s = vista(), metti2 = (x) => { scriviLS('gev.elenco', { ...s, ...x }); f.ridisegna(); };
+    if (l.length > 1) c.append(h('div.ordina', h('select', { 'aria-label': 'Ordina i viaggi', onchange: (e) => metti2({ ordine: e.target.value }) }, Object.entries(ORDINI).map(([k, t]) => h('option', { value: k, selected: k === s.ordine }, t))),
+      h('div.taglie', { role: 'group', 'aria-label': 'Grandezza' }, Object.entries(TAGLIE).map(([k, t]) => h('button', { type: 'button', 'aria-label': t, 'aria-pressed': String(k === s.taglia), onclick: () => metti2({ taglia: k }) }, icona(k, 20))))));
+    const perAnno = s.ordine === 'recenti' || s.ordine === 'vecchi', gruppi = []; ordina(l, s.ordine).forEach((q) => { const a = perAnno ? (s.ordine === 'vecchi' ? q.d.dal || q.d.al : q.d.al || q.d.dal || '').slice(0, 4) || 'Senza data' : ''; if (!gruppi.length || gruppi[gruppi.length - 1].a !== a) gruppi.push({ a, l: [] }); gruppi[gruppi.length - 1].l.push(q.v); });
+    gruppi.forEach((g) => { if (g.a) c.append(h('h3.anno', g.a, h('small', String(g.l.length)))); c.append(h(`div.elenco.${s.taglia}`, g.l.map(s.taglia === 'righe' ? rigaViaggio : cartaViaggio))); });
+    if (dati.mete.length) c.append(h('section.sezione', h('h3', 'Dove vuoi andare', h('small', String(dati.mete.length))), h('div.lista', dati.mete.map(rigaMeta)), bottone('.testuale', 'piu', 'Aggiungi una città', () => apriCerca())));
     if (sfusi.length) c.append(h('section.sezione', h('h3', 'Posti senza viaggio', h('small', String(sfusi.length))), h('div.lista', sfusi.map((p) => rigaPosto(p)))));
     if (dati.persone.length) c.append(h('section.sezione', h('h3', 'Con chi viaggi'), h('div.lista', dati.persone.map((q) => { const n = dati.viaggi.filter((v) => v.con.includes(q.id)).length; return h('button.voce', { type: 'button', onclick: () => apriPersona(q.id) }, faccia(q), h('span.testi', h('b', q.nome), h('small', n ? plurale(n, 'viaggio insieme', 'viaggi insieme') : 'Nessun viaggio insieme'))); }))));
     c.append(bottone('.testuale', 'scarica', 'Apri un viaggio ricevuto', apriFileViaggio));
@@ -115,13 +141,16 @@ export function apriViaggio(id) {
     if (futuro) c.append(h('div.conto-rovescia', h('b', tra(d.dal)), h('span', tra(d.dal) === 1 ? 'giorno alla partenza' : 'giorni alla partenza')));
     else c.append(copertina(v, true));
     c.append(h('div.righe-bottoni', puntiPercorso(id).length > 1 || tratteDi(v) ? bottone('.primario', 'percorso', 'Percorso', () => { chiudiTutti(); percorsoSuMappa(id); }) : null, bottone('.secondario', 'condividi', 'Condividi', () => condividiViaggio(id))));
+    if (!futuro) { const num = numeriViaggio(v, t, n); if (num) c.append(num); }
     const daGrattare = futuro ? [] : ks.filter((k) => !visto(k));
     if (daGrattare.length) c.append(h('section.sezione', h('h3', 'Da grattare'), h('div.etichette', daGrattare.map((k) => h('button.etichetta.oro', { type: 'button', onclick: () => apriGrattata({ k }, { viaggio: id, data: d.dal }) }, `${info(k).f} ${info(k).n}`)))));
     c.append(h('section.sezione', h('h3', 'Con chi c\'eri'), con.length ? h('div.etichette', con.map((q) => h('button.etichetta', { type: 'button', onclick: () => apriPersona(q.id) }, q.nome))) : h('p.vuoto', 'Nessuno segnato. ', h('button.testuale', { type: 'button', style: 'display:inline;padding:0', onclick: () => modificaViaggio(id) }, 'Aggiungi chi c\'era'))));
     c.append(h('section.sezione', h('h3', 'Tappe', h('small', t.length ? String(t.length) : '')), t.length ? h('div.lista', t.map((p) => rigaPosto(p))) : h('p.vuoto', 'Aggiungi i posti dove sei stato: compaiono sulla mappa e formano il percorso.'),
       bottone('.testuale', 'piu', 'Aggiungi una tappa', () => apriPosto({ viaggio: id, data: t.length ? t[t.length - 1].data : d.dal, paese: ks.length === 1 ? ks[0] : '' }))));
-    if (v.mosse) c.append(h('section.sezione', h('h3', 'Come ti sei mosso', h('small', tx`${Math.round(kmMosse(v)).toLocaleString(LOC)} km`)), righeMezzi(v.mosse), bottone('.testuale', 'cestino', 'Togli gli spostamenti', () => { const { mosse, ...senza } = viaggioDi(id), a = cambiaAnnullabile({ t: 'viaggio', v: senza }); avviso('Spostamenti tolti da questo viaggio', { azione: 'Annulla', fai: a }); })));
-    const pas = rigaPassi(id); if (pas) c.append(pas);
+    if (v.mosse) c.append(h('section.sezione', h('h3', 'Come ti sei mosso', h('small', tx`${Math.round(kmMosse(v)).toLocaleString(LOC)} km`)), righeMezzi(v.mosse), v.mosse.some(dubbia) ? h('p.avvertenza', { style: 'margin-top:14px' }, icona('avviso', 18), h('span', 'Qualche mezzo non torna: a quella velocità non era possibile.')) : null,
+      h('div.righe-bottoni', bottone('.secondario', 'matita', 'Correggi', () => apriTratte(id))), bottone('.testuale', 'cestino', 'Togli gli spostamenti', () => { const { mosse, mano, ...senza } = viaggioDi(id), a = cambiaAnnullabile({ t: 'viaggio', v: senza }); avviso('Spostamenti tolti da questo viaggio', { azione: 'Annulla', fai: a }); })));
+    else if (!futuro && t.length && (dati.zona || t.length > 1)) c.append(h('section.sezione', h('h3', 'Come ti sei mosso'), bottone('.testuale', 'piu', 'Segna come ti sei mosso', () => apriTratte(id))));
+    const met = sezioneMeteo(v); if (met) c.append(met); if (!futuro) completa(v).then((ok) => { if (ok && c.isConnected) f.ridisegna(); }).catch(() => {});
     c.append(sezioneFoto(v, f));
     if (v.nota) c.append(h('section.sezione', h('h3', 'Note'), h('p.nota-lunga', v.nota)));
     c.append(h('div.sezione', bottone('.testuale.pericolo', 'cestino', 'Elimina il viaggio', async () => {
@@ -131,7 +160,7 @@ export function apriViaggio(id) {
     })));
   } });
 }
-const tempo = (min) => { const o = Math.floor(min / 60), m = Math.round(min % 60); return o >= 24 ? tx`${Math.floor(o / 24)} g ${o % 24} h` : o ? (m ? tx`${o} h ${m} min` : tx`${o} h`) : tx`${Math.max(1, m)} min`; };
+export const tempo = (min) => { const o = Math.floor(min / 60), m = Math.round(min % 60); return o >= 24 ? tx`${Math.floor(o / 24)} g ${o % 24} h` : o ? (m ? tx`${o} h ${m} min` : tx`${o} h`) : tx`${Math.max(1, m)} min`; };
 // Chilometri e ore per ogni mezzo
 export function righeMezzi(mosse) {
   const l = perMezzo(mosse), max = Math.max(1, ...l.map((z) => Math.sqrt(z.km)));

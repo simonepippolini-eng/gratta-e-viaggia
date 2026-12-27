@@ -56,11 +56,12 @@ a { color: var(--oro-2); }
 #cerca span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #conto { position: relative; width: 52px; height: 52px; border-radius: 50%; background: var(--piano); box-shadow: 0 0 0 1px var(--linea), 0 8px 24px rgba(0, 0, 0, .45); display: grid; place-items: center; font: 500 1.05rem var(--titoli); color: var(--oro-2); }
 #conto img { width: 44px; height: 44px; border-radius: 50%; }
-#conto::after { content: ""; position: absolute; right: 1px; bottom: 1px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--piano); background: var(--testo-2); }
-#conto[data-stato="ok"]::after { background: var(--verderame); }
-#conto[data-stato="attesa"]::after { background: var(--oro); animation: battito 1s infinite alternate; }
-#conto[data-stato="accesso"]::after, #conto[data-stato="offline"]::after { background: var(--rame); }
-#conto[data-stato="errore"]::after { background: var(--rosso); }
+/* la nuvoletta: a che punto è il salvataggio nel Drive */
+.nuvoletta { position: absolute; right: -5px; bottom: -4px; width: 25px; height: 25px; border-radius: 50%; display: grid; place-items: center; background: var(--piano-2); box-shadow: 0 0 0 2px var(--piano); color: var(--testo-2); }
+.nuvoletta .ico { width: 18px; height: 18px; stroke-width: 2.1; }
+[data-stato="ok"] { --nuvola: var(--verderame); } [data-stato="attesa"] { --nuvola: var(--oro); } [data-stato="accesso"], [data-stato="offline"] { --nuvola: var(--rame); } [data-stato="errore"] { --nuvola: var(--rosso); }
+.nuvoletta, .stato-drive .ico { color: var(--nuvola, var(--testo-2)); } #conto[data-stato="attesa"] .nuvoletta .ico { animation: battito 1s infinite alternate; }
+.stato-drive { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: center; margin-top: 12px; font-size: .95rem; color: var(--testo-2); }
 @keyframes battito { to { transform: scale(.6); opacity: .5; } }
 #pillole { grid-column: 1 / -1; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; touch-action: pan-x; }
 .pillola { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 36px; padding: 0 14px; border-radius: 18px; background: var(--piano); box-shadow: 0 0 0 1px var(--linea), 0 4px 14px rgba(0, 0, 0, .4); font-size: .9rem; white-space: nowrap; }
@@ -87,6 +88,8 @@ body:has(#basso:not(:empty)) #passi-qui { visibility: hidden; }
 #barra button:hover { color: var(--testo); }
 #b-altro { position: relative; }
 #b-altro[data-nuova]::after { content: ""; position: absolute; top: 13px; left: calc(50% + 11px); width: 9px; height: 9px; border-radius: 50%; background: var(--oro); }
+/* qualcosa che l'app non può fare: il triangolo vince sul pallino della versione nuova */
+#b-altro[data-occhio]::after { content: "!"; position: absolute; top: 7px; left: calc(50% + 11px); width: 20px; height: 18px; border-radius: 0; background: var(--rosso); clip-path: polygon(50% 0, 100% 100%, 0 100%); color: #fff; font: 800 11px/21px var(--testi, sans-serif); text-align: center; }
 /* la moneta: l'unico oggetto che brilla davvero */
 #moneta { justify-self: center; width: 76px; height: 76px; margin-top: -22px; border-radius: 50%; display: grid; place-items: center; color: #3a2807; background: radial-gradient(circle at 34% 28%, #fffbe9, #f5dd9c 26%, #d3a753 58%, #8f6b2a 92%); box-shadow: 0 0 0 5px var(--nero), 0 10px 26px rgba(0, 0, 0, .6), inset 0 0 0 2px rgba(255, 246, 214, .55), inset 0 0 0 6px rgba(120, 86, 28, .35); transition: transform .18s var(--molla); }
 #moneta:active { transform: scale(.93) rotate(-8deg); }
@@ -404,3 +407,40 @@ button.mezzo { width: 100%; text-align: left; }
 .tappe-oggi { list-style: none; margin: 0; padding: 0; } .tappe-oggi li { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 0 0 16px 24px; } .tappe-oggi li:last-child { padding-bottom: 0; }
 .tappe-oggi li::before { content: ""; position: absolute; left: 3px; top: .45em; width: 9px; height: 9px; border-radius: 50%; background: var(--oro); } .tappe-oggi li:not(:last-child)::after { content: ""; position: absolute; left: 7px; top: calc(.45em + 13px); bottom: calc(-.45em + 4px); width: 1.5px; background: var(--piano-3); }
 .tappe-oggi b { font-weight: 500; } .tappe-oggi span { color: var(--testo-2); font-size: .92rem; text-align: right; flex: none; }
+
+/* correggere le tratte: una riga per volta, il mezzo si cambia lì sotto */
+.tratte { list-style: none; margin: 4px -10px 0; padding: 0; } .tratta.aperta { background: var(--piano-2); border-radius: 18px; } .tratta.aperta .segno { background: var(--piano-3); }
+.tratta .cambia { padding: 0 12px 10px; } .tratta .cambia .testuale { margin-top: 6px; } .tratta .strana { color: var(--rame); overflow: visible; white-space: normal; }
+.tratta .voce > .ico { color: var(--testo-2); } .nota-strana { padding: 14px 16px; border-radius: 18px; background: var(--piano-2); } .nota-strana .primario { margin-top: 12px; }
+.proposta { padding-bottom: 6px; } .proposta + .proposta { border-top: 1px solid var(--linea); } .proposta .testuale { padding: 6px 0; }
+.due-campi { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .due-campi select { width: 100%; min-width: 0; } h3.titoletto { font-size: 1.05rem; font-weight: 600; margin: 24px 0 8px; }
+
+/* cosa manca: in cima ad «Altro» */
+.occhi { display: grid; gap: 8px; margin-bottom: 18px; }
+.occhio { display: grid; grid-template-columns: 24px 1fr auto; gap: 12px; align-items: center; padding: 13px 14px; border-radius: 18px; background: color-mix(in srgb, var(--rosso) 17%, var(--piano)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rosso) 45%, transparent); }
+.occhio > .ico { color: var(--rosso); } .occhio p { margin: 0; line-height: 1.4; } .occhio button { min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--piano-3); color: var(--testo); font-weight: 600; }
+
+/* ci sei stato, o ci vuoi andare? */
+.bivio { display: grid; grid-template-columns: 48px 1fr; gap: 14px; align-items: center; width: 100%; text-align: left; padding: 16px; margin-top: 10px; border-radius: 20px; background: var(--piano-2); } .bivio:hover { background: var(--piano-3); }
+.bivio > .ico { width: 48px; height: 48px; padding: 11px; border-radius: 50%; background: var(--piano-3); color: var(--rame); } .bivio.si > .ico { background: var(--oro); color: #1d1405; }
+.bivio b { display: block; font-weight: 600; } .bivio small { color: var(--testo-2); font-size: .92rem; } .voce .segno.meta { color: var(--rame); }
+
+/* l'elenco dei viaggi: ordine e grandezza */
+.ordina { display: flex; gap: 10px; align-items: center; margin-top: 14px; } .ordina select { flex: 1; min-width: 0; min-height: 44px; }
+.taglie { display: flex; flex: none; border-radius: 22px; background: var(--piano-2); padding: 3px; } .taglie button { width: 42px; height: 40px; border-radius: 20px; display: grid; place-items: center; color: var(--testo-2); } .taglie [aria-pressed="true"] { background: var(--piano-3); color: var(--oro-2); }
+.anno small { font: 400 .92rem var(--testi, inherit); color: var(--testo-2); margin-left: 10px; }
+.elenco.piccoli { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; } .elenco.piccoli .viaggio { margin: 0; border-radius: 18px; display: flex; flex-direction: column; } .elenco.piccoli .copertina { height: 86px; flex: none; }
+.elenco.piccoli .righe { padding: 10px 12px 12px; flex-wrap: wrap; gap: 2px 8px; } .elenco.piccoli .testi { flex: 1 0 100%; } .elenco.piccoli h3 { font-size: .98rem; } .elenco.piccoli .piccolo-testo { font-size: .85rem; } .elenco.piccoli .righe > span[style] { font-size: 1.05rem !important; } .elenco.piccoli .facce { margin-left: auto; }
+.elenco.righe { margin-top: 4px; } .viaggio-riga .copertina { width: 52px; height: 52px; border-radius: 14px; flex: none; }
+
+/* dentro un viaggio: i numeri e il tempo che faceva */
+.numeri-viaggio { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 18px 14px; margin: 20px 0 0; } .numeri-viaggio div { display: grid; grid-template-columns: 22px 1fr; gap: 1px 10px; align-items: center; align-content: start; } .numeri-viaggio .ico { color: var(--oro); }
+.numeri-viaggio dd { grid-area: 1 / 2; margin: 0; font: 500 1.2rem/1.2 var(--titoli); } .numeri-viaggio dt { grid-area: 2 / 2; color: var(--testo-2); font-size: .88rem; line-height: 1.35; }
+.meteo { list-style: none; display: flex; gap: 4px; margin: 0 -20px; padding: 2px 20px 6px; overflow-x: auto; scrollbar-width: none; } .meteo::-webkit-scrollbar { display: none; }
+.meteo li { flex: none; width: 62px; display: grid; justify-items: center; align-content: start; gap: 4px; position: relative; padding-top: 24px; } .meteo .citta { position: absolute; top: 0; left: 8px; white-space: nowrap; font-size: .85rem; color: var(--oro-2); font-weight: 500; }
+.meteo b { font-weight: 500; font-size: .88rem; } .meteo .ico { color: var(--testo); } .meteo .max { font: 500 1.05rem var(--titoli); } .meteo .min { color: var(--testo-2); font-size: .92rem; } .meteo small { color: #8fb8d8; font-size: .8rem; }
+.solo-voce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .fonte { margin-top: 8px; } .con-icona { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; } .con-icona .ico { color: var(--oro); margin-top: 2px; }
+.riconosciuti { display: grid; grid-template-columns: 18px 1fr; gap: 9px; margin-top: 12px; color: var(--verderame); }
+
+/* gli spostamenti di un anno */
+.citta-anno { margin-top: 14px; } .citta-anno .volte { margin-left: 7px; color: var(--testo-2); font-weight: 400; } .voce small.con-mezzi { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; } .con-mezzi .ico { color: var(--testo-2); }

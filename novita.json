@@ -1,5 +1,31 @@
 [
   {
+    "v": "2.7",
+    "data": "2026-12-27",
+    "it": [
+      "Drive si aggiorna da solo: il pulsante è sparito e resta la nuvoletta, che dice se è tutto salvato. Dal browser, ogni tanto, Google può chiedere ancora un tocco.",
+      "Google aveva sbagliato mezzo? Adesso correggi ogni tratta, prima di caricare il file e anche dopo. Quelle impossibili le trovo io.",
+      "Puoi ricaricare il file degli Spostamenti quando vuoi: quello che c'è già lo riconosco e non faccio doppioni.",
+      "I tuoi spostamenti: nei Ricordi e nel racconto dell'anno ci sono tutti i passaggi da una città all'altra, anche le giornate. Per averli ricarica una volta il file di Google; da oggi l'app Android li segna da sola.",
+      "Cerchi Praga e scegli: ci sono stato, oppure ci voglio andare. Le prossime mete si vedono sulla mappa.",
+      "L'elenco dei viaggi si ordina come vuoi, con carte grandi, piccole o in lista.",
+      "Dentro ogni viaggio trovi passi, dislivello, la tappa più alta e che tempo faceva, giorno per giorno.",
+      "App Android: i permessi te li chiedo tutti insieme. Se ne manca uno, un triangolo rosso su Altro ti dice cosa non posso fare.",
+      "Widget: la scarpetta per i passi e una montagna per i metri saliti oggi, se un'app della salute li registra."
+    ],
+    "en": [
+      "Drive updates by itself: the button is gone and the little cloud stays, telling you whether everything is saved. In the browser Google may still ask for a tap now and then.",
+      "Did Google get the transport wrong? Now you can fix every leg, before loading the file and afterwards too. I find the impossible ones for you.",
+      "You can load your Timeline file again whenever you like: I recognise what is already there and make no duplicates.",
+      "Your journeys: Memories and the story of the year now show every move from one city to the next, day trips included. To get them, load the Google file once more; from today the Android app records them by itself.",
+      "Search for Prague and choose: I've been there, or I want to go. Future destinations show on the map.",
+      "Sort your list of trips as you like, with large cards, small cards or a plain list.",
+      "Inside every trip you'll find steps, climb, the highest stop and the weather, day by day.",
+      "Android app: I ask for all permissions at once. If one is missing, a red triangle on More tells you what I can't do.",
+      "Widget: a shoe for your steps and a mountain for the metres climbed today, if a health app records them."
+    ]
+  },
+  {
     "v": "2.6",
     "data": "2026-12-26",
     "it": [

@@ -9,7 +9,7 @@ import { apriDati, dati, cfg, mettiCfg, statistiche, visto, haDati } from './dat
 import { METALLI, css } from './metalli.js';
 import { avviaVista, ilGlobo, mappa, mondoS, centra, margini, entraPaese, rinfrescaVista, casa, zoom, toccata } from './vista.js';
 import { apriVedute, avviaVedute, scelta } from './vedute.js';
-import { apriPaese, apriRegione, schedaPosto, apriCerca, apriLegenda, dopoPaese } from './schede.js';
+import { apriPaese, apriRegione, schedaPosto, apriMeta, apriCerca, apriLegenda, dopoPaese } from './schede.js';
 import { apriGrattata } from './grattata.js';
 import { apriViaggi, prossimoViaggio, tra, nomeTra, apriViaggio, viaggioRicevuto, mappaRicevuta, viaggioInCorso, toccoConfronto } from './viaggi.js';
 import { apriRicordi, controllaTraguardi, unAnnoFa, anniConDati } from './ricordi.js';
@@ -23,7 +23,8 @@ import { avviaApp } from './app-android.js';
 import { app, aspettaApp, controllaDiario, daConfermare, apriConferma } from './diario.js';
 import { leggiPassi, quanti, haPassi } from './passi.js';
 import { apriGiornata, siVede, passiOggi } from './giornata.js';
-import { apriPosizione, proponiPosizione } from './posizione.js';
+import { apriPosizione, proponiPermessi, proponiCasa, guardaPermessi, occhi } from './posizione.js';
+import { proponiRevisione, mezziDaVedere } from './tratte.js';
 
 const CORNICE = location.hash === '#cornice';
 applicaSfondo(sfondoScelto());
@@ -39,11 +40,14 @@ function comandi() {
     h('button#centra.tondo', { type: 'button', 'aria-label': 'I miei viaggi', onclick: centra }, icona('casa')),
     h('button#passi-qui', { type: 'button', hidden: true, onclick: apriGiornata })]);
 }
+const nuvolaDi = () => ({ ok: 'nuvola_ok', attesa: 'nuvola_su', offline: 'nuvola_no', accesso: 'nuvola_no', errore: 'nuvola_no' })[stato.s] || 'nuvola_no';
 function mostraConto() {
   const b = $('conto'), iniziale = ((cfg && cfg.nome) || dati.nome || '').trim();
   b.dataset.stato = stato.s; b.title = dico(stato.t); b.setAttribute('aria-label', dico('Salvataggio: ') + dico(stato.t));
-  b.replaceChildren(cfg && cfg.foto ? h('img', { src: cfg.foto, alt: '', referrerPolicy: 'no-referrer' }) : iniziale ? [...iniziale][0].toUpperCase() : icona(collegato() ? 'nuvola' : 'persona'));
+  b.replaceChildren(cfg && cfg.foto ? h('img', { src: cfg.foto, alt: '', referrerPolicy: 'no-referrer' }) : iniziale ? [...iniziale][0].toUpperCase() : icona('persona'), h('i.nuvoletta', icona(nuvolaDi(), 14)));
 }
+// il triangolo rosso su «Altro»: c'è qualcosa che l'app non può fare, o dei mezzi da ricontrollare
+const occhio = () => { const b = $('b-altro'), si = occhi().length > 0 || !!mezziDaVedere(); b.toggleAttribute('data-occhio', si); if (si) b.setAttribute('aria-label', dico('Altro, c\'è qualcosa da sistemare')); else b.removeAttribute('aria-label'); };
 const leggenda = (fn) => import('./retro.js').then(fn).catch(() => avviso('Non riesco a caricare questa parte: controlla la connessione'));
 // la carta antica ha la legenda sul retro
 const perStile = () => { const p = scelta().stile === 'antica'; $('retro').hidden = !p; $('legenda').hidden = p; };
@@ -52,7 +56,7 @@ function pillole() {
   const s = statistiche(), l = [], pr = prossimoViaggio(), corso = viaggioInCorso(), ieri = unAnnoFa();
   if (versionePronta()) l.push(h('button.pillola.calda', { type: 'button', onclick: apriNovita }, icona('aggiorna', 18), 'Aggiornamento pronto'));
   if (daConfermare().length) l.push(h('button.pillola.calda', { type: 'button', onclick: apriConferma }, icona('percorso', 18), tx`Bentornato: aggiungo ${daConfermare()[0].nome}?`));
-  if (siVede()) l.push(h('button.pillola', { type: 'button', onclick: apriGiornata }, icona('piedi', 18), passiOggi() ? h('span', h('b', quanti(passiOggi())), dico(' passi oggi')) : 'Oggi'));
+  if (siVede()) l.push(h('button.pillola', { type: 'button', onclick: apriGiornata }, icona('scarpa', 18), passiOggi() ? h('span', h('b', quanti(passiOggi())), dico(' passi oggi')) : 'Oggi'));
   const quiCasa = LINGUA === 'en' ? daAlpha2((navigator.language || '').split('-')[1]) || '826' : '380';
   if (!s.paesi) l.push(h('button.pillola.calda', { type: 'button', onclick: () => apriGrattata({ k: quiCasa }, { dopo: dopoPaese }) }, LINGUA === 'en' ? `Start at home: ${info(quiCasa).n}` : 'Inizia da casa: gratta l\'Italia'));
   if (corso) l.push(h('button.pillola.calda', { type: 'button', onclick: () => apriViaggio(corso.id) }, icona('viaggi', 18), corso.nome));
@@ -61,11 +65,11 @@ function pillole() {
   if (s.paesi) l.push(h('button.pillola', { type: 'button', onclick: apriRicordi }, h('span', h('b', plurale(s.paesi, 'paese', 'paesi')), tx` su ${mondoS ? mondoS.paesi.size : 240}`)));
   $('pillole').replaceChildren(...l);
   // i passi restano sempre in vista, piccoli, nell'angolo in basso a destra
-  const p = $('passi-qui'), n = quanti(passiOggi()); p.hidden = !haPassi(); p.setAttribute('aria-label', n + dico(' passi oggi')); p.replaceChildren(icona('piedi', 14), n);
+  const p = $('passi-qui'), n = quanti(passiOggi()); p.hidden = !haPassi(); p.setAttribute('aria-label', n + dico(' passi oggi')); p.replaceChildren(icona('scarpa', 15), n);
 }
 // La prima schermata: si entra subito con Google, oppure si prova sapendo che non si salva niente
 function benvenuto() {
-  const dopo = () => { if ('geolocation' in navigator && (!haDati() || app())) setTimeout(() => apriPosizione({ primo: true }), 350); }; // chi ha già i suoi viaggi va dritto alla mappa
+  const dopo = () => setTimeout(async () => { if (app()) await guardaPermessi(); if (app() ? proponiPermessi(casaPrima) : false) return; casaPrima(); }, 350), casaPrima = () => { if ('geolocation' in navigator && !dati.zona && (!haDati() || app())) setTimeout(() => apriPosizione({ primo: true }), 350); }; // chi ha già i suoi viaggi va dritto alla mappa
   apriFoglio({ nome: 'benvenuto', titolo: 'Il tuo mondo, da grattare', vivo: false, alChiudere: () => { if (!cfg) mettiCfg({ modo: 'locale' }); }, corpo: (c, f) => metti(c, [
     h('p.testo', 'Il mondo è coperto d\'oro. Gratta i paesi che hai visitato, segna i posti e con chi c\'eri: ogni ritorno rende il metallo più prezioso.'),
     configurato() ? h('section.scelta', bottoneGoogle(() => { chiudiFoglio(f); dopo(); }), h('p.piccolo-testo', 'I viaggi si salvano nel tuo Google Drive e li ritrovi su ogni telefono e computer. L\'app vede solo i file che crea lei.', ' ', h('a', { href: 'privacy.html' }, 'Privacy'))) : null,
@@ -108,19 +112,19 @@ async function avvia() {
   comandi(); mostraConto();
   avviaVista({
     paese: async (k) => { if (!visto(k)) { apriGrattata({ k }, { dopo: dopoPaese }); return; } if (!await entraPaese(k)) apriPaese(k); },
-    regione: apriRegione, posto: (p) => schedaPosto(p.id), scheda: apriPaese, confronto: toccoConfronto, leggenda: (q) => leggenda((m) => m.apriLeggenda(q)),
+    regione: apriRegione, posto: (p) => (dati.mete.includes(p) || dati.mete.some((q) => q.id === p.id) ? apriMeta(p.id) : schedaPosto(p.id)), scheda: apriPaese, confronto: toccoConfronto, leggenda: (q) => leggenda((m) => m.apriLeggenda(q)),
   });
   pillole(); perStile();
   await Promise.race([avviaVedute(), new Promise((ok) => setTimeout(ok, 5000))]);
   $('avvio').classList.add('via'); setTimeout(() => $('avvio').remove(), 500);
   if (document.fonts) document.fonts.load('600 11px Onest').then(() => { scordaLarghezze(); mondoS.vers = -1; mappa.rinfresca(); }).catch(() => {});
   let primo = true;
-  ascolta('dati', () => { rinfrescaVista(); pillole(); mostraConto(); const f = foglioAperto(); if (f && f.vivo !== false) f.ridisegna(); controllaTraguardi(primo); primo = false; });
+  ascolta('dati', () => { rinfrescaVista(); pillole(); occhio(); mostraConto(); const f = foglioAperto(); if (f && f.vivo !== false) f.ridisegna(); controllaTraguardi(primo); primo = false; });
   ascolta('veduta', perStile);
   ascolta('da-salvare', daSalvare);
   ascolta('stato', () => { mostraConto(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
   ascolta('versione', (p) => { pillole(); $('b-altro').toggleAttribute('data-nuova', !!p); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
-  ascolta('diario', pillole);
+  ascolta('diario', pillole); ascolta('permessi', () => { occhio(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); }); occhio();
   ascolta('sincronizzato', () => { mandaFoto(); if (!toccata() && !foglioAperto()) casa(); });
   ascolta('memoria-piena', () => avviso('Il dispositivo non ha più spazio per i dati del sito: libera memoria o collega Google.', { ms: 8000 }));
   alCambioFogli((f) => { margini(); const n = f ? f.nome : ''; for (const id of ['mappa', 'viaggi', 'ricordi', 'altro']) $('b-' + id).setAttribute('aria-current', String((n || 'mappa') === id)); });
@@ -135,10 +139,13 @@ async function avvia() {
   if (leggiLS('gev.posizione', false) && !link) setTimeout(() => import('./cronologia.js').then((m) => m.controllaPosizione()).catch(() => {}), 2500);
   avviaAggiornamenti(); avviaApp();
   // nell'app Android: i viaggi trovati dal telefono e i passi, a ogni apertura e quando si torna sull'app
-  aspettaApp().then((a) => {
+  aspettaApp().then(async (a) => {
+    // una cosa per volta: prima i permessi che mancano, poi la città di casa, poi i mezzi da ricontrollare
+    const inFila = [proponiPermessi, proponiCasa, proponiRevisione], prossima = () => { while (inFila.length && !foglioAperto()) if (inFila.shift()(() => setTimeout(prossima, 600))) return; };
+    if (a) await guardaPermessi(); if (!link && cfg && haDati()) setTimeout(prossima, 2200);
     if (!a) return; let ultimo = 0;
-    const guarda = () => { if (document.visibilityState !== 'visible' || Date.now() - ultimo < 6e4) return; ultimo = Date.now(); leggiPassi(a).catch(() => {}).then(pillole).then(controllaDiario).catch(() => {}); };
-    guarda(); document.addEventListener('visibilitychange', guarda); if (!link && cfg && haDati()) setTimeout(proponiPosizione, 2500);
+    const guarda = () => { if (document.visibilityState !== 'visible' || Date.now() - ultimo < 6e4) return; ultimo = Date.now(); guardaPermessi(); leggiPassi(a).catch(() => {}).then(pillole).then(controllaDiario).catch(() => {}); };
+    guarda(); document.addEventListener('visibilitychange', guarda);
   });
 }
 avvia();

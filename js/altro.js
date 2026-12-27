@@ -1,16 +1,17 @@
 // Altro: account, poster, video, preferenze, dati.
-import { tx, LINGUA, cambiaLingua } from './lingua.js';
+import { tx, LOC, LINGUA, cambiaLingua } from './lingua.js';
 import { scarica, oggi, plurale, dataLunga, leggiLS, scriviLS } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiTutti, avviso, conferma } from './fogli.js';
 import { icona } from './icone.js';
 import { dati, cfg, coda, cambia, cambiaAnnullabile, normalizza, azzera, mettiCfg, haDati } from './dati.js';
 import { info, chiaviPaesi } from './geo.js';
-import { configurato, collegato, stato, entra, esci, sincronizzaConTocco, sincronizza, caricaGoogle } from './drive.js';
+import { configurato, collegato, stato, entra, esci, sincronizzaConTocco, sincronizza, caricaGoogle, quandoSalvato } from './drive.js';
 import { preferenze, mettiPreferenza, vibra } from './grattata.js';
 import { svuotaFoto, mandaFoto } from './foto.js';
 import { mandaMappa } from './viaggi.js';
 import { cercaAggiornamenti, apriNovita, versionePronta, versioneMia } from './aggiornamenti.js';
-import { apriPosizione, scegliCasa, casaDetta } from './posizione.js';
+import { apriPosizione, scegliCasa, casaDetta, occhi, rimedia } from './posizione.js';
+import { mezziDaVedere, apriRevisione } from './tratte.js';
 import { app } from './diario.js';
 import { suAndroid, apriApp, cercaApp } from './app-android.js';
 
@@ -33,7 +34,15 @@ function sezioneAccount(f) {
   if (!collegato()) return h('section.sezione', { style: 'margin-top:0' }, h('p.testo', cfg && cfg.daGithub ? 'I viaggi che stavano su GitHub sono su questo dispositivo. Entra con Google per tenerli nel tuo Drive.' : 'I viaggi sono solo su questo dispositivo. Entra con Google per ritrovarli ovunque: vanno in una cartella del tuo Drive e l\'app non vede nient\'altro.'),
     configurato() ? bottoneGoogle(() => f.ridisegna()) : h('p.piccolo-testo', 'L\'accesso con Google non è ancora attivo su questo sito.'));
   return h('section.sezione', { style: 'margin-top:0' }, h('div.voce', { style: 'padding:0' }, cfg.foto ? h('img', { src: cfg.foto, alt: '', width: 48, height: 48, referrerPolicy: 'no-referrer', style: 'border-radius:50%' }) : h('span.segno', icona('persona')), h('span.testi', h('b', cfg.nome || 'Il tuo account'), h('small', cfg.email || ''))),
-    h('p.piccolo-testo', { style: 'margin-top:8px', role: 'status' }, stato.t), h('div.righe-bottoni', bottone(stato.s === 'accesso' ? '.primario' : '.secondario', 'nuvola', coda.length ? 'Salva su Drive' : 'Aggiorna da Drive', async () => { if (await sincronizzaConTocco()) { avviso('Tutto salvato nel tuo Drive'); mandaFoto(); } })));
+    h('p.stato-drive', { role: 'status', 'data-stato': stato.s }, icona(stato.s === 'ok' ? 'nuvola_ok' : stato.s === 'attesa' ? 'nuvola_su' : 'nuvola_no', 22), h('span', stato.t, stato.s === 'ok' && quandoSalvato() ? tx`, alle ${new Date(quandoSalvato()).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' })}. Si aggiorna da solo.` : null)),
+    // il pulsante c'è solo se Google vuole la persona, o se qualcosa è andato storto
+    !['accesso', 'errore'].includes(stato.s) ? null : h('div.righe-bottoni', bottone('.primario', 'nuvola', stato.s === 'accesso' ? 'Ricollega Drive' : 'Riprova', async () => { if (await sincronizzaConTocco()) { avviso('Tutto salvato nel tuo Drive'); mandaFoto(); } })));
+}
+// Quello che l'app non può fare, o che è da ricontrollare: sta in cima finché non si sistema
+function sezioneOcchio() {
+  const m = mezziDaVedere(), l = occhi().map((p) => [p.occhio, 'Attiva', () => rimedia(p)]);
+  if (m) l.push([m.n ? (m.n === 1 ? 'Occhio: una tratta dei tuoi viaggi ha un mezzo impossibile.' : tx`Occhio: ${m.n} tratte dei tuoi viaggi hanno un mezzo impossibile.`) : 'Occhio: nei viaggi caricati da Google qualche mezzo può essere sbagliato. Adesso puoi correggerlo.', 'Controlla', () => apriRevisione()]);
+  return l.length ? h('section.occhi', { 'aria-label': 'Da sistemare' }, l.map(([t, b, fai]) => h('div.occhio', { role: 'alert' }, icona('avviso', 24), h('p', t), h('button', { type: 'button', onclick: fai }, b)))) : null;
 }
 // Che versione ho, ce n'è una nuova, cosa è cambiato
 function sezioneVersione(riga) {
@@ -61,7 +70,7 @@ export function apriAltro() {
       if (haDati() && !await conferma({ titolo: 'Ripristinare la copia?', testo: tx`La copia contiene ${cosa} e prende il posto di quello che c'è adesso.`, si: 'Ripristina', pericolo: true })) return;
       const an = cambiaAnnullabile({ t: 'tutto', dati: d }); avviso(tx`Ripristinati ${cosa}`, { azione: 'Annulla', fai: an });
     } });
-    metti(c, [sezioneAccount(f), sezioneVersione(riga),
+    metti(c, [sezioneOcchio(), sezioneAccount(f), sezioneVersione(riga),
       suAndroid() ? h('section.sezione', h('h3', 'Sul telefono'), h('div.lista', riga('mondo', 'Metti il mappamondo sulla Home', 'Un widget che gira da solo, con i tuoi paesi', apriApp))) : null,
       h('section.sezione', h('h3', 'Da stampare e condividere'), h('div.lista', riga('quadro', 'Poster', 'Stampa, quadro o cornice Frameo', () => carica('./poster.js', (m) => m.apriPoster())), riga('video', 'Video della mappa', 'Il giro dei tuoi viaggi, per la cornice', () => carica('./video.js', (m) => m.apriVideoGiro())), riga('condividi', 'Manda la mia mappa', 'Per confrontarla con quella di un amico', mandaMappa), riga('mondo', 'Modalità cornice', 'La mappa gira da sola a tutto schermo', () => { location.hash = 'cornice'; location.reload(); }))),
       h('section.sezione', h('h3', 'Dove sei e dove vivi'), h('div.lista', riga('casa', 'La tua città', casaDetta(), () => scegliCasa(() => {})), riga('qui', app() ? 'Posizione, spostamenti e passi' : 'La posizione', app() ? 'Viaggi segnati da soli e contapassi' : 'Per proporti i posti nuovi', () => apriPosizione()))),
@@ -75,6 +84,6 @@ export function apriAltro() {
           esci(); await svuotaFoto(); azzera(); chiudiTutti(); mettiCfg({ modo: 'locale' });
         }) : null),
       h('p.piccolo-testo', { style: 'margin-top:26px' }, h('a', { href: 'privacy.html' }, 'Privacy: dove finiscono i tuoi dati')),
-      h('p.piccolo-testo', { style: 'margin-top:10px' }, 'Confini, fiumi e strade: Natural Earth. Ricerca dei posti: OpenStreetMap e GeoNames. Bandiere: Twemoji. Foto della Terra e rilievi: NASA. Carattere della carta antica: IM Fell English, di Igino Marini.')]);
+      h('p.piccolo-testo', { style: 'margin-top:10px' }, 'Confini, fiumi e strade: Natural Earth. Ricerca dei posti: OpenStreetMap e GeoNames. Meteo e quote: Open-Meteo e Copernicus (CC BY 4.0). Bandiere: Twemoji. Foto della Terra e rilievi: NASA. Carattere della carta antica: IM Fell English, di Igino Marini.')]);
   } });
 }

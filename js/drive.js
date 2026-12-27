@@ -3,7 +3,8 @@
 import { dico, tx } from './lingua.js';
 import { leggiLS, scriviLS, avvisa, pausa } from './base.js';
 import { cfg, mettiCfg, base, coda, dati, conCoda, normalizza, nuovaBase, vuoto, haDati, cambia } from './dati.js';
-import { GOOGLE_CLIENT_ID, SERVIZIO_RINNOVO } from './config.js';
+import * as C from './config.js';
+const { GOOGLE_CLIENT_ID, SERVIZIO_RINNOVO } = C, RITORNO_GOOGLE = C.RITORNO_GOOGLE || '';
 
 const PERMESSO = 'https://www.googleapis.com/auth/drive.file';
 const API = 'https://www.googleapis.com/drive/v3', CARICA = 'https://www.googleapis.com/upload/drive/v3';
@@ -17,7 +18,7 @@ class Errore extends Error { constructor(codice, testo) { super(testo || codice)
 // ---------- Permesso ----------
 let permesso = null; // { t, scade }
 const valido = () => { if (!permesso) permesso = leggiLS(LT, null); return permesso && permesso.scade > Date.now() + 60000 ? permesso.t : ''; };
-function tieni(t, secondi) { permesso = { t, scade: Date.now() + (secondi || 3600) * 1000 }; scriviLS(LT, permesso); return t; }
+function tieni(t, secondi) { rinnovoNo = 0; permesso = { t, scade: Date.now() + (secondi || 3600) * 1000 }; scriviLS(LT, permesso); return t; }
 let libreria = null;
 export function caricaGoogle() {
   if (!libreria) libreria = new Promise((ok, ko) => {
@@ -55,11 +56,52 @@ async function servizio(corpo) {
   if (!r.ok) throw new Errore('rete');
   return r.json();
 }
+// Il permesso dura un'ora. Finché la persona è collegata a Google si rinnova da solo, senza toccare niente:
+// nell'app Android lo dà il telefono, nel browser Google risponde dentro un riquadro nascosto.
+let rinnovo = null, rinnovoNo = 0;
+const nellApp = () => /; wv\)/.test(navigator.userAgent) || !!window.__gevPonte;
+function rinnovaDaSolo() {
+  if (rinnovo) return rinnovo;
+  if (!navigator.onLine) return Promise.reject(new Errore('rete'));
+  if (Date.now() - rinnovoNo < 120000) return Promise.reject(new Errore('accesso')); // appena rifiutato: non insisto
+  rinnovo = (nellApp() ? dalTelefono() : RITORNO_GOOGLE ? dalRiquadro() : Promise.reject(new Errore('accesso')))
+    .then((r) => tieni(r.t, r.secondi)).catch((e) => { rinnovoNo = Date.now(); throw e; }).finally(() => { rinnovo = null; });
+  return rinnovo;
+}
+async function dalTelefono() {
+  for (let i = 0; i < 40 && !window.__gevApp; i++) await pausa(150); // il ponte arriva poco dopo la pagina
+  const a = window.__gevApp; if (!a || !a.permesso) throw new Errore('accesso');
+  try { return await a.permesso(cfg.email || ''); } catch (e) { throw new Errore('accesso'); }
+}
+const ritorno = () => new URL(RITORNO_GOOGLE, document.baseURI).href;
+const richiestaGoogle = (segno) => 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, redirect_uri: ritorno(), response_type: 'token', scope: PERMESSO, prompt: 'none', state: segno, ...(cfg.email ? { login_hint: cfg.email } : {}) });
+const aCaso = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+function dalRiquadro() {
+  return new Promise((ok, ko) => {
+    const segno = aCaso(), f = document.createElement('iframe'); let t = 0;
+    const fine = (fn, x) => { clearTimeout(t); removeEventListener('message', arriva); f.remove(); fn(x); };
+    const arriva = (e) => {
+      if (e.origin !== location.origin || e.source !== f.contentWindow || !e.data || e.data.gev !== 'accesso') return;
+      const q = new URLSearchParams(String(e.data.h)); if (q.get('state') !== segno) return;
+      if (q.get('access_token') && (q.get('scope') || '').split(' ').includes(PERMESSO)) fine(ok, { t: q.get('access_token'), secondi: +q.get('expires_in') }); else fine(ko, new Errore('accesso'));
+    };
+    addEventListener('message', arriva); t = setTimeout(() => fine(ko, new Errore('accesso')), 7000);
+    f.hidden = true; f.title = 'Google'; f.src = richiestaGoogle(segno); document.body.append(f);
+  });
+}
+// Dove il browser non lascia rispondere Google nel riquadro (Safari, Firefox): all'apertura si passa un attimo da Google e si torna.
+let toccato = false;
+function girodaGoogle() {
+  const intera = !matchMedia('(display-mode: standalone)').matches && !navigator.standalone && window.top === window;
+  if (!RITORNO_GOOGLE || nellApp() || !intera || toccato || stato.s !== 'accesso' || document.visibilityState !== 'visible' || document.body.classList.contains('con-foglio') || leggiLS('gev.giro-no', false) || Date.now() - leggiLS('gev.giro', 0) < 20 * 60000) return;
+  const segno = aCaso(); scriviLS('gev.giro', Date.now()); try { sessionStorage.setItem('gev.giro', JSON.stringify({ segno, dove: location.search + location.hash })); } catch (e) { return; }
+  location.replace(richiestaGoogle(segno));
+}
 async function permessoSilenzioso() {
   const t = valido();
   if (t) return t;
   const r = SERVIZIO_RINNOVO && leggiLS('gev.rinnovo', null);
-  if (!r) throw new Errore('accesso');
+  if (!r) return rinnovaDaSolo();
   const s = await servizio({ azione: 'rinnova', rinnovo: r });
   return tieni(s.permesso, s.durata);
 }
@@ -139,7 +181,7 @@ const diversi = (a, b) => JSON.stringify({ ...a, aggiornato: 0 }) !== JSON.strin
 const spiega = (e) => {
   const n = coda.length, attesa = n ? (n === 1 ? ' Una modifica in attesa.' : tx` ${n} modifiche in attesa.`) : '';
   if (e.codice === 'accesso') caricaGoogle().catch(() => {}); // servirà al prossimo tocco
-  if (e.codice === 'accesso') metti('accesso', n ? dico('Da salvare su Drive.') + attesa : 'Tocca per aggiornare da Drive.');
+  if (e.codice === 'accesso') metti('accesso', n ? dico('Da salvare su Drive.') + attesa : 'Google chiede di nuovo il tuo ok: tocca per ricollegare Drive.');
   else if (e.codice === 'rete') metti('offline', dico('Senza rete.') + (attesa || dico(' Uso i dati di questo dispositivo.')));
   else if (e.codice === 'pieno') metti('errore', dico('Il tuo Drive è pieno: libera spazio per salvare.') + attesa);
   else metti('errore', (e.message || dico('Qualcosa non ha funzionato.')) + attesa);
@@ -184,15 +226,16 @@ export function daSalvare() {
 // Da chiamare durante un tocco: se il permesso è scaduto apre la finestra di Google, poi salva.
 export async function sincronizzaConTocco() {
   if (!collegato()) return entra();
-  try { await permessoSilenzioso(); }
+  try { if (valido()) { /* c'è già */ } else if (SERVIZIO_RINNOVO && leggiLS('gev.rinnovo', null)) await permessoSilenzioso(); else throw new Errore('accesso'); } // qui non si aspetta: la finestra si apre solo durante il tocco
   catch (e) { if (e.codice === 'accesso') { try { await chiediPermesso(false); } catch (e2) { spiega(e2.codice === 'annullato' ? new Errore('accesso') : e2); return false; } } else { spiega(e); return false; } }
   return sincronizza();
 }
+export const quandoSalvato = () => ultima;
 export const serveTocco = () => collegato() && !valido() && !(SERVIZIO_RINNOVO && leggiLS('gev.rinnovo', null));
 
 export async function entra() {
   if (!configurato()) throw new Errore('config', 'L\'accesso con Google non è ancora attivo su questo sito.');
-  await chiediPermesso(true);
+  await chiediPermesso(true); scriviLS('gev.giro-no', null);
   const u = (await drive(`${API}/about?fields=user(displayName,emailAddress,photoLink,permissionId)`).then(j)).user || {};
   const locali = haDati() || dati.nome ? dati : null;
   ids = {}; tieniIds();
@@ -208,7 +251,7 @@ export async function entra() {
 export async function esci() {
   const t = valido();
   if (t && window.google && google.accounts) { try { google.accounts.oauth2.revoke(t); } catch (e) { /* resta da myaccount.google.com */ } }
-  clearTimeout(timer); recenti = []; permesso = null; ids = {}; [LT, LD, 'gev.rinnovo'].forEach((k) => scriviLS(k, null));
+  clearTimeout(timer); recenti = []; permesso = null; ids = {}; [LT, LD, 'gev.rinnovo', 'gev.giro', 'gev.giro-no'].forEach((k) => scriviLS(k, null));
   metti('locale', 'Solo su questo dispositivo');
 }
 
@@ -222,7 +265,10 @@ export const cestinaFoto = (id) => drive(`${API}/files/${id}`, { method: 'PATCH'
 
 // ---------- Avvio ----------
 export function avviaDrive() {
-  if (collegato()) sincronizza(); else metti('locale', 'Solo su questo dispositivo');
+  if (collegato()) sincronizza().then((ok) => { if (!ok) girodaGoogle(); }); else metti('locale', 'Solo su questo dispositivo');
+  addEventListener('pointerdown', () => { toccato = true; }, { once: true, capture: true });
+  // con l'app aperta si guarda ogni tre minuti se da un altro dispositivo è arrivato qualcosa; uscendo si salva subito
+  setInterval(() => { if (collegato() && document.visibilityState === 'visible' && navigator.onLine && Date.now() - ultima > 180000 && stato.s !== 'accesso') sincronizza(); }, 30000);
   window.addEventListener('online', () => { if (collegato()) sincronizza(); });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && collegato() && Date.now() - ultima > 60000) sincronizza(); });
+  document.addEventListener('visibilitychange', () => { if (collegato() && (document.visibilityState === 'visible' ? Date.now() - ultima > 60000 : coda.length && !inCorso)) sincronizza(); });
 }

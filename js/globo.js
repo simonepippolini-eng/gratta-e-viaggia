@@ -2,7 +2,7 @@
 // La sfera la calcola la scheda grafica pixel per pixel; scritte, spilli e percorsi stanno sopra, su una tela normale.
 import { limita, movimentoRidotto } from './base.js';
 import { piana, RAGGIO, Tracciati, livelloDettaglio } from './motore.js';
-import { ScenaMondo, TEMI } from './scene.js';
+import { ScenaMondo, TEMI, segnoMeta } from './scene.js';
 import { DET, elencoScritte, scegliScritte, scrivi, caricaDettagli } from './dettagli.js';
 import { finta, disegnaScena } from './tela.js';
 import { mondo, paeseDi, corpoPaese, distanzaKm } from './geo.js';
@@ -247,6 +247,7 @@ export class Globo {
       l.forEach((s) => { x.beginPath(); x.arc(s[0], s[1] + 0.6, 6.2 * r, 0, 7); x.fillStyle = 'rgba(6,7,10,.45)'; x.fill(); }); x.lineWidth = 2; x.strokeStyle = '#0b0c0f'; x.fillStyle = '#ffd76f'; l.forEach((s) => { x.beginPath(); x.arc(s[0], s[1], 4.2 * r, 0, 7); x.fill(); x.stroke(); });
       }
     }
+    if (!this.confronto) dati.mete.forEach((p) => { const s = this.punto(p.lon, p.lat, 0, q); if (s[2]) { segnoMeta(x, s[0], s[1], Math.min(1, 0.78 + v.k * 0.04), st && st.meta); this.spilli.push({ p, x: s[0], y: s[1] }); } });
     // meridiano d'ottone, da solo o con il supporto in legno: immagini calcolate intorno a una sfera di raggio noto. Sta davanti a tutto
     if (L.anello && v.k < this.minK * 3) { const su = this.conSupporto(), i = this.arredo(su ? 'supporto' : 'anello'), g = su ? [1.2, 1.3, 1.72] : [1.22, 1.36, 1.22]; if (i) { x.globalAlpha = limita(2 - (v.k / this.minK - 1) / (su ? 1 : 0.7), 0, 1); x.drawImage(i, q.cx - g[0] * R, q.cy - g[1] * R, 2 * g[0] * R, (g[1] + g[2]) * R); x.globalAlpha = 1; } }
     return vivo;

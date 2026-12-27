@@ -173,6 +173,11 @@ class Scena {
     x.lineWidth = 2; x.strokeStyle = '#0b0c0f'; x.fillStyle = '#ffd76f';
     this.spilli.forEach(({ x: X, y: Y }) => { x.beginPath(); x.arc(X, Y, 4.2 * r, 0, 7); x.fill(); x.stroke(); });
   }
+  // le città dove si vuole andare: un cerchio vuoto, di rame
+  disegnaMete(x, m, mete) {
+    if (!this.conMete || !mete.length) return; const k = m.v0.k, { x: ox, y: oy } = m.v0, r = Math.min(1, 0.72 + k * 0.04); m.aPixelTela(x);
+    mete.forEach((p) => { const q = this.proj.p(p.lon, p.lat), X = q[0] * k + ox, Y = q[1] * k + oy; segnoMeta(x, X, Y, r, this.stile && this.stile.meta); this.spilli.push({ p, x: X, y: Y, u: q }); });
+  }
   // spillo sotto il dito (in pixel)
   spilloA([px, py], m, raggio) {
     let best = null, d = raggio;
@@ -257,6 +262,7 @@ function confiniPerZona(topo, tr, indici) {
   return [...m.values()].map((linee) => ({ linee, r: tr.riquadro(linee.flat()) }));
 }
 
+export function segnoMeta(x, X, Y, r, colori) { const [c, alone] = colori || ['#ec9a72', 'rgba(8,9,12,.8)']; x.beginPath(); x.arc(X, Y, 5 * r, 0, 7); x.lineWidth = 5 * r; x.strokeStyle = alone; x.stroke(); x.lineWidth = 2.4 * r; x.strokeStyle = c; x.stroke(); x.beginPath(); x.arc(X, Y, 1.3 * r, 0, 7); x.fillStyle = c; x.fill(); }
 export class ScenaMondo extends Scena {
   constructor(proj = naturalEarth) {
     super(proj);
@@ -294,7 +300,7 @@ export class ScenaMondo extends Scena {
       const C = this.modello(x, m, veloce);
       this.stile.disegna(x, C); m.aUnitaTela(x);
       if (this.muta) return;
-      this.scosta(dati.posti, C.k); this.disegnaScritte(x, m); this.disegnaPosti(x, m, dati.posti);
+      this.scosta(dati.posti, C.k); this.disegnaScritte(x, m); this.disegnaPosti(x, m, dati.posti); this.disegnaMete(x, m, dati.mete);
       return;
     }
     const k = m.v0.k, p = k * PG, px = 1 / k, L = Math.max(0, livelloDettaglio(k) - (veloce ? 1 : 0)), v = m.riquadroVista(), kq = passoZoom(k), tm = this.tema || TEMI.nero;
@@ -330,9 +336,9 @@ export class ScenaMondo extends Scena {
     // desideri: contorno di rame
     dati.desideri.forEach((c) => { const q = this.paesi.get(c); if (!q || visto(c) || !siToccano(q.r, v)) return; const s = this.tr.contorno(q, L); x.lineWidth = 3 * px; x.strokeStyle = 'rgba(20,10,4,.6)'; x.stroke(s); x.lineWidth = 1.7 * px; x.strokeStyle = '#ff9c6b'; x.setLineDash([5 * px, 3.5 * px]); x.stroke(s); x.setLineDash([]); });
     if (!this.senzaBordo) { x.lineWidth = px; x.strokeStyle = 'rgba(224,193,126,.35)'; x.stroke(contornoSfera()); }
-    if (this.muta) { if (!this.tacciPosti) this.disegnaPosti(x, m, dati.posti); return; }
+    if (this.muta) { if (!this.tacciPosti) { this.disegnaPosti(x, m, dati.posti); this.disegnaMete(x, m, dati.mete); } return; }
     this.scosta(dati.posti, k); this.disegnaScritte(x, m);
-    this.disegnaPosti(x, m, dati.posti);
+    this.disegnaPosti(x, m, dati.posti); this.disegnaMete(x, m, dati.mete);
   }
   // tu, l'altra persona, tutti e due
   disegnaConfronto(x, m, v, px, L) {
@@ -392,7 +398,7 @@ export class ScenaPaese extends Scena {
     if (this.stile) {
       const C = this.modello(x, m, veloce), posti = dati.posti.filter((q) => q.paese === this.paese);
       this.stile.disegna(x, C); m.aUnitaTela(x);
-      this.scosta(posti, C.k); this.disegnaScritte(x, m); this.disegnaPosti(x, m, posti);
+      this.scosta(posti, C.k); this.disegnaScritte(x, m); this.disegnaPosti(x, m, posti); this.disegnaMete(x, m, dati.mete.filter((q) => q.paese === this.paese));
       return;
     }
     const k = m.v0.k, p = k * PG, px = 1 / k, L = Math.max(0, livelloDettaglio(k) - (veloce ? 1 : 0)), v = m.riquadroVista(), kq = passoZoom(k);
@@ -414,7 +420,7 @@ export class ScenaPaese extends Scena {
     x.lineWidth = 1.8 * px; x.strokeStyle = 'rgba(255,236,190,.9)'; x.stroke(this.tr.contorno(this.bordo, L));
     const posti = dati.posti.filter((q) => q.paese === this.paese);
     this.scosta(posti, k); this.disegnaScritte(x, m);
-    this.disegnaPosti(x, m, posti);
+    this.disegnaPosti(x, m, posti); this.disegnaMete(x, m, dati.mete.filter((q) => q.paese === this.paese));
   }
   // cosa c'è sotto il dito: una regione, oppure un paese vicino
   sotto(pt, m) {

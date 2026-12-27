@@ -3,7 +3,7 @@ import { LINGUA, dico, tx } from './lingua.js';
 import { semplifica, oggi, dataLunga, dataBreve, plurale, bandieraDa, uid } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, chiudiTutti, avviso, conferma } from './fogli.js';
 import { icona } from './icone.js';
-import { dati, cambia, cambiaAnnullabile, visto, vistaR, volteDi, volteR, postiDi, viaggioDi, regioneDiPosto, ultimaPaese, ultimaRegione, aspettoPaese, aspettoRegione, regioniGrattate, compagniIn, paesiDelViaggio, visiteInPiu } from './dati.js';
+import { dati, cambia, cambiaAnnullabile, visto, vistaR, volteDi, volteR, postiDi, viaggioDi, regioneDiPosto, ultimaPaese, ultimaRegione, aspettoPaese, aspettoRegione, regioniGrattate, compagniIn, paesiDelViaggio, visiteInPiu, metaVicina } from './dati.js';
 import { info, CONTINENTI, caricaRegioni, regioniDi, infoRegione, regioneDi, paeseDi, daAlpha2, cercaPaesi, chiaviPaesi } from './geo.js';
 import { nomeRegione } from './nomi.js';
 import { css, descrivi, METALLI, ETICHETTE_VOLTE, RAME, tinte } from './metalli.js';
@@ -34,6 +34,7 @@ export function apriPaese(k) {
     }
     if (con.length) c.append(h('section.sezione', h('h3', 'Con chi'), h('div.etichette', con.map((q) => h('button.etichetta', { type: 'button', onclick: () => apriPersona(q.id) }, q.nome)))));
     if (vs.length) c.append(h('section.sezione', h('h3', 'Viaggi'), h('div.lista', vs.map((v) => h('button.voce', { type: 'button', onclick: () => apriViaggio(v.id) }, h('span.segno', icona('viaggi')), h('span.testi', h('b', v.nome), h('small', dataBreve(v.dal)))))))); 
+    { const me = dati.mete.filter((p) => p.paese === k); if (me.length) c.append(h('section.sezione', h('h3', 'Dove vuoi andare'), h('div.lista', me.map(rigaMeta)))); }
     c.append(h('section.sezione', h('h3', 'Posti', h('small', posti.length ? String(posti.length) : '')), posti.length ? h('div.lista', posti.map((p) => rigaPosto(p))) : h('p.vuoto', 'Nessun posto segnato qui.')));
     c.append(h('div.sezione', bottone('.testuale.pericolo', null, 'Ricopri d\'oro', async () => {
       const nr = regioniGrattate(k).length;
@@ -93,6 +94,30 @@ export function schedaPosto(id) {
       v ? h('div.lista', h('button.voce', { type: 'button', onclick: () => apriViaggio(v.id) }, h('span.segno', icona('viaggi')), h('span.testi', h('b', v.nome), h('small', 'Fa parte di questo viaggio')), icona('avanti', 18))) : null,
       h('div.righe-bottoni', bottone('.primario', 'mappa', 'Vedi sulla mappa', () => { chiudiTutti(); vaiPosto(p); }), bottone('.secondario', 'matita', 'Modifica', () => apriPosto({ posto: p }))),
       h('div.sezione', bottone('.testuale.pericolo', 'cestino', 'Elimina il posto', () => { const an = cambiaAnnullabile({ t: 'togli', id }); chiudiFoglio(f); avviso(tx`${p.nome} eliminato`, { azione: 'Annulla', fai: an }); }))]);
+  } });
+}
+// ---------- Città dove si vuole andare ----------
+export const rigaMeta = (p) => h('button.voce', { type: 'button', onclick: () => apriMeta(p.id) }, h('span.segno.meta', icona('bandiera')), h('span.testi', h('b', p.nome), h('small', [info(p.paese).n, p.nota].filter(Boolean).join(', '))), icona('avanti', 18));
+// Trovata una città: ci sei stato, oppure ci vuoi andare?
+export function apriCitta(q) {
+  const gia = metaVicina(q); if (gia) { apriMeta(gia.id); return; }
+  apriFoglio({ nome: 'citta', titolo: q.nome, sotto: q.desc || info(q.paese).n || '', vivo: false, corpo: (c, f) => {
+    const scelta = (ico, t, s, fai, classe = '') => h('button.bivio' + classe, { type: 'button', onclick: fai }, icona(ico, 26), h('span.testi', h('b', t), h('small', s)));
+    const gs = dati.posti.filter((p) => Math.abs(p.lat - q.lat) < 0.1 && Math.abs(p.lon - q.lon) < 0.14).slice(0, 3);
+    metti(c, [scelta('fatto', 'Ci sono stato', 'Scegli quando e in che viaggio', () => { chiudiFoglio(f); apriPosto({ scelta: q }); }, '.si'), scelta('bandiera', 'Ci voglio andare', 'La segno sulla mappa come prossima meta', () => {
+      const id = uid('m'), an = cambiaAnnullabile({ t: 'insieme', ops: [{ t: 'meta', p: { id, nome: q.nome, lat: +q.lat, lon: +q.lon, paese: q.paese || '', nota: '' } }, ...(q.paese && !visto(q.paese) && !dati.desideri.includes(q.paese) ? [{ t: 'desiderio', k: q.paese, si: true }] : [])] });
+      chiudiTutti(); vaiPosto(q); avviso(tx`${q.nome} è fra i posti dove vuoi andare`, { azione: 'Annulla', fai: an, ms: 8000 });
+    }), gs.length ? h('section.sezione', h('h3', 'L\'hai già segnata'), h('div.lista', gs.map((p) => rigaPosto(p)))) : null]);
+  } });
+}
+export function apriMeta(id) {
+  const q = () => dati.mete.find((p) => p.id === id); if (!q()) return;
+  apriFoglio({ nome: 'meta', titolo: q().nome, sotto: info(q().paese).n || '', corpo: (c, f) => {
+    const p = q(); if (!p) { setTimeout(() => chiudiFoglio(f)); return; }
+    metti(c, [h('p.testo', 'Vuoi andarci. Quando ci sarai stato, segnala e diventa un posto della tua mappa.'),
+      h('div.righe-bottoni', bottone('.primario', 'fatto', 'Ci sono stato', () => { chiudiFoglio(f); apriPosto({ scelta: { ...p, desc: info(p.paese).n } }); }), bottone('.secondario', 'mappa', 'Vedi sulla mappa', () => { chiudiTutti(); vaiPosto(p); })),
+      h('label.campo', h('span', 'Nota'), h('textarea', { maxlength: 500, value: p.nota, placeholder: 'Cosa vuoi vedere, chi te ne ha parlato…', onchange: (e) => cambia({ t: 'meta', p: { ...q(), nota: e.target.value.trim() } }) })),
+      h('div.sezione', bottone('.testuale.pericolo', 'cestino', 'Non ci voglio più andare', () => { const an = cambiaAnnullabile({ t: 'togli-meta', id }); chiudiFoglio(f); avviso(tx`${p.nome} tolta dalle prossime mete`, { azione: 'Annulla', fai: an }); }))]);
   } });
 }
 // scelta: { lat, lon, nome, desc, paese } già trovata, oppure niente: prima si cerca
@@ -185,15 +210,15 @@ export function apriCerca({ soloPosti = false, paese = '', titolo = '', scelto =
   let turno = 0, online = null;
   apriFoglio({ nome: 'cerca', classe: 'alto', titolo: titolo || 'Dove sei stato?', vivo: false, corpo: (c, f) => {
     const campo = h('input', { type: 'search', enterkeyhint: 'search', placeholder: soloPosti ? 'Città, monumento, indirizzo' : 'Un paese, una città, un viaggio, una persona', 'aria-label': 'Cerca', autocomplete: 'off', spellcheck: 'false', autofocus: true }), lista = h('div', { 'aria-live': 'polite' });
-    const prendi = (s) => { const q = conPaese(s); if (scelto) { chiudiFoglio(f); scelto(q); } else apriPosto({ scelta: q }); };
+    const prendi = (s, qui = false) => { const q = conPaese(s); if (scelto) { chiudiFoglio(f); scelto(q); } else if (qui || soloPosti) apriPosto({ scelta: q }); else apriCitta(q); };
     const voce = (segno, b, s, fai, fine) => h('button.voce', { type: 'button', onclick: fai }, h('span.segno', segno), h('span.testi', h('b', b), s ? h('small', s) : null), fine || null);
     const vocePaese = (k) => voce(info(k).f, info(k).n, CONTINENTI[info(k).c], () => { if (visto(k)) apriPaese(k); else { chiudiTutti(); vaiPaese(k); apriGrattata({ k }, { dopo: dopoPaese }); } }, h('span.fine' + (visto(k) ? '' : '.oro'), visto(k) ? nVisite(volteDi(k)) : 'Da grattare'));
     const sez = (t, l) => (l.length ? h('section.sezione', { style: 'margin-top:16px' }, t ? h('h3', t) : null, h('div.lista', l)) : null);
     const inizio = () => {
-      const qui = voce(icona('qui'), 'Sono qui adesso', 'Usa la posizione del dispositivo', async (e) => { const b = e.currentTarget; b.disabled = true; avviso('Cerco dove sei…'); try { prendi(await doveSono()); } catch (er) { avviso(er.message, { ms: 5000 }); } b.disabled = false; });
+      const qui = voce(icona('qui'), 'Sono qui adesso', 'Usa la posizione del dispositivo', async (e) => { const b = e.currentTarget; b.disabled = true; avviso('Cerco dove sei…'); try { prendi(await doveSono(), true); } catch (er) { avviso(er.message, { ms: 5000 }); } b.disabled = false; });
       if (soloPosti) { lista.replaceChildren(sez('', [qui])); return; }
       const des = dati.desideri.filter((k) => !visto(k)), daV = [...new Set(dati.viaggi.filter((v) => !v.dal || v.dal <= oggi()).flatMap(paesiDelViaggio))].filter((k) => !visto(k));
-      lista.replaceChildren(...[sez('', [qui, voce(icona('viaggi'), 'Nuovo viaggio', 'Date, tappe, foto e chi c\'era', () => modificaViaggio(null))]), sez('Da grattare, dai tuoi viaggi', daV.map(vocePaese)), sez('Dove vuoi andare', des.map(vocePaese)), sez('Tutti i paesi', chiaviPaesi.map(vocePaese))].filter(Boolean));
+      lista.replaceChildren(...[sez('', [qui, voce(icona('viaggi'), 'Nuovo viaggio', 'Date, tappe, foto e chi c\'era', () => modificaViaggio(null))]), sez('Da grattare, dai tuoi viaggi', daV.map(vocePaese)), sez('Dove vuoi andare', [...dati.mete.map(rigaMeta), ...des.filter((k) => !dati.mete.some((p) => p.paese === k)).map(vocePaese)]), sez('Tutti i paesi', chiaviPaesi.map(vocePaese))].filter(Boolean));
     };
     const aggiorna = async () => {
       const q = campo.value, s = semplifica(q), mio = ++turno;
@@ -210,7 +235,7 @@ export function apriCerca({ soloPosti = false, paese = '', titolo = '', scelto =
         parti.push(sez('I tuoi posti', dati.posti.filter((p) => dentro(semplifica(p.nome)) < 9 || (s.length > 3 && semplifica(p.nota).includes(s))).slice(0, 6).map((p) => rigaPosto(p))));
         parti.push(sez('Persone', dati.persone.filter((p) => dentro(semplifica(p.nome)) < 9).map((p) => voce(icona('persona'), p.nome, '', () => apriPersona(p.id)))));
       }
-      parti.push(sez(soloPosti ? '' : 'Aggiungi un posto', cit.map((x) => voce(info(x.k).f, x.n, info(x.k).n, () => prendi({ lat: x.lat, lon: x.lon, nome: x.n, desc: info(x.k).n, paese: x.k })))));
+      parti.push(sez(soloPosti ? '' : 'Città', cit.map((x) => voce(info(x.k).f, x.n, info(x.k).n, () => prendi({ lat: x.lat, lon: x.lon, nome: x.n, desc: info(x.k).n, paese: x.k })))));
       if (online && online.q === s) parti.push(online.err ? h('p.vuoto', online.err) : online.l ? (online.l.length ? sez('Da OpenStreetMap', online.l.map((x) => voce(bandieraDa(x.cc), x.nome, x.desc, () => prendi(x)))) : h('p.vuoto', 'Nessun altro risultato. Prova con un nome diverso.')) : h('p.vuoto', 'Cerco…'));
       else if (s.length > 1) parti.push(sez('', [voce(icona('cerca'), tx`Cerca «${q.trim()}» su OpenStreetMap`, 'Monumenti, paesini, indirizzi', cercaFuori)]));
       lista.replaceChildren(...parti.filter(Boolean));
