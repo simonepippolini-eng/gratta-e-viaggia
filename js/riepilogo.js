@@ -15,7 +15,7 @@ import { tipoViaggio } from './tipi.js';
 import { finta, disegnaScena, TIT, SANS, aCapo, scriviIn, caratteriPronti } from './tela.js';
 import { durataViaggio } from './viaggi.js';
 import { urlFoto } from './foto.js';
-import { passi, salite, quanti } from './passi.js';
+import { passi, salite, quanti, kmPiediDi } from './passi.js';
 import { preparaDettagli } from './poster.js';
 import * as musica from './musica.js';
 
@@ -45,7 +45,7 @@ export async function costruisci(anno) {
   const mz = perMezzo(n.mosse).filter((z) => z.km >= 1).slice(0, 5);
   if (mz.length) s.push({ nome: 'mezzi', d: 6, disegna: (x, t) => { nero(x); let y = testo(x, 'Come mi sono mosso', 400, { px: 104, peso: 700, col: '#f8e6b6' }) + 90; const max = Math.sqrt(mz[0].km); mz.forEach((z, i) => { const v = e3((t - 0.3 - i * 0.28) / 0.7), Y = y + i * 236; testo(x, MEZZI[z.m], Y, { px: 58, peso: 500, fam: SANS, col: '#aeaba4', al: v }); testo(x, `${quanti(z.km * v)} km`, Y + 92, { px: 92, peso: 700, al: v }); x.save(); x.beginPath(); const L = (W - 160) * Math.max(0.03, Math.sqrt(z.km) / max) * v; if (x.roundRect) x.roundRect(80, Y + 124, L, 14, 7); else x.rect(80, Y + 124, L, 14); x.fillStyle = '#e2bd6c'; x.fill(); x.restore(); }); } });
   // i passi: tutti quelli dell'anno, e quanti ne sono rimasti in ogni paese
-  const ps = passi(anno), su = salite(anno), gm = Object.entries(dati.moto).filter(([g, q]) => g.startsWith(anno) && q[0]), km = gm.reduce((a, [, q]) => a + q[0], 0), usc = dati.uscite.filter((u) => !u.x && u.g.startsWith(anno) && u.t !== 'bici').sort((a, b) => b.km - a.km).slice(0, 5);
+  const ps = passi(anno), su = salite(anno), gm = Object.entries(dati.moto).filter(([g, q]) => g.startsWith(anno) && q[0]), km = kmPiediDi(anno), usc = dati.uscite.filter((u) => !u.x && u.g.startsWith(anno) && u.t !== 'bici').sort((a, b) => b.km - a.km).slice(0, 5);
   const cotto = (x) => { x.fillStyle = '#4a2415'; x.fillRect(0, 0, W, H); const g = x.createRadialGradient(W * 0.2, H * 0.12, 0, W * 0.2, H * 0.12, W * 1.5); g.addColorStop(0, '#ec9a72'); g.addColorStop(1, 'rgba(74,36,21,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H); };
   // il telefono ha contato i passi solo in pochi giorni: raccontano meglio i chilometri del file di Google
   if (km >= 20 && ps.giorni < gm.length * 0.6) s.push({ nome: 'passi', d: 6, disegna: (x, t) => {

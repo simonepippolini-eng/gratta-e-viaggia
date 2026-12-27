@@ -1,15 +1,31 @@
 [
   {
+    "v": "2.10.1",
+    "data": "2026-12-27",
+    "it": [
+      "Widget «Dal vivo»: con il Sole e la Luna il mondo resta grande come prima. Sono loro a uscire dai bordi o a passare sopra l'orologio.",
+      "Attività: i km a piedi tornano con i passi. Prima contavano solo le camminate riconosciute da Google; ora, quando i passi dicono di più, li stimo da lì.",
+      "Il dislivello di oggi torna sul widget 3×2: con il Sole e la Luna non ci stava più e spariva.",
+      "App Android: dopo un aggiornamento la posizione precisa, se era accesa, riparte da sola."
+    ],
+    "en": [
+      "“Dal vivo” (live) widget: with the Sun and the Moon the globe stays as big as before. They're the ones that slip off the edges or pass over the clock.",
+      "Activity: the km on foot now match your steps. They used to count only the walks Google recognised; now, when your steps say more, I estimate them from those.",
+      "Today's climb is back on the 3×2 widget: with the Sun and the Moon it no longer fitted and disappeared.",
+      "Android app: after an update, precise location starts again by itself if it was on."
+    ]
+  },
+  {
     "v": "2.10",
     "data": "2026-12-27",
     "it": [
-      "Widget «Dal vivo»: attorno alla Terra girano il Sole e la Luna, nelle posizioni vere di adesso e con la Luna nella sua fase. Si accendono da «Componi il widget»; il mondo si fa un po' più piccolo per farci stare tutto.",
+      "Widget «Dal vivo»: attorno alla Terra girano il Sole e la Luna, nelle posizioni vere di adesso e con la Luna nella sua fase. Si accendono da «Componi il widget».",
       "La posizione ha tre livelli, uno accanto all'altro in Altro, Impostazioni: Spenta, Normale e Precisa. Quando rientri a casa la Precisa torna Normale da sola.",
       "La notifica fissa della posizione precisa si toglie con un dito e non torna, non sta più sulla schermata di blocco, e se vuoi la nascondi per sempre.",
       "App Android: ogni tanto ti scrivo io. Quando noto che sei in viaggio, in un paese nuovo o di ritorno, e qualche volta per una battuta. Al massimo due messaggi al giorno, mai di notte e mai mentre ti muovi."
     ],
     "en": [
-      "“Dal vivo” (live) widget: the Sun and the Moon circle the Earth, where they really are right now and with the Moon in its phase. Turn them on in “Componi il widget”; the globe gets a little smaller to fit everything in.",
+      "“Dal vivo” (live) widget: the Sun and the Moon circle the Earth, where they really are right now and with the Moon in its phase. Turn them on in “Componi il widget”.",
       "Location has three levels, side by side in More, Settings: Off, Normal and Precise. When you're back home, Precise goes back to Normal by itself.",
       "The ongoing notification for precise location can be swiped away and doesn't come back, no longer sits on the lock screen, and can be hidden for good.",
       "Android app: now and then I write to you. When I notice you're on a trip, in a new country or on your way back, and sometimes with a joke. Two messages a day at most, never at night and never while you're moving."

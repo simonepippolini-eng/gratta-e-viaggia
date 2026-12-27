@@ -29,6 +29,11 @@ function saliteTutte() { const o = { ...dati.salite }; for (const [g, n] of Obje
 export const haSalite = () => Object.keys(dati.salite).length > 0 || !!sale || Object.keys(stimate()).length > 0;
 let vivi = null; // l'ultimo numero letto dal telefono, anche se non ancora salvato
 export const passiDi = (g) => Math.max(dati.passi[g] || 0, vivi && vivi.g === g ? vivi.n : 0);
+// I km a piedi. Il file di Google segna solo le camminate che riconosce, i passi li conta il telefono: vale il numero più grande. Un passo è circa 70 centimetri.
+const PASSO = 0.0007, diGoogle = (g) => (dati.moto[g] || [0])[0], daiPassi = (g) => Math.round(passiDi(g) * PASSO * 10) / 10;
+export const kmPiedi = (g) => Math.max(diGoogle(g), daiPassi(g));
+export const kmStimati = (g) => daiPassi(g) > diGoogle(g);
+export const kmPiediDi = (anno) => [...new Set([...Object.keys(dati.moto), ...Object.keys(dati.passi)])].filter((g) => g.startsWith(anno)).reduce((a, g) => a + kmPiedi(g), 0);
 // Il paese in cui eri quel giorno: l'ultima tappa raggiunta
 function paeseNelGiorno(v, g) { const l = tappeNeiGiorni(v).filter((p) => p.paese && p.data).sort((a, b) => a.data.localeCompare(b.data)), p = l.filter((q) => q.data <= g).pop() || l[0]; return p ? p.paese : v.paesi[0] || ''; }
 const casaK = () => dati.casa || (dati.zona && dati.zona.k) || '';

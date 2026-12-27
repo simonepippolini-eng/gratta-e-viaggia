@@ -1253,4 +1253,8 @@ export const EN = {
   'Notifiche': 'Notifications',
   'Per dirti quando noto un viaggio o un paese nuovo. Al massimo due al giorno, mai di notte e mai mentre ti muovi.': 'To tell you when I notice a trip or a new country. Two a day at most, never at night and never while you\'re moving.',
   'Viaggi segnati da soli, messaggi e contapassi': 'Automatic trips, messages and step counter',
+  // 2.10.1
+  'dai passi': 'from your steps',
+  'si misura con «Precisa»': 'measured with “Precise”',
+  'Google segna solo le camminate che riconosce: quando i passi dicono di più, i km li stimo da lì, 70 centimetri a passo.': 'Google only records the walks it recognises: when your steps say more, I estimate the km from those, 70 centimetres a step.',
 };
