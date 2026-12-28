@@ -1,20 +1,20 @@
 // Dove sei, dove vivi e, nell'app Android, i viaggi segnati da soli e i passi. Ogni permesso si chiede da qui, spiegando a cosa serve.
-import { dico, tx, LOC } from './lingua.js';
-import { leggiLS, scriviLS, avvisa, ascolta, isoDi } from './base.js';
+import { dico, tx } from './lingua.js';
+import { leggiLS, scriviLS, avvisa, ascolta } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, avviso, foglioAperto, conferma } from './fogli.js';
 import { icona } from './icone.js';
 import { info } from './geo.js';
 import { dati, visto, cambia } from './dati.js';
 import { apriCerca } from './schede.js';
 import { apriGrattata } from './grattata.js';
-import { app, zonaDa, controllaDiario, segnaTragitti, spegniTragitti, registrazione, quandoUltimo } from './diario.js';
+import { app, zonaDa, controllaDiario, segnaTragitti, spegniTragitti, registrazione, quandoUltimo, buchi, detto } from './diario.js';
 import { leggiPassi, haPassi, passi, quanti } from './passi.js';
 import { passoMessaggi, sceltaPosizione, siPuo } from './preciso.js';
 
 // Cosa ha registrato il telefono negli ultimi giorni, per controllare che lo stia facendo
 function registrato() {
-  const r = registrazione(); if (!r || !r.t) return null; const l = []; for (let i = 0; i < 5; i++) { const g = new Date(Date.now() - i * 864e5), k = isoDi(g); l.push(`${g.toLocaleDateString(LOC, { weekday: 'short', day: 'numeric' })}: ${r.g[k] || 0}`); }
-  return h('p.piccolo-testo', { style: 'margin:6px 0' }, tx`Ultima posizione: ${quandoUltimo()}.`, ' ', tx`Punti registrati negli ultimi giorni: ${l.join(', ')}.`);
+  const r = registrazione(); if (!r || !r.t) return null; const b = buchi();
+  return h('p.piccolo-testo', { style: 'margin:6px 0' }, tx`Ultima posizione: ${quandoUltimo()}.`, ' ', b.length ? tx`Pezzi che mancano: ${b.map(detto).join(', ')}.` : 'Negli ultimi dieci giorni non manca niente.');
 }
 let qui = null; // dove si trova adesso: { n, lat, lon, k }
 const chiediPosizione = () => new Promise((ok, ko) => { if (!navigator.geolocation) { ko(new Error('no')); return; } navigator.geolocation.getCurrentPosition((p) => ok([p.coords.longitude, p.coords.latitude]), ko, { maximumAge: 6e5, timeout: 20000 }); });

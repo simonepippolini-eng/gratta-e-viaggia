@@ -93,14 +93,24 @@ function colmaViaggi(tutti) {
   if (ops.length) { cambia({ t: 'insieme', ops }); scriviLS('gev.colmati', [...ora].slice(-300)); }
 }
 // Sta registrando davvero? Anche da fermo il telefono segna l'ora: se l'ultimo punto è vecchio, Android ha fermato l'app
-let registra = null; const ZITTO = 8 * ORA;
-function guardaRegistrazione(l) { const g = {}; let t = 0; for (let i = 0; i + 3 < l.length; i += 4) { t = Math.max(t, l[i]); const k = isoDi(new Date(l[i])); g[k] = (g[k] || 0) + 1; } registra = { t, g }; }
+let registra = null; const ZITTO = 4 * ORA;
+// buchi: più di due ore senza punti e poi, all'improvviso, da un'altra parte. Fermo nello stesso posto non è un buco.
+function guardaRegistrazione(l) {
+  const P = []; for (let i = 0; i + 3 < l.length; i += 4) P.push({ t: l[i], p: [l[i + 1] / 1e5, l[i + 2] / 1e5] }); P.sort((a, b) => a.t - b.t); const da = Date.now() - 10 * G, b = [];
+  for (let i = 1; i < P.length; i++) { const x = P[i - 1], y = P[i], km = distanzaKm(x.p, y.p); if (y.t > da && y.t - x.t > 2 * ORA && km > 2 && !(km >= 200 && km / ((y.t - x.t) / ORA) >= 150)) b.push({ a: x.t, b: y.t }); } registra = { t: P.length ? P[P.length - 1].t : 0, b };
+}
+// quelli che un file di Google non ha ancora raccontato
+export const buchi = () => (registra ? registra.b.filter((q) => !(dati.archivio && dati.archivio.al >= isoDi(new Date(q.b)))) : []);
+const quando = (t) => new Date(t).toLocaleString(LOC, { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), daGoogle = () => import('./cronologia.js').then((m) => m.apriCronologia());
+export const detto = (q) => tx`da ${quando(q.a)} a ${quando(q.b)}`;
 export const registrazione = () => registra;
 export const registrazioneFerma = () => !!(registra && registra.t && Date.now() - registra.t > ZITTO);
 export const quandoUltimo = () => (registra && registra.t ? new Date(registra.t).toLocaleString(LOC, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '');
 export function rigaFerma() {
-  const a = app(); if (!a || !registrazioneFerma()) return null;
-  return h('section.corso.chiede', h('h3', icona('percorso', 22), h('span', 'Android mi ha fermato')), h('p', tx`L'ultima posizione che ho è di ${quandoUltimo()}. Nelle impostazioni dell'app, alla voce Batteria, scegli «Senza limitazioni»: così registro anche ad app chiusa.`), h('div.righe-bottoni', bottone('.primario', null, 'Apri le impostazioni', () => a.impostazioni())));
+  const a = app(); if (!a || !registra) return null; const b = buchi().filter((q) => q.b > leggiLS('gev.buchi-visti', 0));
+  if (registrazioneFerma()) return h('section.corso.chiede', h('h3', icona('percorso', 22), h('span', 'La registrazione si è fermata')), h('p', tx`L'ultima posizione che ho è di ${quandoUltimo()}. Nelle impostazioni dell'app, alla voce Batteria, scegli «Senza limitazioni»: così registro anche ad app chiusa.`), h('div.righe-bottoni', bottone('.primario', null, 'Apri le impostazioni', () => a.impostazioni()), bottone('.secondario', null, 'Recupera dal file di Google', daGoogle)));
+  if (!b.length) return null;
+  const el = h('section.corso.chiede', h('h3', icona('percorso', 22), h('span', 'Mi manca un pezzo')), h('p', tx`Non ho registrato ${b.map(detto).join(', ')}. Google Maps di solito ce l'ha: dammi un file nuovo degli Spostamenti e riempio il buco.`), h('div.righe-bottoni', bottone('.primario', null, 'Recupera dal file di Google', daGoogle), bottone('.secondario', null, 'Lascia così', () => { scriviLS('gev.buchi-visti', Math.max(...b.map((q) => q.b))); el.remove(); }))); return el;
 }
 // Le camminate lunghe viste col percorso preciso diventano uscite, a giornata finita
 async function segnaUscite(x, dal) {

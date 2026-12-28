@@ -255,8 +255,9 @@ const inComune = (a, b) => { const dal = a.dal > b.dal ? a.dal : b.dal, al = a.a
 export const stesseMosse = (a, b) => a.length === b.length && a.every((q, i) => q.m === b[i].m && (q.p || '') === (b[i].p || '') && Math.abs(q.km - b[i].km) <= Math.max(0.2, q.km * 0.01));
 const capi = (q) => { const p = q.p ? decodifica(q.p) : null; return p && [p[0], p[p.length - 1]]; };
 // Un viaggio che nel file di prima era ancora in corso: si aggiunge solo quello che è venuto dopo
-export function continua(vecchie, nuove, da) {
-  const mie = vecchie.filter((q) => q.g < da || q.c), gia = mie.filter((q) => q.g >= da).map(capi).filter(Boolean);
+// tieni: fino a quel giorno le tratte vengono da Google e non si riscrivono, si aggiunge solo quello che manca
+export function continua(vecchie, nuove, da, tieni = '') {
+  const mie = vecchie.filter((q) => q.g < da || q.c || q.g <= tieni), gia = mie.filter((q) => q.g >= da).map(capi).filter(Boolean);
   return [...mie, ...nuove.filter((q) => q.g >= da && !(capi(q) && gia.some((z) => distanzaKm(z[0], capi(q)[0]) < 5 && distanzaKm(z[1], capi(q)[1]) < 5)))].sort((x, y) => String(x.g).localeCompare(String(y.g)));
 }
 export const segniTratte = (l) => l.filter((q) => q.p && q.km >= 40).map((q) => { const z = capi(q); return segnoTratta(q.g, z[0], z[1]); }); // per ricordare le tratte che la persona non vuole

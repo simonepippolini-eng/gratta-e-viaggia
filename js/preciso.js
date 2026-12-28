@@ -1,6 +1,6 @@
-// Il percorso preciso: col GPS, un punto ogni mezzo minuto. Consuma, quindi si accende solo quando serve: in viaggio o per una camminata. Si spegne da solo.
+// Il percorso preciso: col GPS, un punto ogni mezzo minuto. Consuma, quindi si accende solo quando serve: in viaggio o per una camminata. Se la persona l'ha acceso, resta acceso finché non lo spegne lei: vedi tieniAccesa().
 import { tx, dico, LOC } from './lingua.js';
-import { ascolta } from './base.js';
+import { ascolta, leggiLS, scriviLS } from './base.js';
 import { h, avviso } from './fogli.js';
 import { icona } from './icone.js';
 import { app, controllaDiario } from './diario.js';
@@ -9,14 +9,23 @@ import { guardaPermessi, statoPermessi, passo } from './posizione.js';
 export const siPuo = () => { const a = app(); return !!(a && a.preciso); }; // le app prima della 2.9 non lo sanno fare
 // Acceso vuol dire che il telefono sta davvero usando il GPS, non solo che l'hai chiesto
 const va = (s) => !!(s && s.preciso);
-const detto = (s) => (!va(s) ? dico('Spento: il GPS non lo uso. Segno un punto ogni venti minuti circa, e non consuma quasi niente.') : s.precisoFino > 0 ? tx`Acceso. Si spegne da solo alle ${new Date(s.precisoFino).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' })}.` : dico('Acceso finché non torni a casa. Poi si spegne da solo.'));
+const RESTA = 'Resta accesa finché non la spegni tu. Se la batteria scende sotto il 15% passo a un punto ogni venti minuti, e riparte quando riapri l\'app.';
+const detto = (s) => dico(!va(s) ? 'Spento: il GPS non lo uso. Segno un punto ogni venti minuti circa, e non consuma quasi niente.' : RESTA);
+// Quello che ha scelto la persona, a parte da quello che fa Android: sotto il 15% di batteria, a casa o alle 3 di notte l'app spegne il GPS e da sola non lo riaccende
+const VOLUTA = 'gev.precisa', vuole = (si) => scriviLS(VOLUTA, si), scarico = async () => { try { const b = await navigator.getBattery(); return !b.charging && b.level <= 0.15; } catch (e) { return false; } };
+export async function tieniAccesa() {
+  const a = app(); let s = statoPermessi(); if (!a || !s) return;
+  if (s.diario) await a.diario(true).catch(() => {}); // si riaggancia la raccolta normale: dopo un riavvio del telefono Android può averla lasciata cadere
+  if (!siPuo()) return; if (va(s)) { vuole(true); return; } if (!leggiLS(VOLUTA, false) || !s.diario || !s.esatta || await scarico()) return;
+  await a.preciso(true); s = await guardaPermessi(); if (va(s)) avviso('La posizione precisa si era spenta da sola: l\'ho riaccesa', { azione: 'Spegni', fai: () => accendi(false), ms: 9000 });
+}
 async function accendi(si) {
   const a = app(); let s = statoPermessi() || (await guardaPermessi());
   if (si) {
     if (!s.esatta) { s = await a.chiedi('esatta'); if (!s.esatta) { avviso('Serve la posizione esatta: nella finestra di Android scegli «Esatta»', s.bloccato ? { azione: 'Impostazioni', fai: () => a.impostazioni(), ms: 12000 } : { ms: 6000 }); return; } }
     if (!s.notifiche) await a.chiedi('notifiche').catch(() => {}); // senza si accende lo stesso, ma non si vede che è acceso
   }
-  await a.preciso(si); s = await guardaPermessi(); avviso(si ? (va(s) ? 'Percorso preciso acceso' : 'Non sono riuscito ad accenderlo: riprova tra poco') : va(s) || (s && s.precisoVivo) ? 'Non sono riuscito a spegnerlo: riprova' : 'Percorso preciso spento: il GPS non lo uso più');
+  vuole(si); await a.preciso(si); s = await guardaPermessi(); avviso(si ? (va(s) ? 'Percorso preciso acceso' : 'Non sono riuscito ad accenderlo: riprova tra poco') : va(s) || (s && s.precisoVivo) ? 'Non sono riuscito a spegnerlo: riprova' : 'Percorso preciso spento: il GPS non lo uso più');
 }
 // L'interruttore, uguale dappertutto: Impostazioni, viaggio in corso, Attività di oggi
 export function interruttorePreciso() {
@@ -29,9 +38,10 @@ export function interruttorePreciso() {
 export const livello = (s) => (va(s) ? 2 : s && s.diario ? 1 : 0);
 const LIVELLI = ['Spenta', 'Normale', 'Precisa'];
 const spiega = (s) => [() => dico('Non segno dove vai: niente viaggi, posti e percorsi automatici.'), () => dico('Un punto ogni venti minuti circa, senza accendere il GPS apposta. I viaggi si segnano da soli e la batteria quasi non se ne accorge.'),
-  () => dico('GPS, un punto ogni mezzo minuto mentre ti muovi: disegno le strade vere, ma consuma di più.') + ' ' + (s.precisoFino > 0 ? tx`Torna a «Normale» da sola alle ${new Date(s.precisoFino).toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' })}.` : dico('Torna a «Normale» da sola quando rientri a casa.'))][livello(s)]();
+  () => dico('GPS, un punto ogni mezzo minuto mentre ti muovi: disegno le strade vere, ma consuma di più.') + ' ' + dico(RESTA)][livello(s)]();
 async function metti(l) {
   const a = app(); let s = await guardaPermessi(); if (!s) return; const no = (t) => avviso(t, s.bloccato ? { azione: 'Impostazioni', fai: () => a.impostazioni(), ms: 12000 } : { ms: 6000 });
+  if (l < 2) vuole(false);
   if (l === 0) { if (va(s)) await a.preciso(false); await a.diario(false); await guardaPermessi(); avviso('Posizione spenta: non segno più dove vai'); return; }
   if (!s.posizione) { s = await a.chiedi('posizione'); if (!s.posizione) { no('Senza la posizione non posso segnare niente'); return; } }
   if (!s.sempre) { s = await a.chiedi('sempre'); if (!s.sempre && l === 1) { no('Per segnare i viaggi ad app chiusa scegli «Consenti sempre»'); return; } }

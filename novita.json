@@ -1,5 +1,17 @@
 [
   {
+    "v": "2.14.1",
+    "data": "2026-12-28",
+    "it": [
+      "La posizione «Precisa» resta accesa finché non la spegni tu: se si spegne da sola, per esempio con la batteria scarica, la riaccendo appena riapri l'app.",
+      "Se manca un pezzo di registrazione te lo dico, con giorno e ora, e lo recuperi con un file nuovo degli Spostamenti di Google."
+    ],
+    "en": [
+      "“Precise” location stays on until you turn it off: if it stops by itself, for example with a low battery, I turn it back on as soon as you reopen the app.",
+      "If a piece of the recording is missing I tell you, with day and time, and you can recover it with a new Google Timeline file."
+    ]
+  },
+  {
     "v": "2.14",
     "data": "2026-12-28",
     "it": [
