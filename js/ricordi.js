@@ -8,7 +8,7 @@ import { info, CONTINENTI, distanzaKm, PAESI, corpoPaese } from './geo.js';
 import { METALLI, PLATINO, css } from './metalli.js';
 import { LUOGHI } from './leggende.js';
 import { rigaFile } from './cronologia.js';
-import { apriViaggio, apriPersona, faccia, puntoCasa, durataViaggio, righeMezzi } from './viaggi.js';
+import { apriViaggio, apriPersona, invitoFilm, faccia, puntoCasa, durataViaggio, righeMezzi } from './viaggi.js';
 import { schedaPosto, apriPaese } from './schede.js';
 import { haPassi, passi as tuttiPassi, sezionePassi } from './passi.js';
 import { apriGiri, giriDi, mosseDi } from './giri.js';
@@ -81,6 +81,7 @@ export function apriRicordi() {
     const file = anno ? null : rigaFile(); if (file) c.append(h('div', { style: 'margin-top:12px' }, file));
     if (ieri) c.append(h('button.voce', { type: 'button', onclick: ieri.apri, style: 'background:var(--piano-2);padding:14px 16px;margin:12px 0' }, h('span.segno', icona('cronologia')), h('span.testi', h('small', ieri.quando + dico(' eri in viaggio')), h('b', ieri.cosa)), icona('avanti', 18)));
     if (anni.length) c.append(h('button.grande-invito', { type: 'button', style: 'margin-top:12px', onclick: () => racconto(anno || anni[0]) }, tx`Il tuo ${anno || anni[0]}`, h('small', 'Un racconto da guardare e condividere')));
+    const aF = anno || anni[0]; if (aF && (anno ? n : numeri(aF)).giri.length) c.append(invitoFilm({ anno: aF }, tx`Il film del ${aF}`, 'Tutti gli spostamenti visti dal satellite'));
     const num = (b, t) => h('div.numero', h('b', b), h('span', t)), regs = anno ? 0 : s.regioni, paesi = anno ? n.paesi.length : s.paesi;
     c.append(h('section.sezione', h('h3', anno ? tx`Il ${anno} in numeri` : 'I tuoi numeri'), h('div.numeri', num(paesi, paesi === 1 ? 'paese' : 'paesi'), anno ? null : num(percTesto(s.perc), 'delle terre emerse'), anno ? null : num(regs, regs === 1 ? 'regione' : 'regioni'), num(n.giorni.toLocaleString(LOC), n.giorni === 1 ? 'giorno in viaggio' : 'giorni in viaggio'), num(n.km.toLocaleString(LOC), n.mosse.length ? 'km in viaggio' : 'km in linea d\'aria'), num(n.vs.length, n.vs.length === 1 ? 'viaggio' : 'viaggi'),
       n.compagno ? h('button.numero.largo', { type: 'button', style: 'text-align:left', onclick: () => apriPersona(n.compagno.q.id) }, h('span', h('b', n.compagno.q.nome), tx`Con chi viaggi di più: ${plurale(n.compagno.n, 'viaggio', 'viaggi')}`), faccia(n.compagno.q)) : null,

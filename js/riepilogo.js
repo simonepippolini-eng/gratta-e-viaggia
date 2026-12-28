@@ -22,7 +22,10 @@ import * as musica from './musica.js';
 const W = 1080, H = 1920;
 const e3 = (v) => 1 - (1 - limita(v, 0, 1)) ** 3;
 // La durata di ogni schermata è un numero pari di secondi: così cambiano a tempo con la musica
-export async function costruisci(anno) {
+async function filmBreve(anno, via) {
+  let s = null; try { const m = await import('./film.js'), R = await m.racconto({ anno }); if (R.passi.length < 2) return null; s = m.scena(R, { breve: R.passi.length > 12 ? 14 : 10 }); const pronto = s.prepara(() => {}, via); await Promise.race([pronto, new Promise((ok) => setTimeout(ok, 9000))]); if (!s.terra.base || via()) throw new Error('foto'); return s; } catch (e) { if (s) s.chiudi(); return null; }
+}
+export async function costruisci(anno, via = () => false) {
   await Promise.all([preparaDettagli(), caratteriPronti()]);
   const n = numeri(anno), s = [];
   const testo = (x, t, y, { px = 64, peso = 600, col = '#f3f1ec', fam = TIT, al = 1, max = W - 160, inter = 1.18 } = {}) => { t = dico(t); x.save(); x.globalAlpha *= al; x.fillStyle = col; x.textAlign = 'left'; x.font = `${peso} ${px}px ${fam}`; const r = aCapo(x, t, max); r.forEach((q, i) => scriviIn(x, q, 80, y + i * px * inter, max, peso, px, fam)); x.restore(); return y + r.length * px * inter; };
@@ -35,8 +38,9 @@ export async function costruisci(anno) {
     const l = lam.getContext('2d'); l.globalCompositeOperation = 'source-over'; l.fillStyle = '#c9a253'; oro(l, 0); l.globalCompositeOperation = 'destination-out'; l.lineCap = 'round'; l.lineWidth = 190; const v = (t - 0.5) / 2 * segni.length; segni.forEach(([a, b, c, d], i) => { const q = limita(v - i, 0, 1); if (q <= 0) return; l.beginPath(); const inv = i % 2; l.moveTo(inv ? c : a, inv ? d : b); l.lineTo((inv ? c : a) + ((inv ? a : c) - (inv ? c : a)) * q, (inv ? d : b) + ((inv ? b : d) - (inv ? d : b)) * q); l.stroke(); }); x.globalAlpha = 1 - e3((t - 2.7) / 0.6); if (x.globalAlpha > 0.01) x.drawImage(lam, 0, 0); x.globalAlpha = 1; } });
   // 2. i paesi
   if (n.paesi.length) s.push({ nome: 'paesi', d: 6, disegna: (x, t) => { oro(x, t); let y = testo(x, conta(n.paesi.length, t), 560, { px: 420, peso: 700, col: '#1d1405', inter: 0.42 }); y = testo(x, n.paesi.length === 1 ? 'paese' : 'paesi', y, { px: 110, col: '#1d1405' }); const l = n.paesi.slice().sort((a, b) => info(a).n.localeCompare(info(b).n, 'it')).map((k) => `${info(k).f} ${info(k).n}`); const max = 9; l.slice(0, max).forEach((q, i) => testo(x, q, y + 90 + i * 84, { px: 52, peso: 500, fam: SANS, col: '#1d1405', al: e3((t - 0.7 - i * 0.12) / 0.4) })); if (l.length > max) testo(x, tx`e altri ${l.length - max}`, y + 90 + max * 84, { px: 46, peso: 500, fam: SANS, col: '#4a3710', al: e3((t - 2) / 0.4) }); } });
-  // 3. la mappa
-  if (n.paesi.length) {
+  // 3. la mappa: il film degli spostamenti; se manca la rete o la scheda grafica, la mappa disegnata
+  const film = await filmBreve(anno, via); if (film) s.push({ nome: 'film', d: film.durata, disegna: (x, t) => film.su(x, t), chiudi: film.chiudi });
+  else if (n.paesi.length) {
     const sc = new ScenaMondo(); sc.spazioScritte = 16000; sc.senzaBordo = true; const r = [Infinity, Infinity, -Infinity, -Infinity]; const PG2 = n.giri.flatMap(linee).flatMap((q) => [q.punti[0], q.punti[q.punti.length - 1]]).map((p) => sc.proj.p(p[0], p[1])).map((q) => [q[0], q[1], q[0], q[1]]); (n.paesi.length > 1 || PG2.length < 2 ? [...n.paesi.map((k) => sc.riquadro(k)), ...PG2] : PG2).forEach((q) => { if (q) { r[0] = Math.min(r[0], q[0]); r[1] = Math.min(r[1], q[1]); r[2] = Math.max(r[2], q[2]); r[3] = Math.max(r[3], q[3]); } });
     const A = { x: 0, y: 0, w: W, h: H }, sca = 2.4, w = W / sca, hh = H / sca, k = Math.min(9, 0.84 * Math.min(w / (r[2] - r[0]), (hh * 0.55) / (r[3] - r[1]))), m = finta(A, sca, { k, x: w / 2 - ((r[0] + r[2]) / 2) * k, y: hh * 0.6 - ((r[1] + r[3]) / 2) * k }), fermo = document.createElement('canvas'); fermo.width = W; fermo.height = H; let fatto = false; const perc = n.giri.map((g) => { const q = linee(g); return q.length ? trattePiatte(q, sc.proj) : []; });
     s.push({ nome: 'mappa', d: 6, disegna: (x, t) => { if (!fatto) { fatto = true; const g = fermo.getContext('2d'); g.fillStyle = '#060607'; g.fillRect(0, 0, W, H); disegnaScena(g, sc, m, A); const o = g.createLinearGradient(0, 0, 0, 640); o.addColorStop(0, 'rgba(6,6,7,.95)'); o.addColorStop(0.6, 'rgba(6,6,7,.75)'); o.addColorStop(1, 'rgba(6,6,7,0)'); g.fillStyle = o; g.fillRect(0, 0, W, 640); } x.drawImage(fermo, 0, 0); x.save(); m.aUnitaTela(x); x.lineWidth = 3 / k; x.strokeStyle = '#ffd76f'; x.lineCap = 'round'; const tot = perc.flat().reduce((a, q) => a + q.lun, 0); let resta = tot * e3((t - 0.4) / 3.4); perc.flat().forEach((q) => { if (resta <= 0) return; const c = resta >= q.lun ? q.p.length : Math.max(2, Math.ceil((q.p.length * resta) / q.lun)); x.beginPath(); q.p.slice(0, c).forEach((z, i) => (i ? x.lineTo(z[0], z[1]) : x.moveTo(z[0], z[1]))); x.stroke(); resta -= q.lun; }); x.restore(); testo(x, n.km > 50 ? `${conta(n.km, t)} km` : 'La tua mappa', 330, { px: 130, peso: 700, col: '#f8e6b6' }); if (n.km > 50) testo(x, n.km >= 40000 ? tx`${(n.km / 40075).toLocaleString(LOC, { maximumFractionDigits: 1 })} volte il giro del mondo` : tx`il ${Math.max(1, Math.round((n.km / 40075) * 100))}% del giro del mondo`, 420, { px: 50, peso: 500, fam: SANS }); } });
@@ -77,13 +81,13 @@ export async function costruisci(anno) {
 }
 export async function apriRiepilogo(anno) {
   const son = musica.suonatore(); // subito, finché vale il tocco che ha aperto il riepilogo
-  let chiuso = false, raf = 0;
-  const f = apriFoglio({ nome: 'riepilogo', etichetta: tx`Il tuo ${anno}`, tutto: true, libero: true, vivo: false, alChiudere: () => { chiuso = true; cancelAnimationFrame(raf); if (son) son.chiudi(); document.removeEventListener('visibilitychange', visibile); }, corpo: (c) => { c.style.padding = 0; metti(c, [h('p.vuoto', { style: 'padding:45vh 20px 0;text-align:center;max-width:none', role: 'status' }, 'Metto in fila i ricordi…')]); } });
+  let chiuso = false, raf = 0, liberaTutto = () => {};
+  const f = apriFoglio({ nome: 'riepilogo', etichetta: tx`Il tuo ${anno}`, tutto: true, libero: true, vivo: false, alChiudere: () => { chiuso = true; cancelAnimationFrame(raf); if (son) son.chiudi(); liberaTutto(); document.removeEventListener('visibilitychange', visibile); }, corpo: (c) => { c.style.padding = 0; metti(c, [h('p.vuoto', { style: 'padding:45vh 20px 0;text-align:center;max-width:none', role: 'status' }, 'Metto in fila i ricordi…')]); } });
   const visibile = () => { if (son) son.pausa(document.hidden); };
   document.addEventListener('visibilitychange', visibile);
   const conMusica = son ? son.prepara().catch(() => false) : Promise.resolve(false);
-  let s; try { s = await costruisci(anno); await Promise.race([conMusica, new Promise((ok) => setTimeout(ok, 1500))]); } catch (e) { if (!chiuso) { indietro(); avviso('Non sono riuscito a preparare il riepilogo'); } return; }
-  if (chiuso) return;
+  let s; try { s = await costruisci(anno, () => chiuso); await Promise.race([conMusica, new Promise((ok) => setTimeout(ok, 1500))]); } catch (e) { if (!chiuso) { indietro(); avviso('Non sono riuscito a preparare il riepilogo'); } return; }
+  const libera = () => s.forEach((q) => q.chiudi && q.chiudi()); if (chiuso) { libera(); return; } liberaTutto = libera;
   const cv = h('canvas', { width: W, height: H }), x = cv.getContext('2d'), tac = s.map(() => h('i')), vivo = h('p', { 'aria-live': 'polite', style: 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)' }); let i = 0, t = 0, prima = performance.now(), fermo = false;
   const spotify = () => dati.canzoni[anno] || '', ultima = () => i === s.length - 1;
   // la nostra musica segue il racconto: il finale entra con l'ultima schermata

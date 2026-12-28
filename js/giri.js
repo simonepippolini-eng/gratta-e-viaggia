@@ -8,7 +8,7 @@ import { info, distanzaKm } from './geo.js';
 import { dati, visto, cambia, cambiaAnnullabile, dateViaggio, tappeNeiGiorni, viaggioVero } from './dati.js';
 import { MEZZI, tratteDi, kmMosse, perMezzo, codifica } from './mosse.js';
 import { unisciVicine, aeroporti, vicinoA } from './spostamenti.js';
-import { apriViaggio, modificaViaggio, puntiPercorso, tempo } from './viaggi.js';
+import { apriViaggio, modificaViaggio, puntiPercorso, tempo, invitoFilm } from './viaggi.js';
 import { schedaPosto } from './schede.js';
 import { quanti } from './passi.js';
 import { TIPI, tipoDi, tipoViaggio, sceltaTipo, filtroTipi } from './tipi.js';
@@ -116,6 +116,7 @@ export async function apriGiri(anno) {
     metti(c, [anni.length > 1 ? h('div.etichette.anni', { role: 'group', 'aria-label': 'Anno' }, anni.map((a) => h('button.etichetta', { type: 'button', 'aria-pressed': String(a === anno), onclick: () => { anno = a; solo = ''; tipo = ''; f.ridisegna(); } }, a))) : null,
       h('p.testo', { style: 'margin-top:14px' }, tx`Nel ${anno}: ${plurale(l.length, 'giro', 'giri')}, ${quantiKm(km)}.`),
       l.length ? bottone('.primario', 'percorso', 'Vedi tutto sulla mappa', () => { chiudiTutti(); tuttiSullaMappa(anno, mostra, mostra.reduce((s, q) => s + q.km, 0)); }) : null,
+      l.length ? invitoFilm({ anno }, tx`Il film del ${anno}`, 'Tutti gli spostamenti visti dal satellite') : null,
       filtroTipi(tipi, tipo, (t) => { tipo = t; solo = ''; f.ridisegna(); }),
       ct.length ? h('div.etichette.citta-anno', { role: 'group', 'aria-label': 'Dove torni' }, ct.map((q) => h('button.etichetta', { type: 'button', 'aria-pressed': String(q.n === solo), onclick: () => { solo = solo === q.n ? '' : q.n; f.ridisegna(); } }, q.n, h('span.volte', String(q.volte))))) : null,
       mesi.map((m) => h('section.sezione', h('h3.mese', new Date(m + '-15T12:00:00').toLocaleDateString(LOC, { month: 'long' })), h('ol.giri', mostra.filter((g) => g.dal.startsWith(m)).map(rigaGiro)))),
@@ -134,7 +135,7 @@ export function apriGiro(g) {
   let aperta = ''; const ids = g.t.map((t) => t.id);
   apriFoglio({ nome: 'giro', titolo: titolo(g), sotto: periodo(g.dal, g.al), vivo: false, corpo: (c, f) => {
     const l = dati.tragitti.filter((t) => ids.includes(t.id) && !t.x); if (!l.length) { setTimeout(() => chiudiFoglio(f)); return; }
-    metti(c, [sceltaTipo(tipoGiro({ ...g, t: l }), (tipo) => cambia({ t: 'tipo-giro', ids, tipo })), h('p.testo', { style: 'margin-top:14px' }, 'Tocca un tragitto per cambiare mezzo o toglierlo.'), h('ol.tratte', l.map((t) => { const ap = aperta === t.id, aria = distanzaKm(p2(t.da), p2(t.a)); return h('li.tratta' + (ap ? '.aperta' : ''), h('button.voce', { type: 'button', 'aria-expanded': String(ap), onclick: () => { aperta = ap ? '' : t.id; f.ridisegna(); } }, h('span.segno', icona(t.m === 'altro' ? 'altro_mezzo' : t.m)), h('span.testi', h('b', rigaCatena(passi(t))), h('small', [t.m === 'altro' ? dico('Non so con che mezzo') : dico(MEZZI[t.m]), quantiKm(t.km), t.min ? tempo(t.min) : '', t.w ? tx`poi ${quanti(t.w)} km a piedi` : ''].filter(Boolean).join(', '))), icona(ap ? 'chiudi' : 'matita', 18)),
+    metti(c, [invitoFilm({ giro: { ...g, t: l } }, 'Il film di questo giro', 'Dal satellite, tratta per tratta'), sceltaTipo(tipoGiro({ ...g, t: l }), (tipo) => cambia({ t: 'tipo-giro', ids, tipo })), h('p.testo', { style: 'margin-top:14px' }, 'Tocca un tragitto per cambiare mezzo o toglierlo.'), h('ol.tratte', l.map((t) => { const ap = aperta === t.id, aria = distanzaKm(p2(t.da), p2(t.a)); return h('li.tratta' + (ap ? '.aperta' : ''), h('button.voce', { type: 'button', 'aria-expanded': String(ap), onclick: () => { aperta = ap ? '' : t.id; f.ridisegna(); } }, h('span.segno', icona(t.m === 'altro' ? 'altro_mezzo' : t.m)), h('span.testi', h('b', rigaCatena(passi(t))), h('small', [t.m === 'altro' ? dico('Non so con che mezzo') : dico(MEZZI[t.m]), quantiKm(t.km), t.min ? tempo(t.min) : '', t.w ? tx`poi ${quanti(t.w)} km a piedi` : ''].filter(Boolean).join(', '))), icona(ap ? 'chiudi' : 'matita', 18)),
       ap ? h('div.cambia', h('div.etichette', { role: 'group', 'aria-label': 'Mezzo' }, Object.keys(MEZZI).map((m) => h('button.etichetta', { type: 'button', 'aria-pressed': String(m === t.m), onclick: () => { aperta = ''; cambia({ t: 'tragitto', id: t.id, m, km: m === 'aereo' ? aria : t.m === 'aereo' ? aria * 1.2 : t.km }); f.ridisegna(); } }, icona(m === 'altro' ? 'altro_mezzo' : m, 18), MEZZI[m]))), bottone('.testuale.pericolo', 'cestino', 'Togli questo tragitto', () => { const an = cambiaAnnullabile({ t: 'tragitto', id: t.id, x: 1 }); avviso('Tragitto tolto', { azione: 'Annulla', fai: () => { an(); f.ridisegna(); } }); f.ridisegna(); })) : null); })),
       h('div.righe-bottoni', bottone('.secondario', 'viaggi', 'Fanne un viaggio', () => { const id = viaggioDaGiro(g, l); chiudiFoglio(f); apriViaggio(id); }))]);
   } });

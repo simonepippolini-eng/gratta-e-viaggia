@@ -148,6 +148,7 @@ export function apriViaggio(id) {
     if (futuro) c.append(h('div.conto-rovescia', h('b', tra(d.dal)), h('span', tra(d.dal) === 1 ? 'giorno alla partenza' : 'giorni alla partenza')));
     else c.append(copertina(v, true));
     c.append(h('div.righe-bottoni', puntiPercorso(id).length > 1 || tratteDi(v) ? bottone('.primario', 'percorso', 'Percorso', () => { chiudiTutti(); percorsoSuMappa(id); }) : null, bottone('.secondario', 'condividi', 'Condividi', () => condividiViaggio(id))));
+    if (!futuro && (tratteDi(v) || t.length > (dati.zona ? 0 : 1))) c.append(invitoFilm({ viaggio: id }, 'Il film del viaggio', 'Dal satellite, tratta per tratta: da guardare e condividere'));
     if (d.dal && viaggioVero(v)) c.append(sceltaTipo(tipoViaggio(v), (tipo) => cambia({ t: 'viaggio', v: { ...viaggioDi(id), tipo } })));
     if (!futuro) { const num = numeriViaggio(v, t, n); if (num) c.append(num); }
     const daGrattare = futuro ? [] : ks.filter((k) => !visto(k));
@@ -198,6 +199,8 @@ function guardaFoto(id, i) {
       foto.length > 1 ? h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Foto dopo', onclick: () => { i++; f.ridisegna(); } }, icona('avanti')) : null)]);
   } });
 }
+// Il film degli spostamenti si carica solo quando serve
+export const invitoFilm = (quale, titolo, sotto) => h('button.grande-invito.cielo', { type: 'button', onclick: () => import('./film.js').then((m) => m.apriFilm(quale)).catch(() => avviso('Non riesco a preparare il film: controlla la connessione')) }, titolo, h('small', sotto));
 export function percorsoSuMappa(id) {
   const v = viaggioDi(id), vere = tratteDi(v), pt = puntiPercorso(id), km = pt.slice(1).reduce((s, q, i) => s + distanzaKm(pt[i], q), 0), mostra = () => mostraPercorso(pt, vere);
   const detto = vere ? perMezzo(v.mosse).filter((z) => z.km >= 1).slice(0, 3).map((z) => `${Math.round(z.km).toLocaleString(LOC)} km ${dico(MEZZI[z.m]).toLowerCase()}`).join(', ') : tx`${Math.round(km).toLocaleString(LOC)} km in linea d'aria`;

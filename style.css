@@ -309,6 +309,7 @@ button.voce:hover, .voce.tocca:hover { background: var(--piano-2); }
 .traguardo small { color: var(--testo-2); }
 .barre-cont .riga { display: grid; grid-template-columns: 104px 1fr auto; gap: 10px; align-items: center; padding: 6px 0; font-size: .95rem; }
 .grande-invito { display: block; width: 100%; border-radius: 24px; padding: 22px 20px; background: var(--lamina); color: #241904; text-align: left; font: 500 1.35rem/1.25 var(--titoli); }
+.grande-invito.cielo { margin-top: 12px; background: radial-gradient(120% 160% at 88% 120%, #3f86f5 0, #14408f 38%, #0a1a36 75%); color: #fff; }
 .grande-invito small { display: block; font: 500 .95rem/1.4 var(--sans); margin-top: 6px; }
 
 /* scoperte: racconto dell'anno */
@@ -323,6 +324,7 @@ button.voce:hover, .voce.tocca:hover { background: var(--piano-2); }
 .storia .fondo { position: absolute; left: 12px; right: 12px; bottom: calc(18px + var(--giu)); display: flex; justify-content: center; gap: 10px; z-index: 3; }
 .storia .fondo > button { white-space: nowrap; padding: 12px clamp(11px, 4vw, 22px); gap: 8px; font-size: clamp(.9rem, 4vw, 1rem); }
 .storia .lettore { display: none; }
+.storia.film .fonte-mappa { left: 50%; transform: translateX(-50%); bottom: calc(76px + var(--giu)); z-index: 3; white-space: nowrap; font-size: .7rem; }
 .storia.con-lettore canvas { margin-bottom: calc(170px + var(--giu)); }
 .storia.con-lettore .zone { bottom: calc(170px + var(--giu)); }
 .storia.con-lettore .lettore { display: block; position: absolute; left: 12px; right: 12px; bottom: calc(80px + var(--giu)); max-width: 460px; margin: 0 auto; z-index: 3; }
