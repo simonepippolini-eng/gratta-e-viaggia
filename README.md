@@ -75,7 +75,8 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `js/globo.js`, `satellite.js` | Globo WebGL e foto della Terra |
 | `js/stili.js`, `antica.js`, `leggende.js`, `retro.js`, `vedute.js` | Le vedute e la carta antica |
 | `js/dati.js`, `drive.js`, `foto.js`, `link.js` | Dati, salvataggio su Drive, foto, condivisione |
-| `js/film.js`, `terra3d.js` | Il film degli spostamenti: la Terra in 3D con le foto dal satellite, la camera che segue ogni tratta, il video da condividere |
+| `js/film.js`, `terra3d.js`, `mezzi3d.js` | Il film degli spostamenti: la Terra in 3D con le foto dal satellite, i mezzi in 3D, la camera che segue ogni tratta, il video da condividere |
+| `js/feste.js` | I fuochi di Capodanno che seguono la mezzanotte e il drago del Capodanno cinese |
 | `js/viaggi.js`, `schede.js`, `grattata.js`, `ricordi.js`, `riepilogo.js`, `cronologia.js` | Le schermate |
 | `js/leggi.js`, `spostamenti.js`, `mosse.js`, `tipi.js`, `domande.js`, `tratte.js` | Lettura del file a pezzi (anche centinaia di MB); dal file di Google Maps ai viaggi e ai tragitti fra città, senza doppioni se si ricarica; mezzi, chilometri e percorsi; tipo di viaggio; domande dell'importazione; correzione delle tratte |
 | `js/archivio.js` | La copia del file di Google: compressa, un file per anno, nel dispositivo e nel Drive |

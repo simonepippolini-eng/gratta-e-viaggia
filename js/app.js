@@ -30,6 +30,7 @@ import { apriPosizione, apriPermessi, rimedia, proponiPermessi, proponiCasa, gua
 import { proponiRevisione, mezziDaVedere } from './tratte.js';
 import { daRicaricare, apriCronologia, novitaDalFile, apriNovitaDalFile, rileggiSeServe } from './cronologia.js';
 import { mandaArchivio } from './archivio.js';
+import { avviaFeste, pillolaFeste } from './feste.js';
 
 const CORNICE = location.hash === '#cornice';
 applicaSfondo(sfondoScelto());
@@ -60,6 +61,7 @@ let nascosto = leggiLS('gev.ricordo-visto', '');
 function pillole() {
   const s = statistiche(), l = [], pr = prossimoViaggio(), corso = viaggioInCorso(), ieri = unAnnoFa();
   const manca = occhi(); if (manca.length) l.push(h('button.pillola.rossa', { type: 'button', onclick: () => (manca.length > 1 ? apriPermessi() : rimedia(manca[0])) }, icona('avviso', 18), manca.length > 1 ? tx`Mancano ${manca.length} permessi` : manca[0].breve));
+  const festa = pillolaFeste(); if (festa) l.push(festa);
   if (versionePronta()) l.push(h('button.pillola.calda', { type: 'button', onclick: apriNovita }, icona('aggiorna', 18), 'Aggiornamento pronto'));
   if (daRispondere()) l.push(h('button.pillola.calda', { type: 'button', onclick: apriCorso }, icona('viaggi', 18), tx`Sei in viaggio? ${situazione().qui}`)); else if (statoCorso() === 'fine') l.push(h('button.pillola.calda', { type: 'button', onclick: apriCorso }, icona('fatto', 18), 'Bentornato: com\'è andata'));
   if (daConfermare().length) l.push(h('button.pillola.calda', { type: 'button', onclick: apriConferma }, icona('percorso', 18), tx`Bentornato: aggiungo ${daConfermare()[0].nome}?`));
@@ -130,7 +132,7 @@ async function avvia() {
   if (document.fonts) document.fonts.load('600 11px Onest').then(() => { scordaLarghezze(); mondoS.vers = -1; mappa.rinfresca(); }).catch(() => {});
   let primo = true;
   ascolta('dati', () => { rinfrescaVista(); pillole(); occhio(); mostraConto(); const f = foglioAperto(); if (f && f.vivo !== false) f.ridisegna(); controllaTraguardi(primo); primo = false; });
-  ascolta('veduta', perStile);
+  ascolta('veduta', perStile); ascolta('feste', pillole); avviaFeste();
   ascolta('da-salvare', daSalvare);
   ascolta('stato', () => { mostraConto(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });
   ascolta('versione', (p) => { pillole(); $('b-altro').toggleAttribute('data-nuova', !!p); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); });

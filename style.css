@@ -487,3 +487,4 @@ section.corso .secondario { background: var(--piano-3); }
 .passaggi { margin-top: 10px; } .passaggi .interruttore { padding: 9px 0; } .passaggi .interruttore + .interruttore { border-top: 1px solid var(--linea); } .passaggi b { display: block; font-weight: 500; }
 .impostazioni > h3 > span { display: inline-flex; align-items: center; gap: 9px; } .impostazioni > h3 .ico { color: var(--oro); }
 .interruttore.preciso { padding: 12px 10px; } .passo .interruttore.preciso, .tappe-oggi + div .interruttore.preciso { padding: 10px 0; }
+#app > #feste { inset: 0; width: 100%; height: 100%; pointer-events: none; } #app > #feste.davanti { position: fixed; z-index: 9; }

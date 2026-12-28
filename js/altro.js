@@ -1,4 +1,5 @@
 // Altro: account, poster, video, preferenze, dati.
+import { festeAccese, accendiFeste, provaFesta } from './feste.js';
 import { dico, tx, LOC, LINGUA, cambiaLingua } from './lingua.js';
 import { scarica, oggi, plurale, dataLunga, leggiLS, scriviLS } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiTutti, avviso, conferma } from './fogli.js';
@@ -67,7 +68,7 @@ function apriPreferenze() {
     const lin = h('select', { onchange: (e) => cambiaLingua(e.target.value) }, h('option', { value: 'it' }, 'Italiano'), h('option', { value: 'en' }, 'English')); lin.value = LINGUA;
     const sf = h('select', { onchange: (e) => { scriviLS('gev.sfondo2', applicaSfondo(e.target.value)); } }, Object.entries(SFONDI).map(([k, [n]]) => h('option', { value: k }, n))); sf.value = sfondoScelto();
     metti(c, [h('label.campo', h('span', 'Il tuo nome, per poster e viaggi condivisi'), h('input', { type: 'text', maxlength: 30, value: dati.nome, onchange: (e) => { if (e.target.value.trim() !== dati.nome) cambia({ t: 'nome', nome: e.target.value.trim() }); } })), h('label.campo', h('span', 'Dove vivi: non si ossida mai'), casa), h('label.campo', h('span', 'Sfondo'), sf), h('label.campo', h('span', 'Lingua'), lin),
-        h('div', { style: 'margin-top:10px' }, interruttore('Suono mentre gratti', preferenze.suono, (v) => mettiPreferenza('suono', v)), navigator.vibrate ? interruttore('Vibrazione', preferenze.vibra, (v) => { mettiPreferenza('vibra', v); vibra(30); }) : null, interruttore('Proponi i posti nuovi quando apro l\'app', leggiLS('gev.posizione', false), (v) => { scriviLS('gev.posizione', v); if (v) import('./cronologia.js').then((m) => m.controllaPosizione(true)).catch(() => {}); }))]);
+        h('div', { style: 'margin-top:10px' }, interruttore('Feste sulla mappa', festeAccese(), accendiFeste), h('p.piccolo-testo', 'I fuochi di Capodanno dove scatta la mezzanotte e il drago del Capodanno cinese.'), h('div.righe-bottoni', { style: 'margin-bottom:12px' }, bottone('.secondario', 'scintille', 'Prova i fuochi', () => { chiudiTutti(); provaFesta('capodanno'); }), bottone('.secondario', 'scintille', 'Prova il drago', () => { chiudiTutti(); provaFesta('drago'); })), interruttore('Suono mentre gratti', preferenze.suono, (v) => mettiPreferenza('suono', v)), navigator.vibrate ? interruttore('Vibrazione', preferenze.vibra, (v) => { mettiPreferenza('vibra', v); vibra(30); }) : null, interruttore('Proponi i posti nuovi quando apro l\'app', leggiLS('gev.posizione', false), (v) => { scriviLS('gev.posizione', v); if (v) import('./cronologia.js').then((m) => m.controllaPosizione(true)).catch(() => {}); }))]);
   } });
 }
 export function apriAltro() {

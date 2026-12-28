@@ -11,6 +11,7 @@ import { caricaLuoghi, luogo } from './luoghi.js';
 import { TIT, SANS, caratteriPronti, scriviIn, aCapo } from './tela.js';
 import { percorsoDi, tratteDelGiorno } from './percorsi.js';
 import { Terra, Camera, vett, altezzaPer } from './terra3d.js';
+import { Mezzi, TAGLIA, LATO_MEZZI } from './mezzi3d.js';
 import * as musica from './musica.js';
 
 const W = 1080, H = 1920, e3 = (v) => 1 - (1 - limita(v, 0, 1)) ** 3, liscio = (v) => { v = limita(v, 0, 1); return v * v * (3 - 2 * v); };
@@ -52,7 +53,9 @@ export async function racconto(quale) {
   if (quale.viaggio) { const v = viaggioDi(quale.viaggio), d = dateViaggio(v); let t = v.mosse ? null : giriDi('', aer).find((q) => q.v && q.v.id === v.id); if (!t) t = { v, dal: d.dal, c: catena(v, aer) }; if (t.c.length < 2 && !v.mosse) { const p = tappeNeiGiorni(v); t = { ...t, c: p.map((q) => ({ nome: q.nome, p: p2(q), k: q.paese })) }; } giri = [t]; nome = v.nome; }
   else if (quale.giro) { giri = [quale.giro]; nome = titolo(quale.giro); } else { giri = giriDi(quale.anno, aer); nome = tx`Il mio ${quale.anno}`; sotto = 'sulla mappa'; }
   const tutte = giri.flatMap((g) => tratteGiro(g, nomi)), viste = tutte.filter((q) => q.punti), corta = quale.anno ? 15 : viste.some((q) => q.km >= 5) ? 3 : 0.3;
-  let l = tutte.map((q) => ({ ...q, si: !!q.punti && q.km >= corta && (q.m !== 'piedi' || !quale.anno) && distanzaKm(q.punti[0], q.punti[q.punti.length - 1]) > (quale.anno ? 6 : 0.2) }));
+  let l = tutte.map((q) => ({ ...q, si: !!q.punti && q.km >= (q.m === 'piedi' ? 0.8 : corta) && (q.m !== 'piedi' || !quale.anno) && distanzaKm(q.punti[0], q.punti[q.punti.length - 1]) > (quale.anno ? 6 : 0.2) }));
+  const giorni = new Map(); l.forEach((q) => { // a piedi: la camminata più lunga di ogni giorno, lontano da casa
+    if (!q.si || q.m !== 'piedi') return; const z = dati.zona, u = giorni.get(q.g); if (q.km < 0.8 || (z && distanzaKm(p2(z), q.punti[0]) < 15) || (u && u.km >= q.km)) { q.si = false; return; } if (u) u.si = false; giorni.set(q.g, q); });
   const n = l.filter((q) => q.si).length; if (n > MAX) { const s = l.filter((q) => q.si).map((q) => q.km).sort((a, b) => b - a)[MAX - 1]; let r = MAX; l = l.map((q) => (q.si && (q.km < s || r-- <= 0) ? { ...q, si: false } : q)); }
   // i chilometri delle tratte che non si vedono entrano in quella dopo: il totale è sempre quello vero
   const passi = []; let resto = 0; l.forEach((q) => { if (!q.si) { resto += q.km; return; } passi.push({ ...q, conta: q.km + resto }); resto = 0; }); for (const q of passi) q.punti = await stradaVera(q); if (passi.length) passi[passi.length - 1].conta += resto;
@@ -66,34 +69,34 @@ const versore = (v) => { const m = Math.hypot(...v) || 1; return v.map((q) => q 
 const angolo = (a, b) => Math.acos(limita(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1));
 function linea(q) { // { v: vettori, alto, l: lunghezze, tot }
   const volo = q.m === 'aereo'; let v, alto = null;
-  if (volo) { const a = vett(...q.punti[0]), b = vett(...q.punti[q.punti.length - 1]), w = Math.max(1e-5, angolo(a, b)), n = Math.max(24, Math.min(90, Math.round(w * 90))), s = Math.sin(w); v = []; alto = []; for (let i = 0; i <= n; i++) { const t = i / n, x = Math.sin((1 - t) * w) / s, y = Math.sin(t * w) / s; v.push(versore(a.map((c, k) => c * x + b[k] * y))); alto.push(Math.sin(Math.PI * t) * Math.min(0.11, w * 0.16)); } } else {
-    let p = snellisci(q.punti, 0.002); if (p.length > 260) p = snellisci(q.punti, 0.006); if (p.length === 2) p = Array.from({ length: 13 }, (_, i) => { let d = p[1][0] - p[0][0]; if (d > 180) d -= 360; if (d < -180) d += 360; return [p[0][0] + (d * i) / 12, p[0][1] + ((p[1][1] - p[0][1]) * i) / 12]; }); v = p.map((c) => vett(...c)); }
+  if (volo) { const a = vett(...q.punti[0]), b = vett(...q.punti[q.punti.length - 1]), w = Math.max(1e-5, angolo(a, b)), n = Math.max(24, Math.min(90, Math.round(w * 90))), s = Math.sin(w); v = []; alto = []; for (let i = 0; i <= n; i++) { const t = i / n, x = Math.sin((1 - t) * w) / s, y = Math.sin(t * w) / s; v.push(versore(a.map((c, k) => c * x + b[k] * y))); alto.push(4 * t * (1 - t) * Math.min(0.16, w * 0.24)); /* la parabola: decolla, sale, scende */ } } else {
+    const fine = q.km < 15 ? 0.00012 : 0.002; let p = snellisci(q.punti, fine); if (p.length > 260) p = snellisci(q.punti, fine * 3); if (p.length === 2) p = Array.from({ length: 13 }, (_, i) => { let d = p[1][0] - p[0][0]; if (d > 180) d -= 360; if (d < -180) d += 360; return [p[0][0] + (d * i) / 12, p[0][1] + ((p[1][1] - p[0][1]) * i) / 12]; }); v = p.map((c) => vett(...c)); }
   const l = [0]; for (let i = 1; i < v.length; i++) l.push(l[i - 1] + angolo(v[i - 1], v[i])); return { v, alto, l, tot: l[l.length - 1] || 1e-6 };
 }
 function lungo(r, t) { const d = r.tot * limita(t, 0, 1); let i = 1; while (i < r.l.length - 1 && r.l[i] < d) i++; const u = limita((d - r.l[i - 1]) / Math.max(1e-9, r.l[i] - r.l[i - 1]), 0, 1), a = r.v[i - 1], b = r.v[i]; return { p: versore(a.map((c, k) => c + (b[k] - c) * u)), alto: r.alto ? r.alto[i - 1] + (r.alto[i] - r.alto[i - 1]) * u : 0, i }; }
 
 // breve: secondi in tutto, senza finale (per il racconto dell'anno)
 export function scena(R, { breve = 0 } = {}) {
-  const terra = new Terra(W, H), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d'), cam = new Camera(W, H), S = R.passi, linee = S.map(linea), alt = (km) => altezzaPer(km, W, H);
+  const terra = new Terra(W, H), mezzi = new Mezzi(), cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d'), cam = new Camera(W, H), S = R.passi, linee = S.map(linea), alt = (km) => altezzaPer(km, W, H);
   // i tempi: tratte lunghe più lente, il tutto entro un minuto
-  const inizio = breve ? 1.6 : INIZIO, fine = breve ? 2.2 : musica.FINALE, grezzi = S.map((q) => 0.75 + Math.min(1.7, Math.sqrt(q.km) * 0.045)), PAUSA = 0.4, somma = grezzi.reduce((s, v) => s + v + PAUSA, 0), spazio = breve ? breve - inizio - fine : Math.min(46, somma), tot0 = inizio + spazio + fine, durata = breve || 2 * Math.ceil(tot0 / 2), z = (durata - inizio - fine) / somma;
+  const inizio = breve ? 1.6 : INIZIO, fine = breve ? 2.2 : musica.FINALE, grezzi = S.map((q) => (q.m === 'piedi' || q.m === 'bici' ? 2.3 : q.m === 'aereo' ? 1.7 + Math.min(1.6, Math.sqrt(q.km) * 0.03) : 1.2 + Math.min(1.7, Math.sqrt(q.km) * 0.055))), PAUSA = 0.4, somma = grezzi.reduce((s, v) => s + v + PAUSA, 0), spazio = breve ? breve - inizio - fine : Math.min(R.passi.length > 25 ? 56 : 48, somma), tot0 = inizio + spazio + fine, durata = breve || 2 * Math.ceil(tot0 / 2), z = (durata - inizio - fine) / somma;
   let t0 = inizio; const tempi = S.map((_, i) => { const a = t0, b = a + grezzi[i] * z; t0 = b + PAUSA * z; return { a, b, c: t0 }; }), stop = durata - fine; let km = 0; const prima = S.map((q) => { const v = km; km += q.conta; return v; });
   // tutto il giro in un colpo d'occhio
   const tutti = linee.flatMap((r) => r.v.filter((_, i) => i % 6 === 0 || i === r.v.length - 1)), centro = versore(tutti.reduce((s, v) => s.map((c, k) => c + v[k]), [0, 0, 0])), raggio = Math.max(0.012, ...tutti.map((v) => angolo(v, centro))), hTutto = limita(alt(raggio * 6371 * 2.5), 0.05, raggio > 0.7 ? 4.3 : 3.3);
   const sud = (p, d) => { const n = [-p[0] * p[2], -p[1] * p[2], 1 - p[2] * p[2]], m = Math.hypot(...n) || 1; return versore(p.map((c, k) => c + (n[k] / m) * d)); }; // sposta il centro verso nord: la mappa scende e lascia posto ai numeri
   // ---------- la camera, calcolata una volta per tutte: insegue la testa della linea con un po' di inerzia
-  const HZ = 60, FOTO = Math.ceil(durata * HZ) + 2, P = new Float64Array(FOTO * 3), Q = new Float64Array(FOTO), largo = S.map((q, i) => limita(linee[i].tot * 6371 * (q.m === 'aereo' ? 1.15 : 1.5), 190, 9000)); let testaT = 0;
+  const HZ = 60, FOTO = Math.ceil(durata * HZ) + 2, P = new Float64Array(FOTO * 3), Q = new Float64Array(FOTO), MIN = { piedi: 6, bici: 14, aereo: 190 }, largo = S.map((q, i) => { const l = linee[i], km = q.m === 'piedi' || q.m === 'bici' ? 2 * 6371 * Math.max(...l.v.map((v) => angolo(v, l.v[0]))) : l.tot * 6371; return limita(km * (q.m === 'aereo' ? 1.15 : 1.5), MIN[q.m] || 80, 9000); }); let testaT = 0;
   const stato = (t) => { if (t < inizio) return { i: 0, u: 0 }; if (t >= stop) return { i: S.length - 1, u: 1, fine: true }; while (testaT < S.length - 1 && t >= tempi[testaT].c) testaT++; while (testaT > 0 && t < tempi[testaT].a) testaT--; const q = tempi[testaT]; return { i: testaT, u: liscio((t - q.a) / (q.b - q.a)) }; };
   { let p = linee[0].v[0].slice(), vp = [0, 0, 0], lh = Math.log(breve ? 1.2 : 3.3), vh = 0; const partenza = sud(p, -0.12); p = partenza.slice(); const dt = 1 / HZ;
     for (let f = 0; f < FOTO; f++) {
-      const t = f * dt, s = stato(t + 0.12); let m = lungo(linee[s.i], s.u).p, hh = alt(largo[s.i]), wp = 5.2, wh = 3.4;
+      const t = f * dt, s = stato(t + 0.12); let m = lungo(linee[s.i], s.u).p, hh = alt(largo[s.i]), wp = 5.2, wh = 4.2;
       if (t < inizio) { const k = liscio((t - (breve ? 0 : 0.9)) / (inizio - (breve ? 0 : 0.9))); m = versore(partenza.map((c, j) => c + (linee[0].v[0][j] - c) * k)); hh = Math.exp(Math.log(breve ? 1.2 : 3.3) * (1 - k) + Math.log(alt(largo[0])) * k); wp = 7; wh = 7; }
       else if (s.fine) { hh = hTutto; m = sud(centro, Math.min(0.35, raggio * (breve ? 0 : 0.42))); wp = 0.5 + 2.3 * liscio((t - stop) / 1.3); wh = 2.6; }
-      else { const poi = S[s.i + 1] ? largo[s.i + 1] : largo[s.i], qui = Math.min(largo[s.i] * 0.55, poi); hh = alt(limita(largo[s.i] + (qui - largo[s.i]) * liscio((s.u - 0.55) / 0.45), 190, 9000)); }
+      else { const poi = S[s.i + 1] ? largo[s.i + 1] : largo[s.i], qui = Math.max(Math.min(largo[s.i] * 0.55, poi), Math.min(largo[s.i], MIN[S[s.i].m] || 80)); hh = alt(limita(largo[s.i] + (qui - largo[s.i]) * liscio((s.u - 0.55) / 0.45), 4, 9000)); }
       // molla smorzata: niente scatti fra una tratta e l'altra
       for (let j = 0; j < 3; j++) { const a = wp * wp * (m[j] - p[j]) - 2 * wp * vp[j]; vp[j] += a * dt; } p = versore(p.map((c, j) => c + vp[j] * dt)); const a = wh * wh * (Math.log(hh) - lh) - 2 * wh * vh; vh += a * dt; lh += vh * dt; P.set(p, f * 3); Q[f] = lh;
     } }
-  const metti3 = (t, c = cam) => { const f = limita(t * HZ, 0, FOTO - 1.001), i = Math.floor(f), u = f - i, v = [0, 1, 2].map((j) => P[i * 3 + j] * (1 - u) + P[i * 3 + 3 + j] * u), hq = Math.exp(Q[i] * (1 - u) + Q[i + 1] * u); return c.metti(v, hq, 0.46 * liscio(1 - (hq - 0.25) / 1.3) * (1 - liscio((t - stop) / 2))); };
+  const metti3 = (t, c = cam) => { const f = limita(t * HZ, 0, FOTO - 1.001), i = Math.floor(f), u = f - i, v = [0, 1, 2].map((j) => P[i * 3 + j] * (1 - u) + P[i * 3 + 3 + j] * u), hq = Math.exp(Q[i] * (1 - u) + Q[i + 1] * u); c.grezzo = 1 + limita(Math.abs(Q[i + 1] - Q[i]) * HZ - 0.5, 0, 1.4); /* mentre si scende o si sale in fretta bastano foto meno fitte */ return c.metti(v, hq, 0.62 * liscio(1 - (hq - 0.25) / 1.3) * (1 - liscio((t - stop) / 2))); };
   // ---------- coste
   const coste = mondo.coste().map((i) => fatti(mondo.archi[i])), conf = mondo.confini().map((i) => fatti(mondo.archi[i]));
   function fatti(a) { const v = []; for (let i = 0; i < a.length; i += 2) v.push(vett(a[i], a[i + 1])); const c = versore(v.reduce((s, q) => s.map((w, k) => w + q[k]), [0, 0, 0])); return { v, c, r: Math.max(...v.map((q) => angolo(q, c))) }; }
@@ -110,12 +113,30 @@ export function scena(R, { breve = 0 } = {}) {
     x.strokeStyle = 'rgba(255,255,255,.65)'; x.lineWidth = 3; x.beginPath(); x.moveTo(s[0], Y + hh); x.lineTo(s[0], s[1] - 20); x.stroke();
     x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 26; x.shadowOffsetY = 8; tondo(x, X, Y, w, hh, 30); x.fillStyle = 'rgba(12,16,22,.93)'; x.fill(); x.shadowColor = 'transparent'; x.lineWidth = 2; x.strokeStyle = 'rgba(255,255,255,.14)'; x.stroke();
     let tX = X + 36; if (k.n) { x.font = `76px ${SANS}`; x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(k.f, X + 30, Y + hh / 2 + 4); x.textBaseline = 'alphabetic'; tX = X + 142; }
-    x.fillStyle = '#fff'; x.font = `700 ${px}px ${SANS}`; x.fillText(n, tX, Y + (k.n ? 76 : 98)); if (k.n) { x.fillStyle = '#c3cad4'; x.font = `500 34px ${SANS}`; x.fillText(k.n, tX, Y + 122); } x.restore();
+    x.fillStyle = '#fff'; x.font = `700 ${px}px ${SANS}`; x.fillText(n, tX, Y + (k.n ? 76 : 98)); if (k.n) { x.fillStyle = '#c3cad4'; x.font = `500 34px ${SANS}`; x.fillText(q.sotto || k.n, tX, Y + 122); } x.restore();
   };
   const nodo = (x, s, r, vivo) => { x.beginPath(); x.arc(s[0], s[1], r + 4, 0, 7); x.fillStyle = 'rgba(8,14,26,.75)'; x.fill(); x.beginPath(); x.arc(s[0], s[1], r, 0, 7); x.fillStyle = '#fff'; x.fill(); x.beginPath(); x.arc(s[0], s[1], r * 0.62, 0, 7); x.fillStyle = vivo ? '#1c6cf0' : '#5c9dfa'; x.fill(); };
   const disegni = new Map(), segno = (m) => { if (!disegni.has(m)) { const p = new Path2D(); [...icona(m === 'altro' ? 'percorso' : m).children].forEach((e) => { const a = (n) => +(e.getAttribute(n) || 0); if (e.tagName === 'path') p.addPath(new Path2D(e.getAttribute('d'))); else if (e.tagName === 'circle') { p.moveTo(a('cx') + a('r'), a('cy')); p.arc(a('cx'), a('cy'), a('r'), 0, 7); } else if (e.tagName === 'rect') { if (p.roundRect) p.roundRect(a('x'), a('y'), a('width'), a('height'), a('rx')); else p.rect(a('x'), a('y'), a('width'), a('height')); } }); disegni.set(m, p); } return disegni.get(m); };
-  const AEREO = new Path2D('M0-46C5-46 8-38 8-28V-12L44 12V21L8 9V28L20 38V45L0 39-20 45V38L-8 28V9L-44 21V12L-8-12V-28C-8-38-5-46 0-46Z');
-  const mezzo = (x, m, s, dir, al) => { if (al <= 0.01) return; x.save(); x.globalAlpha = al; x.translate(s[0], s[1]); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 16; x.shadowOffsetY = 6; if (m === 'aereo') { x.rotate(dir); x.fillStyle = '#fff'; x.fill(AEREO); } else { x.beginPath(); x.arc(0, 0, 40, 0, 7); x.fillStyle = '#fff'; x.fill(); x.shadowColor = 'transparent'; x.scale(2, 2); x.translate(-12, -12); x.lineWidth = 1.9; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#1457c9'; x.stroke(segno(m)); } x.restore(); };
+  const tondino = (x, m, s, al) => { if (al <= 0.01) return; x.save(); x.globalAlpha = al; x.translate(s[0], s[1]); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = 16; x.shadowOffsetY = 6; { x.beginPath(); x.arc(0, 0, 40, 0, 7); x.fillStyle = '#fff'; x.fill(); x.shadowColor = 'transparent'; x.scale(2, 2); x.translate(-12, -12); x.lineWidth = 1.9; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#1457c9'; x.stroke(segno(m)); } x.restore(); };
+  // ---------- i mezzi in 3D: un modello posato sulla linea, visto dalla stessa camera, un po' più di lato perché si riconosca
+  const VAGONI = 3, sullaVista = (v, U, F) => [v[0] * cam.E[0] + v[1] * cam.E[1] + v[2] * cam.E[2], v[0] * U[0] + v[1] * U[1] + v[2] * U[2], -(v[0] * F[0] + v[1] * F[1] + v[2] * F[2])];
+  function mezzo3d(x, q, r, u, t, i) {
+    const inc = Math.acos(limita(-(cam.F[0] * cam.P[0] + cam.F[1] * cam.P[1] + cam.F[2] * cam.P[2]), -1, 1)), e = limita(0.95 - inc, 0.12, 0.6), ce = Math.cos(e), se = Math.sin(e), Fv = cam.F.map((v, k) => v * ce + cam.U[k] * se), Uv = cam.U.map((v, k) => v * ce - cam.F[k] * se);
+    const volo = !!r.alto, treno = q.m === 'treno', k0 = TAGLIA[q.m] * (volo ? 0.55 + 0.6 * Math.sin(Math.PI * u) : 1) * liscio(u / 0.05) * liscio((1 - u) / 0.04); if (k0 < 2) return;
+    const testa = lungo(r, u), dist = Math.hypot(...testa.p.map((v, k) => v * (1 + testa.alto) - cam.C[k])), ppr = H / 2 / 0.36397 / dist, S0 = cam.su(testa.p, testa.alto); if (!S0[2]) return;
+    // strada fatta in pixel, per ruote, gambe e bielle: cresce sempre allo stesso modo, anche mentre la camera si avvicina
+    const giri = (t - tempi[i].a) * (q.m === 'piedi' ? 2.6 : q.m === 'bici' ? 3 : 4.2), assi = (uu, finestra) => {
+      const du = finestra / ppr / r.tot, a = lungo(r, Math.max(0, uu - du)), b = lungo(r, Math.min(1, uu + du)), p = lungo(r, uu), su = p.p; let f = b.p.map((v, k) => v - a.p[k]); const c = f[0] * su[0] + f[1] * su[1] + f[2] * su[2]; f = versore(f.map((v, k) => v - c * su[k]));
+      let alza = 0; if (volo) alza = limita(Math.cos(Math.PI * uu) * 0.5, -0.3, 0.42) * liscio(uu / 0.08) * liscio((1 - uu) / 0.05); // muso su in partenza, giù in arrivo
+      const sin = [su[1] * f[2] - su[2] * f[1], su[2] * f[0] - su[0] * f[2], su[0] * f[1] - su[1] * f[0]], C = Math.cos(alza), Z = Math.sin(alza), av = f.map((v, k) => v * C + su[k] * Z), al = su.map((v, k) => v * C - f[k] * Z);
+      return [av, sin, al].map((v) => sullaVista(v, Uv, Fv)); };
+    const l = [], metti = (nome, uu, k) => { const p = lungo(r, uu), s = cam.su(p.p, p.alto); l.push({ nome, assi: assi(uu, volo ? 40 : treno ? 44 : 60), x: s[0] - S0[0], y: s[1] - S0[1] - (q.m === 'auto' || q.m === 'bus' ? Math.abs(Math.sin(t * 17)) * 1.6 : q.m === 'piedi' ? Math.abs(Math.sin(giri * 3.1)) * 4 : 0), k, giri }); };
+    metti(q.m, u, k0); if (treno) for (let v = 1; v <= VAGONI; v++) { const d = (v * TAGLIA.treno * 2.06) / ppr / r.tot, uu = u - d; if (uu > 0) metti('vagone', uu, TAGLIA.treno * liscio(uu / 0.04) * liscio((1 - u) / 0.04)); } // i vagoni escono dalla stazione uno alla volta
+    const M = LATO_MEZZI / 2; if (volo) { const g = cam.su(testa.p, 0), o = l[0]; x.globalAlpha = 0.3; x.drawImage(mezzi.disegna([{ ...o, k: o.k * 0.8 }], t, true), g[0] - M, g[1] - M); } else { x.globalAlpha = 0.34; x.drawImage(mezzi.disegna(l, t, true), S0[0] - M + 5, S0[1] - M + 5); } x.globalAlpha = 1;
+    // ciuf ciuf: ogni sbuffo nasce al camino, sale e si allarga. Dipende solo dal tempo, così il video è uguale all'anteprima
+    const fumo = (davanti) => { if (!treno && q.m !== 'nave') return; const ogni = treno ? 0.15 : 0.3, vita = treno ? 1.1 : 1.6, A = treno ? [0.62, 1.2] : [-0.4, 1.1]; for (let n = Math.floor(t / ogni); n * ogni > t - vita; n--) { const tn = n * ogni, w = tempi[i]; if (tn < w.a || tn > w.b) continue; const eta = (t - tn) / vita; if (davanti !== eta < 0.45) continue; const un = liscio((tn - w.a) / (w.b - w.a)), p = lungo(r, un), s = cam.su(p.p), z = assi(un, 26), k = TAGLIA[q.m] * liscio(un / 0.05), rn = Math.sin(n * 12.9898) * 0.5; const X = s[0] + (z[0][0] * A[0] + z[2][0] * (A[1] + eta * 1.5)) * k + rn * 26 * eta, Y = s[1] - (z[0][1] * A[0] + z[2][1] * (A[1] + eta * 1.5)) * k; x.globalAlpha = 0.9 * (1 - eta) ** 1.3 * Math.min(1, u > 0.97 ? (1 - u) / 0.03 : 1); x.fillStyle = eta < 0.3 ? '#ffffff' : '#eef1f5'; for (const [a, b, c] of [[0, 0, 1], [-0.7, 0.25, 0.72], [0.72, 0.18, 0.66], [0.1, -0.6, 0.7]]) { const R0 = k * (0.14 + eta * 0.42); x.beginPath(); x.arc(X + a * R0, Y + b * R0, R0 * c, 0, 7); x.fill(); } } x.globalAlpha = 1; };
+    fumo(false); x.drawImage(mezzi.disegna(l, t), S0[0] - M, S0[1] - M); fumo(true);
+  }
   const stelle = Array.from({ length: 160 }, (_, i) => { const r = (n) => { const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5; return v - Math.floor(v); }; return [r(1) * W, r(2) * H, 0.6 + r(3) * 1.7, 0.2 + r(4) * 0.6]; });
 
   function disegna(x, t) {
@@ -131,16 +152,16 @@ export function scena(R, { breve = 0 } = {}) {
     let g = x.createLinearGradient(0, 0, 0, 620); g.addColorStop(0, 'rgba(2,5,10,.78)'); g.addColorStop(1, 'rgba(2,5,10,0)'); x.fillStyle = g; x.fillRect(0, 0, W, 620); g = x.createLinearGradient(0, H - 480, 0, H); g.addColorStop(0, 'rgba(2,5,10,0)'); g.addColorStop(1, 'rgba(2,5,10,.8)'); x.fillStyle = g; x.fillRect(0, H - 480, W, 480);
     if (fin && !breve) { x.fillStyle = `rgba(2,5,10,${0.34 * liscio(tf / 1.6)})`; x.fillRect(0, 0, W, H); }
     // le linee: quelle fatte, poi quella in corso
-    const partito = t >= inizio, pieno = fin ? 1 : 0.8, via = (r, da, a, coda) => { x.beginPath(); traccia(x, r.v, da, a, r.alto, coda); }, stendi = (volo, al, forte) => { x.strokeStyle = `rgba(40,110,255,${0.3 * al})`; x.lineWidth = volo ? 13 : 17; x.stroke(); x.strokeStyle = `rgba(${forte ? '142,192,255' : '112,170,250'},${al})`; x.lineWidth = volo ? 4.5 : 7; x.stroke(); };
-    let testa = null, dir = 0;
-    if (partito) { linee.forEach((r, i) => { if (i > s.i || (i === s.i && !fin && s.u < 1) || !vicino(r.c, r.r + 0.02)) return; via(r, 0, r.v.length); stendi(!!r.alto, pieno * (r.alto ? 0.8 : 1), false); });
-      if (!fin) { const r = linee[s.i], q = lungo(r, s.u); testa = cam.su(q.p, q.alto); if (s.u < 1) { via(r, 0, q.i, testa[2] ? testa : null); stendi(!!r.alto, 1, true); } const w = lungo(r, Math.min(1, s.u + 0.02)), a = lungo(r, Math.max(0, s.u - 0.02)), A = cam.su(a.p, a.alto), B = cam.su(w.p, w.alto); dir = Math.atan2(B[1] - A[1], B[0] - A[0]) + Math.PI / 2; } }
+    const partito = t >= inizio, pieno = fin ? 1 : 0.8, via = (r, da, a, coda) => { x.beginPath(); traccia(x, r.v, da, a, r.alto, coda); }, stendi = (volo, al, forte, m) => { if (m === 'piedi') { x.lineWidth = 9; x.setLineDash([1, 19]); x.strokeStyle = `rgba(10,30,80,${0.6 * al})`; x.lineWidth = 15; x.stroke(); x.strokeStyle = `rgba(255,255,255,${al})`; x.lineWidth = 9; x.stroke(); x.setLineDash([]); return; } x.strokeStyle = `rgba(40,110,255,${0.3 * al})`; x.lineWidth = volo ? 13 : 17; x.stroke(); x.strokeStyle = `rgba(${forte ? '142,192,255' : '112,170,250'},${al})`; x.lineWidth = volo ? 4.5 : 7; x.stroke(); if (m === 'treno') { x.setLineDash([3, 15]); x.lineCap = 'butt'; x.strokeStyle = `rgba(255,255,255,${0.85 * al})`; x.lineWidth = 13; x.stroke(); x.setLineDash([]); x.lineCap = 'round'; } };
+    let testa = null;
+    if (partito) { linee.forEach((r, i) => { if (i > s.i || (i === s.i && !fin && s.u < 1) || !vicino(r.c, r.r + 0.02)) return; via(r, 0, r.v.length); stendi(!!r.alto, pieno * (r.alto ? 0.8 : 1), false, S[i].m); });
+      if (!fin) { const r = linee[s.i], q = lungo(r, s.u); testa = cam.su(q.p, q.alto); if (s.u < 1) { via(r, 0, q.i, testa[2] ? testa : null); if (r.alto) { x.strokeStyle = 'rgba(4,10,24,.35)'; x.lineWidth = 6; const v = r.alto; r.alto = null; via(r, 0, q.i, cam.su(q.p)); r.alto = v; x.stroke(); via(r, 0, q.i, testa[2] ? testa : null); } /* l'ombra della rotta a terra */ stendi(!!r.alto, 1, true, S[s.i].m); } } }
     // le città già toccate
     const fatte = new Map(); if (partito) S.forEach((q, i) => { if (i > s.i) return; const r = linee[i]; if (!fatte.has(q.da.n + q.da.k)) fatte.set(q.da.n + q.da.k, r.v[0]); if (i < s.i || s.u >= 0.999 || fin) fatte.set(q.a.n + q.a.k, r.v[r.v.length - 1]); });
     const ultimo = S[s.i], chU = ultimo.a.n + ultimo.a.k; fatte.forEach((v, ch) => { const p = cam.su(v); if (p[2]) nodo(x, p, fin ? 9 : ch === chU ? 17 : 11, ch === chU && !fin); });
     // il mezzo in cammino e il cartello all'arrivo
-    if (testa && testa[2]) mezzo(x, ultimo.m, testa, dir, limita(s.u / 0.06, 0, 1) * limita((1 - s.u) / 0.05, 0, 1));
-    S.forEach((q, i) => { if (Math.abs(i - s.i) > 1 || !partito) return; const c = tempi[i], arrivo = c.a + (c.b - c.a) * 0.8, poi = i < S.length - 1 ? c.c + 0.18 : stop + 0.3, al = Math.min((t - arrivo) / 0.22, (poi - t) / 0.2); if (al <= 0) return; const p = cam.su(linee[i].v[linee[i].v.length - 1]); if (p[2]) cartello(x, q.a, p, limita(al, 0, 1), e3((t - arrivo) / 0.35)); });
+    if (testa && testa[2]) { if (TAGLIA[ultimo.m]) mezzo3d(x, ultimo, linee[s.i], s.u, t, s.i); else tondino(x, ultimo.m, testa, limita(s.u / 0.06, 0, 1) * limita((1 - s.u) / 0.05, 0, 1)); }
+    S.forEach((q, i) => { if (Math.abs(i - s.i) > 1 || !partito) return; const c = tempi[i], arrivo = c.a + (c.b - c.a) * 0.8, poi = i < S.length - 1 ? c.c + 0.18 : stop + 0.3, al = Math.min((t - arrivo) / 0.22, (poi - t) / 0.2); if (al <= 0) return; const p = cam.su(linee[i].v[linee[i].v.length - 1]); if (p[2]) cartello(x, q.m === 'piedi' ? { ...q.a, sotto: tx`${q.km.toLocaleString(LOC, { maximumFractionDigits: 1 })} km a piedi` } : q.a, p, limita(al, 0, 1), e3((t - arrivo) / 0.35)); });
     { const al = limita(Math.min((t - inizio + 0.7) / 0.25, (tempi[0].a + (tempi[0].b - tempi[0].a) * 0.35 - t) / 0.25), 0, 1), p = cam.su(linee[0].v[0]); if (al > 0 && p[2]) { nodo(x, p, 17 * al, true); cartello(x, S[0].da, p, al, al); } }
     // chilometri
     const fatti2 = !partito ? 0 : fin ? R.km : prima[s.i] + ultimo.conta * s.u, X0 = 76, Y0 = 330; ombra(x, true); x.fillStyle = '#fff'; const X1 = cifre(x, intero(fatti2), X0, Y0, 128); x.fillStyle = '#dfe5ee'; x.font = `500 50px ${SANS}`; x.fillText('km', X1 + 20, Y0);
@@ -162,17 +183,23 @@ export function scena(R, { breve = 0 } = {}) {
   }
   // le foto della Terra che serviranno, prima di cominciare
   const prepara = async (passo, via) => { await terra.prepara(); const c = []; for (let t = 0; t < durata; t += 0.34) c.push(metti3(t, new Camera(W, H))); await terra.scarica(c, passo, via); };
-  return { canvas: cv, durata, S: R, terra, disegna: (t) => disegna(cx, t), su: disegna, prepara, chiudi: () => terra.chiudi() };
+  return { canvas: cv, durata, S: R, terra, disegna: (t) => disegna(cx, t), su: disegna, prepara, chiudi: () => { terra.chiudi(); mezzi.chiudi(); } };
 }
 
 // ---------- Lo schermo ----------
 async function mandaFile(file) { let puo = false; try { puo = navigator.canShare && navigator.canShare({ files: [file] }); } catch (e) { /* no */ } if (puo) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } } scarica(file); avviso('Video scaricato'); }
+// Che cosa si apre con la matita: le tratte del viaggio, il giro, o tutto l'anno
+async function correggi(q) { const m = await import('./tratte.js'); if (q.viaggio) m.apriTratte(q.viaggio); else if (q.giro && !q.giro.v) import('./giri.js').then((g) => g.apriGiro(q.giro)); else m.apriRevisione(); }
+const firma = () => JSON.stringify([dati.viaggi.map((v) => (v.mosse || []).map((q) => [q.m, q.km])), dati.tragitti.map((t) => [t.m, t.x])]);
+const aggiorna = (q) => (q.giro && q.giro.t ? { giro: { ...q.giro, t: q.giro.t.map((t) => dati.tragitti.find((z) => z.id === t.id)).filter((t) => t && !t.x) } } : q);
 export async function apriFilm(quale) {
   const son = musica.suonatore(); let chiuso = false, raf = 0, s = null;
   const visibile = () => { if (son) son.pausa(document.hidden || fermo); }; let fermo = false;
   const attesa = h('p.vuoto', { style: 'padding:45vh 20px 0;text-align:center;max-width:none', role: 'status' }, 'Preparo il film…');
   const f = apriFoglio({ nome: 'film', etichetta: 'Il film degli spostamenti', tutto: true, libero: true, vivo: false, alChiudere: () => { chiuso = true; cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', visibile); if (son) son.chiudi(); if (s) s.chiudi(); }, corpo: (c) => { c.style.padding = 0; metti(c, [h('div.storia', attesa, h('div.sopra', h('button.tondo', { type: 'button', 'aria-label': 'Chiudi', onclick: () => indietro() }, icona('chiudi'))))]); } });
   document.addEventListener('visibilitychange', visibile);
+  await monta();
+  async function monta() {
   try {
     const conMusica = son ? son.prepara().catch(() => false) : null, [R] = await Promise.all([racconto(quale), caratteriPronti()]); if (chiuso) return;
     if (!R.passi.length) { indietro(); avviso('Qui non c\'è ancora uno spostamento da raccontare'); return; }
@@ -185,23 +212,27 @@ export async function apriFilm(quale) {
   function ferma(v) { if (!v && t >= s.durata - 0.05) { t = 0; fermo = false; if (son) son.pausa(false); suona(); segna(); return; } fermo = v; if (son) son.pausa(v); if (!v && son && !son.suona) suona(); segna(); }
   const bMuto = son ? h('button.tondo', { type: 'button', onclick: () => { son.muto(!musica.muto()); segnaMuto(); } }) : null, segnaMuto = () => { if (!bMuto) return; const v = musica.muto(); bMuto.replaceChildren(icona(v ? 'muto' : 'suono')); bMuto.setAttribute('aria-label', dico(v ? 'Accendi la musica' : 'Spegni la musica')); }; segnaMuto(); segna();
   const salta = (d) => { t = limita(t + d, 0, s.durata - 0.06); suona(); };
-  f.corpoEl.replaceChildren(h('div.storia.film', cv, h('div.tacche', { 'aria-hidden': 'true' }, tacca), h('div.sopra', bMuto, bPlay, h('button.tondo', { type: 'button', 'aria-label': 'Chiudi', onclick: () => indietro() }, icona('chiudi'))),
+  f.corpoEl.replaceChildren(h('div.storia.film', cv, h('div.tacche', { 'aria-hidden': 'true' }, tacca), h('div.sopra', h('button.tondo', { type: 'button', 'aria-label': 'Cambia i mezzi', onclick: () => { if (!fermo) ferma(true); correggi(quale); } }, icona('matita')), bMuto, bPlay, h('button.tondo', { type: 'button', 'aria-label': 'Chiudi', onclick: () => indietro() }, icona('chiudi'))),
     h('div.zone', h('button', { type: 'button', 'aria-label': 'Indietro di cinque secondi', onclick: () => salta(-5) }), h('button', { type: 'button', 'aria-label': 'Pausa o riprendi', onclick: () => ferma(!fermo) })),
     h('div.fondo', bottone('.secondario', 'cronologia', 'Da capo', () => { t = 0; fermo = false; if (son) son.pausa(false); suona(); segna(); }), bottone('.primario', 'video', 'Fai il video', () => { if (!fermo) ferma(true); apriVideo(s, f.foto); })),
     h('a.fonte-mappa', { href: 'https://s2maps.eu', target: '_blank', rel: 'noopener' }, 'Foto: Sentinel-2 cloudless di EOX, NASA')));
   const passo = (ora) => {
-    if (chiuso) return; raf = requestAnimationFrame(passo); const dt = Math.max(0, (ora - prima) / 1000); prima = ora; if (foglioAperto() !== f) return; if (!fermo && dt < 0.6) t += dt;
+    if (chiuso) return; raf = requestAnimationFrame(passo); const dt = Math.max(0, (ora - prima) / 1000); prima = ora; if (foglioAperto() !== f) { sopra = true; return; } if (sopra) { sopra = false; if (firma() !== prima0) { rifai(); return; } } if (!fermo && dt < 0.6) t += dt;
     if (!fermo && !finale && son && son.suona && t >= s.durata - musica.FINALE) { finale = true; son.finale(); }
     if (t >= s.durata - 0.05 && !fermo) { t = s.durata - 0.05; fermo = true; segna(); }
     s.su(x, t); tacca.style.setProperty('--v', (t / s.durata) * 100 + '%');
   };
+  const prima0 = firma(); let sopra = false;
   f.prova = { s, get t() { return t; }, set t(v) { t = v; }, ferma }; prima = performance.now(); raf = requestAnimationFrame(passo); suona();
+  // cambiato un mezzo: il film riparte con quello giusto
+  function rifai() { cancelAnimationFrame(raf); s.chiudi(); s = null; if (son) son.zitto(); quale = aggiorna(quale); attesa.textContent = dico('Preparo il film…'); f.corpoEl.replaceChildren(h('div.storia', attesa, h('div.sopra', h('button.tondo', { type: 'button', 'aria-label': 'Chiudi', onclick: () => indietro() }, icona('chiudi'))))); if (son) son.pausa(false); monta(); }
+  }
 }
 function apriVideo(s, foto) {
   const T = s.durata; let via = false;
   apriFoglio({ nome: 'video-film', titolo: 'Il video del film', vivo: false, alChiudere: () => { via = true; }, corpo: (c, f) => {
     const box = h('div.anteprima.verticale', { hidden: true }), barra = h('i', { style: 'width:0' }), st = h('p.piccolo-testo', { role: 'status', style: 'margin-top:8px' }, 'Preparo il video…'), az = h('div.righe-bottoni');
-    metti(c, [h('p.testo', tx`${T} secondi in verticale, con la nostra colonna sonora: pronto per storie e reel.`), h('p.piccolo-testo', 'Si vedono le città e le strade grandi, compresa la città dove abiti. La via no.'), box, h('div.barretta', { style: 'margin-top:14px' }, barra), st, az]);
+    metti(c, [h('p.testo', tx`${T} secondi in verticale, con la nostra colonna sonora: pronto per storie e reel.`), h('p.piccolo-testo', 'Si vede la città dove abiti, non la via. Nelle camminate in viaggio la mappa si avvicina: si può intuire dove dormivi.'), box, h('div.barretta', { style: 'margin-top:14px' }, barra), st, az]);
     (async () => {
       try {
         await Promise.race([foto, new Promise((ok) => setTimeout(ok, 60000))]).catch(() => {}); if (via) return; const v = await import('./video.js'), file = await v.codifica({ canvas: s.canvas, disegna: s.disegna }, T, (p) => { if (!via) { barra.style.width = p * 100 + '%'; st.textContent = tx`Creo il video: ${Math.round(p * 100)}%`; } }, 'gratta-e-viaggia-film', () => via, { musica, qualita: 0.16 }); if (via) return;

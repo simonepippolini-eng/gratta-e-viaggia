@@ -4,7 +4,7 @@ import { oggi, dataOk, dataLunga, periodo, leggiLS, scriviLS } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, avviso } from './fogli.js';
 import { icona } from './icone.js';
 import { info, distanzaKm, paeseDi } from './geo.js';
-import { dati, cambia, cambiaAnnullabile, viaggioDi, dateViaggio, postiDelViaggio } from './dati.js';
+import { dati, cambia, cambiaAnnullabile, viaggioDi, dateViaggio, postiDelViaggio, tappeNeiGiorni } from './dati.js';
 import { apriCerca } from './schede.js';
 import { caricaLuoghi, luogo } from './luoghi.js';
 import { aeroporti, vicinoA, segniTratte } from './spostamenti.js';
@@ -57,13 +57,19 @@ function aggiungi(s, l, usa, chip) {
 const casa = () => (dati.zona ? [{ n: dati.zona.n, p: [dati.zona.lon, dati.zona.lat] }] : []);
 
 // Le tratte di un viaggio già nella mappa: ogni tocco si salva subito
+// Un viaggio segnato a mano ha solo le tappe: una tratta da una all'altra, da casa e ritorno, con un mezzo da confermare
+export function proposte(v) {
+  const t = tappeNeiGiorni(v).slice().sort((a, b) => String(a.data).localeCompare(String(b.data))), z = dati.zona, d = dateViaggio(v), l = t.map((p) => ({ p: [p.lon, p.lat], g: p.data || d.dal })), casa = z && [z.lon, z.lat];
+  if (casa && l.length && l.every((q) => distanzaKm(q.p, casa) > 5)) { l.unshift({ p: casa, g: d.dal }); l.push({ p: casa, g: d.al || d.dal }); }
+  return l.slice(1).map((q, i) => { const a = l[i].p, aria = distanzaKm(a, q.p), m = aria > 400 ? 'aereo' : 'auto'; return aria < 0.5 ? null : { m, g: q.g || '', km: Math.round(aria * (m === 'aereo' ? 1 : 1.2) * 10) / 10, min: 0, p: codifica([a, q.p]), c: 1 }; }).filter(Boolean).slice(0, MAX_TRATTE);
+}
 export async function apriTratte(id) {
-  await caricaLuoghi(); const aer = await aeroporti(), v0 = viaggioDi(id); if (!v0) return; let f = null;
-  const s = { aer, aperta: -1, tolte: (l) => { const z = segniTratte(l); if (z.length) cambia({ t: 'scartati', l: z }); }, /* tolta da lui: un file nuovo non la rimette */ nuova: null, giorno: dateViaggio(v0).dal, mosse: () => (viaggioDi(id) || {}).mosse || [], ridisegna: () => f.ridisegna(),
+  await caricaLuoghi(); const aer = await aeroporti(), v0 = viaggioDi(id); if (!v0) return; let f = null; const pronte = (v0.mosse || []).length ? [] : proposte(v0), daConfermare = () => pronte.length > 0 && !(viaggioDi(id).mosse || []).length && !tolto; let tolto = false;
+  const s = { aer, aperta: -1, tolte: (l) => { const z = segniTratte(l); if (z.length) cambia({ t: 'scartati', l: z }); }, /* tolta da lui: un file nuovo non la rimette */ nuova: null, giorno: dateViaggio(v0).dal, mosse: () => (daConfermare() ? pronte : (viaggioDi(id) || {}).mosse || []), ridisegna: () => f.ridisegna(),
     luoghi: () => [...casa(), ...postiDelViaggio(id).map((p) => ({ n: p.nome, p: [p.lon, p.lat] }))],
-    cambiato: (l) => { const { mosse, ...v } = viaggioDi(id); cambia({ t: 'viaggio', v: { ...v, ...(l.length ? { mosse: l } : {}), mano: true } }); } };
+    cambiato: (l) => { tolto = true; const { mosse, ...v } = viaggioDi(id); cambia({ t: 'viaggio', v: { ...v, ...(l.length ? { mosse: l } : {}), mano: true } }); } };
   if (!s.mosse().length) s.nuova = { da: 0, a: 1, m: 'aereo', g: s.giorno || oggi() };
-  f = apriFoglio({ nome: 'tratte', titolo: 'Come ti sei mosso', sotto: v0.nome, vivo: false, corpo: (c) => { metti(c, [h('p.testo', 'Tocca una tratta per cambiare mezzo o toglierla. Se manca uno scalo, aggiungilo in fondo.'), corpoTratte(s)]); } });
+  f = apriFoglio({ nome: 'tratte', titolo: 'Come ti sei mosso', sotto: v0.nome, vivo: false, corpo: (c) => { metti(c, [h('p.testo', daConfermare() ? 'Ho messo una tratta per ogni tappa, tirando a indovinare il mezzo. Tocca quelle sbagliate e cambialo.' : 'Tocca una tratta per cambiare mezzo o toglierla. Se manca uno scalo, aggiungilo in fondo.'), daConfermare() ? h('div.righe-bottoni', bottone('.primario', 'fatto', 'Va bene così', () => { s.cambiato(pronte); chiudiFoglio(f); })) : null, corpoTratte(s)]); } });
 }
 // Un viaggio ancora da aggiungere (da Google o dal diario dell'app): nome, tappe e tratte si sistemano prima. q viene cambiato sul posto.
 export async function apriControllo(q, alChiudere = () => {}) {

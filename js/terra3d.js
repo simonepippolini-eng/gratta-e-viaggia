@@ -2,7 +2,7 @@
 // Da lontano vale la foto di base (NASA Blue Marble); da vicino i riquadri di Sentinel-2 cloudless 2016 (EOX, CC BY 4.0).
 import { limita } from './base.js';
 
-const RAD = Math.PI / 180, N = 8, ZMAX = 11;
+const RAD = Math.PI / 180, N = 8, ZMAX = 14;
 const RIQUADRI = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/';
 export const vett = (lon, lat) => { const c = Math.cos(lat * RAD); return [c * Math.cos(lon * RAD), c * Math.sin(lon * RAD), Math.sin(lat * RAD)]; };
 export const gradi = (v) => [Math.atan2(v[1], v[0]) / RAD, Math.asin(limita(v[2] / Math.hypot(...v), -1, 1)) / RAD];
@@ -77,7 +77,7 @@ export class Terra {
     const o = [], per = this.H / 2 / TY, giu = (z, x, y) => {
       const q = this.nodo(z, x, y), d = Math.acos(limita(punto3(q.c, cam.P), -1, 1)); if (d > q.r + cam.vista) return;
       const dist = Math.max(cam.h * 0.75, Math.hypot(q.c[0] - cam.C[0], q.c[1] - cam.C[1], q.c[2] - cam.C[2]) - q.r);
-      if (z < 3 || (z < ZMAX && (q.largo / dist) * per > 560)) { for (let i = 0; i < 4; i++) giu(z + 1, x * 2 + (i & 1), y * 2 + (i >> 1)); return; }
+      if (z < 3 || (z < ZMAX && (q.largo / dist) * per > 600 * (cam.grezzo || 1))) { for (let i = 0; i < 4; i++) giu(z + 1, x * 2 + (i & 1), y * 2 + (i >> 1)); return; }
       if (z > 4) { let a = 9, b = -9, c = 9, e = -9; for (const i of [0, N, (N + 1) * N, (N + 1) ** 2 - 1, ((N + 1) ** 2 - 1) / 2]) { const s = cam.su([q.v[i * 3], q.v[i * 3 + 1], q.v[i * 3 + 2]]); if (!s[0] && !s[1]) { a = c = -9; b = e = 9; break; } const X = s[0] / this.W, Y = s[1] / this.H; a = Math.min(a, X); b = Math.max(b, X); c = Math.min(c, Y); e = Math.max(e, Y); } if (a > 1.02 || b < -0.02 || c > 1.02 || e < -0.02) return; }
       o.push(q);
     };
