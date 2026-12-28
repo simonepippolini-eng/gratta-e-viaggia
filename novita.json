@@ -1,5 +1,21 @@
 [
   {
+    "v": "2.15",
+    "data": "2026-12-28",
+    "it": [
+      "Casa e lavoro: dimmi dove lavori, in «Posizione, spostamenti e passi». La strada fra i due e i dintorni contano come chilometri, non come viaggi.",
+      "Se torni spesso nello stesso posto basta dirlo una volta, dalla domanda che ti faccio al ritorno. Tolgo anche i viaggi di quel tipo già segnati, se vuoi.",
+      "Treni e auto non partono più dalla città sbagliata: quando Google sbaglia il primo o l'ultimo punto lo correggo, anche nei viaggi già salvati.",
+      "Nel film di un viaggio lungo i giretti in città non si vedono più; i chilometri restano nel totale."
+    ],
+    "en": [
+      "Home and work: tell me where you work, under “Location, journeys and steps”. The way between the two and the area around count as kilometres, not as trips.",
+      "If you often go back to the same place, just say so once, from the question I ask when you're back. I can also remove trips of that kind already recorded.",
+      "Trains and cars no longer start from the wrong city: when Google gets the first or last point wrong I fix it, in trips already saved too.",
+      "In the film of a long trip the short hops around town no longer appear; the kilometres stay in the total."
+    ]
+  },
+  {
     "v": "2.14.2",
     "data": "2026-12-28",
     "it": [

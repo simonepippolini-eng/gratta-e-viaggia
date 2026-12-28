@@ -13,9 +13,10 @@ const data = (v) => (dataOk(v) ? v : '');
 const volte = (v) => Math.max(1, Math.min(99, Math.floor(+v) || 1));
 
 export const MAX_FOTO = 5;
-export const vuoto = () => ({ versione: 2, nome: '', casa: '', paesi: {}, regioni: {}, posti: [], viaggi: [], persone: [], desideri: [], canzoni: {}, zona: null, passi: {}, salite: {}, moto: {}, uscite: [], mete: [], tragitti: [], scartati: [], fatti: [], archivio: null, aggiornato: null });
+export const vuoto = () => ({ versione: 2, nome: '', casa: '', paesi: {}, regioni: {}, posti: [], viaggi: [], persone: [], desideri: [], canzoni: {}, zona: null, abituali: [], passi: {}, salite: {}, moto: {}, uscite: [], mete: [], tragitti: [], scartati: [], fatti: [], archivio: null, aggiornato: null });
 const canzoneOk = (a, c) => /^\d{4}$/.test(a) && /^(track|album|playlist|artist):[A-Za-z0-9]{22}$/.test(c); // la musica del riepilogo di un anno, da Spotify
 // la città da cui partono i viaggi, e i passi di ogni giorno: stanno solo nei dati di chi usa l'app, mai nei link condivisi
+const pulisciAbituali = (l) => (Array.isArray(l) ? l : []).map((z) => pulisciZona(z)).filter(Boolean).slice(0, 12);
 const pulisciZona = (z) => (z && isFinite(+z.lat) && isFinite(+z.lon) && Math.abs(+z.lat) <= 90 && Math.abs(+z.lon) <= 180 && testo(z.n, 60).trim() ? { n: testo(z.n, 60).trim(), lat: Math.round(+z.lat * 100) / 100, lon: Math.round(+z.lon * 100) / 100, k: paeseEsiste(String(z.k)) ? String(z.k) : '' } : null);
 const mettiPassi = (d, g, dove = 'passi') => { const m = d[dove], max = dove === 'passi' ? 200000 : 9000; for (const [k, n] of Object.entries(g || {})) { const v = Math.round(+n); if (data(k) && v > 0 && v <= max && v > (m[k] || 0)) m[k] = v; } };
 // km a piedi e in bici di ogni giorno, dal file di Google: [piedi, bici]. Come i passi, contano solo in salita.
@@ -133,7 +134,7 @@ export function normalizza(d) {
   { const ids = new Set(); v.tragitti = inFila((Array.isArray(d.tragitti) ? d.tragitti : []).map(pulisciTragitto).filter((t) => t && !ids.has(t.id) && ids.add(t.id))); }
   if (Array.isArray(d.scartati)) scarta(v, d.scartati);
   v.fatti = [...new Set((Array.isArray(d.fatti) ? d.fatti : []).map((x) => testo(x, 30)).filter(Boolean))].slice(0, 50);
-  v.archivio = pulisciArchivio(d.archivio); v.zona = pulisciZona(d.zona); mettiPassi(v, d.passi); mettiPassi(v, d.salite, 'salite'); mettiMoto(v, d.moto); mettiUscite(v, d.uscite);
+  v.archivio = pulisciArchivio(d.archivio); v.zona = pulisciZona(d.zona); v.abituali = pulisciAbituali(d.abituali); mettiPassi(v, d.passi); mettiPassi(v, d.salite, 'salite'); mettiMoto(v, d.moto); mettiUscite(v, d.uscite);
   v.aggiornato = typeof d.aggiornato === 'string' ? d.aggiornato : null;
   return v;
 }
@@ -180,6 +181,7 @@ function applica(d, op) {
     case 'togli-persona': d.persone = d.persone.filter((q) => q.id !== op.id); d.viaggi.forEach((v) => { v.con = v.con.filter((q) => q !== op.id); }); break;
     case 'desiderio': d.desideri = d.desideri.filter((k) => k !== op.k); if (op.si && paeseEsiste(op.k)) d.desideri.push(op.k); break;
     case 'canzone': d.canzoni = { ...d.canzoni }; if (canzoneOk(op.anno, op.id)) d.canzoni[op.anno] = op.id; else delete d.canzoni[op.anno]; break;
+    case 'abituali': d.abituali = pulisciAbituali(op.l); break;
     case 'zona': d.zona = pulisciZona(op.z); break;
     case 'archivio': d.archivio = pulisciArchivio(op.q); break;
     case 'passi': d.passi = { ...d.passi }; mettiPassi(d, op.g); break; // contano solo in salita: un telefono che ne sa meno non toglie niente
@@ -217,7 +219,7 @@ function unisci(d, o) {
   for (const l of ['viaggi', 'persone', 'posti', 'mete', 'tragitti']) for (const x of o[l]) if (!d[l].some((q) => q.id === x.id)) d[l].push(x);
   for (const k of o.desideri) if (!d.desideri.includes(k)) d.desideri.push(k);
   d.tragitti = inFila(d.tragitti); scarta(d, o.scartati); d.fatti = [...new Set([...d.fatti, ...o.fatti])]; d.canzoni = { ...o.canzoni, ...d.canzoni };
-  mettiPassi(d, o.passi); mettiPassi(d, o.salite, 'salite'); mettiMoto(d, o.moto); mettiUscite(d, o.uscite); if (!d.zona) d.zona = o.zona; if (!d.archivio) d.archivio = o.archivio;
+  mettiPassi(d, o.passi); mettiPassi(d, o.salite, 'salite'); mettiMoto(d, o.moto); mettiUscite(d, o.uscite); if (!d.zona) d.zona = o.zona; if (!d.abituali.length) d.abituali = o.abituali; if (!d.archivio) d.archivio = o.archivio;
   if (!d.nome) d.nome = o.nome;
   if (!d.casa) d.casa = o.casa;
 }
@@ -263,7 +265,7 @@ function differenza(prima, dopo) {
     const a = new Map(prima[l].map((x) => [x.id, x])), b = new Map(dopo[l].map((x) => [x.id, x]));
     for (const id of new Set([...a.keys(), ...b.keys()])) if (diverso(a.get(id), b.get(id))) op.liste[l][id] = a.get(id) || null;
   }
-  for (const c of ['nome', 'casa', 'desideri', 'canzoni', 'zona', 'passi', 'salite', 'moto', 'uscite', 'tragitti', 'scartati', 'fatti', 'archivio']) if (diverso(prima[c], dopo[c])) op.campi[c] = prima[c];
+  for (const c of ['nome', 'casa', 'desideri', 'canzoni', 'zona', 'abituali', 'passi', 'salite', 'moto', 'uscite', 'tragitti', 'scartati', 'fatti', 'archivio']) if (diverso(prima[c], dopo[c])) op.campi[c] = prima[c];
   return op;
 }
 // Come cambia(), ma restituisce la funzione che annulla solo questa modifica

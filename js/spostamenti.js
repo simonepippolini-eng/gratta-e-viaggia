@@ -1,10 +1,11 @@
 // Dal file degli Spostamenti di Google Maps ai viaggi: dove hai dormito, quando sei partito, come ti sei mosso, che viaggio era.
+import { abituale } from './zona.js';
 import { isoDi, oggi, pausa, semplifica, uid } from './base.js';
 import { info, paeseDi, distanzaKm } from './geo.js';
 import { viaggioVero, dati, altreCase, segnoPosto, dateViaggio, postiDelViaggio, pulisciMosse, pulisciTragitto, segnoTratta, inCoda, ultimoG } from './dati.js';
 import { caricaLuoghi, luogo } from './luoghi.js';
 import { tipoDi } from './tipi.js';
-import { codifica, conMezzo, decodifica, snellisci, lunghezza, mezzoVero, MAX_TRATTE } from './mosse.js';
+import { codifica, conMezzo, decodifica, snellisci, lunghezza, mezzoVero, MAX_TRATTE, capiGiusti } from './mosse.js';
 import { punto, ms } from './cronologia.js';
 
 const ORA = 36e5, G = 864e5, NOTTE = 3.5 * ORA; // «dove dormi» = dove sei alle 3 e mezza
@@ -54,8 +55,12 @@ const pulisciVia = (l) => l.filter((p, i) => !i || i === l.length - 1 || distanz
 const inMare = (a, b) => { let n = 0; for (let i = 1; i <= 9; i++) if (!paeseDi(a[0] + ((b[0] - a[0]) * i) / 10, a[1] + ((b[1] - a[1]) * i) / 10)) n++; return n >= 6; };
 // Google scambia i voli per treni e auto, e a volte non li segna proprio: chi fa scalo sembra arrivato per magia.
 // Un volo si riconosce dagli aeroporti ai due capi e dal fatto che in mezzo il telefono non ha visto niente.
+function conCapi({ visite, tratte }) {
+  const E = [...visite.map((v) => ({ a: v.a, b: v.b, da: v.p, al: v.p })), ...tratte].sort((p, q) => p.a - q.a || p.b - q.b), posto = new Map(E.map((e, i) => [e, i]));
+  return tratte.map((q) => { if (q.m === 'aereo' || !q.via.length) return q; const i = posto.get(q), u = E[i - 1], d = E[i + 1], pt = [q.da, ...q.via, q.al], n = capiGiusti(pt, u && q.a - u.b < 6 * ORA ? u.al : null, d && d.a - q.b < 6 * ORA ? d.da : null); return n === pt ? q : { ...q, da: n[0], al: n[n.length - 1], via: n.slice(1, -1), km: lunghezza(n) }; });
+}
 export async function completaVoli(x) {
-  if (x.completo) return x; const aer = await aeroporti(), { visite, tratte, P = [] } = x, porto = (p) => vicinoA(aer, p, 3.2); // stretto: la stazione di Rogoredo è a 4 km da Linate
+  if (x.completo) return x; const aer = await aeroporti(), { visite, P = [] } = x, tratte = conCapi(x), porto = (p) => vicinoA(aer, p, 3.2); // stretto: la stazione di Rogoredo è a 4 km da Linate
   const o = tratte.map((q) => {
     const v = q.km / Math.max(0.01, (q.b - q.a) / ORA); if ((q.m === 'piedi' && v > 14) || (q.m === 'bici' && v > 45)) q = { ...q, m: 'altro', km: Math.min(q.km, distanzaKm(q.da, q.al) * 1.3) }; // a piedi non si fanno 80 km in venti minuti
     if (q.m === 'aereo') return q; const aria = distanzaKm(q.da, q.al), ore = (q.b - q.a) / ORA; if (aria < 150) return q;
@@ -137,7 +142,7 @@ export function nottiECasa(visite, casa, tratte = null) {
   N.forEach((q) => { while (b < N.length && N[b].n <= q.n + 75) piu(N[b++], 1); while (N[a].n < q.n - 75) piu(N[a++], -1); let m = 0, x = null; conta.forEach((c, g) => { if (c > m) { m = c; x = g; } }); q.casa = casa || x.p; if (!x.casa++) x.da = q.n; });
   const basi = [...gr.filter((g) => (g.casa >= 60 && g.n >= 40) || (g.n >= 25 && g.volte >= 5)).sort((x, y) => y.n - x.n), ...basiNote().map((p) => ({ p, n: 1e6, da: -1e9 }))].filter((g, i, l) => !l.slice(0, i).some((x) => distanzaKm(x.p, g.p) <= LONTANO));
   // base: la casa in cui si dorme quella notte, anche se non è quella di adesso; fuori: né l'una né le altre
-  N.forEach((q) => { q.qui = distanzaKm(q.casa, q.p) <= LONTANO; q.base = q.qui ? null : basi.find((g) => distanzaKm(g.p, q.p) <= LONTANO && !(g.casa >= 60 && g.da > q.n)) || null; q.fuori = !q.qui && !q.base; });
+  N.forEach((q) => { q.qui = distanzaKm(q.casa, q.p) <= LONTANO || abituale(q.p); q.base = q.qui ? null : basi.find((g) => distanzaKm(g.p, q.p) <= LONTANO && !(g.casa >= 60 && g.da > q.n)) || null; q.fuori = !q.qui && !q.base; });
   if (tratte && N.length) colma(visite, tratte, notti, N, basi.map((g) => g.p));
   return { notti, N, basi: basi.map((g) => g.p) };
 }
@@ -192,11 +197,11 @@ function giornate(visite, casa, viaggi, basi = []) {
   const o = [], volte = []; let c = null;
   const chiudi = (rientro) => { if (c && rientro && c.t1 - c.t0 >= 3 * ORA && c.t1 - c.t0 < 30 * ORA && !viaggi.some((w) => { const a = w.a * G + NOTTE - w.off * 6e4, b = w.b * G + NOTTE - w.off * 6e4; return c.t0 < b + G / 2 && c.t1 > a - G / 2; })) o.push(c); c = null; };
   visite.forEach((v) => {
-    const km = Math.min(distanzaKm(casa, v.p), ...basi.map((b) => distanzaKm(b, v.p))); if (km <= LONTANO) { if (km < 40) chiudi(true); return; }
+    const km = Math.min(distanzaKm(casa, v.p), ...basi.map((b) => distanzaKm(b, v.p))); if (km <= LONTANO || abituale(v.p)) { if (km < 40) chiudi(true); return; }
     const ore = (v.b - v.a) / ORA; if (!c) c = { gita: true, n: 0, casa, off: v.off, t0: v.a, t1: v.b, p: v.p, ore: 0 }; c.t1 = v.b; if (ore > c.ore) { c.ore = ore; c.p = v.p; }
   });
   return o.filter((q) => { if (q.ore < 2) return false; const g = volte.find((z) => distanzaKm(z.p, q.p) < 15); if (g) g.l.push(q.t0); else volte.push({ p: q.p, l: [q.t0] }); return true; })
-    .filter((q) => { const g = volte.find((z) => distanzaKm(z.p, q.p) < 15); return g.l.filter((t) => Math.abs(t - q.t0) < 45 * G).length < 5; });
+    .filter((q) => { const g = volte.find((z) => distanzaKm(z.p, q.p) < 15); return g.l.filter((t) => Math.abs(t - q.t0) < 30 * G).length < 3; });
 }
 // Tutti i passaggi da una città all'altra, anche in giornata: { l tragitti, coperti i giorni di cui si sa qualcosa, dal il primo }.
 // La zona di casa (60 km), quella di una casa di prima e le città vicine fra loro (40 km) contano come una sola. Chi si ferma meno di un'ora è di passaggio; gli scali restano segnati nel tragitto.

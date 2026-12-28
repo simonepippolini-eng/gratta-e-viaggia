@@ -12,6 +12,7 @@ import { apriViaggio, modificaViaggio, puntiPercorso, tempo, invitoFilm } from '
 import { schedaPosto } from './schede.js';
 import { quanti } from './passi.js';
 import { TIPI, tipoDi, tipoViaggio, sceltaTipo, filtroTipi } from './tipi.js';
+import { diRoutine, kmRoutine } from './zona.js';
 import { mostraPercorso, chiudiSopra } from './vista.js';
 export { aeroporti, vicinoA };
 
@@ -65,7 +66,7 @@ function conScali(c, k) {
 }
 // Tutti i giri di un anno (anno vuoto: tutti), dal primo all'ultimo
 export function giriDi(anno = '', aer = []) {
-  const reg = giriDa(dati.tragitti), veri = dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).filter((q) => q.d.dal && q.d.dal <= oggi() && viaggioVero(q.v)), presi = new Set();
+  const reg = giriDa(dati.tragitti.filter((t) => !diRoutine(t))), veri = dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).filter((q) => q.d.dal && q.d.dal <= oggi() && viaggioVero(q.v)), presi = new Set();
   // un giro che cade dentro un viaggio segnato è quel viaggio: nome, foto e mezzi sono i suoi
   veri.forEach((q) => {
     const al = q.d.al || q.d.dal, dentro = reg.filter((g) => !g.v && g.dal <= al && g.al >= q.d.dal && giorni(q.d.dal, g.dal) >= -2 && giorni(al, g.al) <= 2); if (!dentro.length) return; presi.add(q.v.id);
@@ -114,7 +115,7 @@ export async function apriGiri(anno) {
     const perTipo = l.filter((g, i) => !tipo || tipi[i] === tipo), ct = citta(perTipo).filter((q) => q.volte > 1); if (solo && !ct.some((q) => q.n === solo)) solo = '';
     const mostra = solo ? perTipo.filter((g) => mete(g).some((q) => q.nome === solo)) : perTipo, mesi = [...new Set(mostra.map((g) => g.dal.slice(0, 7)))];
     metti(c, [anni.length > 1 ? h('div.etichette.anni', { role: 'group', 'aria-label': 'Anno' }, anni.map((a) => h('button.etichetta', { type: 'button', 'aria-pressed': String(a === anno), onclick: () => { anno = a; solo = ''; tipo = ''; f.ridisegna(); } }, a))) : null,
-      h('p.testo', { style: 'margin-top:14px' }, tx`Nel ${anno}: ${plurale(l.length, 'giro', 'giri')}, ${quantiKm(km)}.`),
+      h('p.testo', { style: 'margin-top:14px' }, tx`Nel ${anno}: ${plurale(l.length, 'giro', 'giri')}, ${quantiKm(km)}.`), kmRoutine(anno).n ? h('p.piccolo-testo', tx`Più ${quantiKm(kmRoutine(anno).km)} fra casa e lavoro, che non contano come viaggi.`) : null,
       l.length ? bottone('.primario', 'percorso', 'Vedi tutto sulla mappa', () => { chiudiTutti(); tuttiSullaMappa(anno, mostra, mostra.reduce((s, q) => s + q.km, 0)); }) : null,
       l.length ? invitoFilm({ anno }, tx`Il film del ${anno}`, 'Tutti gli spostamenti visti dal satellite') : null,
       filtroTipi(tipi, tipo, (t) => { tipo = t; solo = ''; f.ridisegna(); }),

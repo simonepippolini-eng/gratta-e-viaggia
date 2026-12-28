@@ -13,6 +13,16 @@ export function decodifica(s) {
   while (i < s.length) { y += num(); x += num(); o.push([x / 1e4, y / 1e4]); } return o;
 }
 export function tracciatoBuono(s) { try { return typeof s === 'string' && s.length > 3 && s.length <= 6000 && /^[?-~]+$/.test(s) && decodifica(s).every((q) => Math.abs(q[0]) <= 180.01 && Math.abs(q[1]) <= 90); } catch (e) { return false; } }
+// A volte Google scrive la città sbagliata come partenza o arrivo (Bologna, quando il treno parte da Milano) mentre la strada è giusta.
+// Se il primo punto è lontano dal secondo e dal posto in cui si era prima, si toglie; lo stesso in fondo. prima, dopo: dove si era e dove si va dopo
+export function capiGiusti(pt, prima, dopo) {
+  const LUNGO = 12; let a = 0, b = pt.length; if (b < 3) return pt;
+  if (prima && distanzaKm(pt[0], pt[1]) > LUNGO && distanzaKm(prima, pt[0]) > distanzaKm(prima, pt[1]) + LUNGO) a = 1;
+  if (dopo && b - a > 2 && distanzaKm(pt[b - 1], pt[b - 2]) > LUNGO && distanzaKm(dopo, pt[b - 1]) > distanzaKm(dopo, pt[b - 2]) + LUNGO) b--;
+  return a || b < pt.length ? pt.slice(a, b) : pt;
+}
+// tutte le tratte in fila: { punti, km }; quelle corrette riprendono i chilometri della strada
+export const raddrizza = (l) => l.map((q, i) => { if (q.m === 'aereo' || !q.punti || q.punti.length < 3) return q; const u = l[i - 1], d = l[i + 1], fine = (z) => z && z.punti && z.punti.length ? z.punti : null, p = capiGiusti(q.punti, fine(u) && u.punti[u.punti.length - 1], fine(d) && d.punti[0]); return p === q.punti ? q : { ...q, punti: p, km: Math.round(lunghezza(p) * 10) / 10, storta: true }; });
 // Le tratte di un viaggio pronte da disegnare; null se non c'è un tracciato vero
 export function tratteDi(v) {
   const l = ((v && v.mosse) || []).filter((q) => q.p).map((q) => { const p = decodifica(q.p), volo = q.m === 'aereo'; return { volo, m: q.m, punti: volo && p.length > 2 ? [p[0], p[p.length - 1]] : p }; }).filter((q) => q.punti.length > 1); // un volo è un arco, anche se Google aveva segnato una strada

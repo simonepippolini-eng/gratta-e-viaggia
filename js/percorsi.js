@@ -1,7 +1,7 @@
 // I percorsi giorno per giorno: stanno sul dispositivo (IndexedDB) e, un file per anno, nel Drive di chi usa l'app. Mai nei dati dei viaggi né nei link condivisi.
 import { avvisa, leggiLS, scriviLS } from './base.js';
 import { collegato, cercaFile, leggiFileDrive, scriviFileDrive, cestinaFoto } from './drive.js';
-import { decodifica } from './mosse.js';
+import { decodifica, raddrizza } from './mosse.js';
 
 let db = null; const NOME = 'gev-percorsi';
 const apriDb = () => db || (db = new Promise((ok, ko) => { const r = indexedDB.open(NOME, 1); r.onupgradeneeded = () => r.result.createObjectStore('anni'); r.onsuccess = () => ok(r.result); r.onerror = () => { db = null; ko(r.error); }; }));
@@ -36,7 +36,7 @@ export async function percorsoDi(g) {
   try { const l = await cercaFile(`percorsi-${a}`); if (l.length && unisci(q, pulisci(JSON.parse(await leggiFileDrive(l[0].id))).g)) await scrivi(a); } catch (e) { cercati.delete(a); } return q.g[g] || null;
 }
 export async function giorniConPercorso(a) { return new Set(Object.keys((await leggi(a)).g)); }
-export const tratteDelGiorno = (v) => v.s.map(([m, o, min, km, p]) => ({ m, o, min, km, punti: decodifica(p) }));
+export const tratteDelGiorno = (v) => raddrizza(v.s.map(([m, o, min, km, p]) => ({ m, o, min, km, punti: decodifica(p) })).sort((a, b) => a.o - b.o));
 // Salva nel Drive gli anni cambiati, unendo quello che c'è già
 let manda = null;
 export function mandaPercorsi() {

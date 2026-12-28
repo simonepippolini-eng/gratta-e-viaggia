@@ -2,7 +2,7 @@
 import { leggiLS, scriviLS, oggi } from './base.js';
 import { dati, cambia, dateViaggio, viaggioVero } from './dati.js';
 import { percorsoDi, tratteDelGiorno } from './percorsi.js';
-import { codifica, snellisci, MAX_TRATTE } from './mosse.js';
+import { codifica, decodifica, raddrizza, snellisci, MAX_TRATTE } from './mosse.js';
 import { distanzaKm } from './geo.js';
 
 const G = 864e5, LS = 'gev.aggiunte', GIORNI = 60, VICINO = 15; // gev.aggiunte: { viaggio: { giorno: { f: chi lo racconta, t: [[minuto di partenza, km] di ogni tratta già messa] } } }
@@ -13,6 +13,13 @@ export async function guardaGiorni() { const m = new Map(); for (let i = 0, g = 
 function tratta(q, g, mezzo) {
   const c = casa(), a = q.punti[0], b = q.punti[q.punti.length - 1]; if (q.km < 0.8 || (c && distanzaKm(c, a) < VICINO && distanzaKm(c, b) < VICINO)) return null;
   const pt = q.m === 'aereo' ? [a, b] : snellisci(q.punti.filter((p) => !c || distanzaKm(c, p) > 1.5), 0.0004); return { m: q.m === 'altro' && mezzo ? mezzo : q.m, g, km: Math.round(q.km * 10) / 10, min: Math.round(q.min), ...(pt.length > 1 ? { p: codifica(pt) } : {}) };
+}
+// Le tratte salvate prima della 2.15 con la partenza o l'arrivo nella città sbagliata
+export function raddrizzaViaggi() {
+  const ops = []; dati.viaggi.forEach((v) => {
+    const con = (v.mosse || []).filter((q) => q.p); if (!con.length) return; const l = raddrizza(con.map((q) => ({ q, m: q.m, km: q.km, punti: decodifica(q.p) }))), m = new Map(l.filter((z) => z.storta).map((z) => [z.q, { ...z.q, km: z.km, p: codifica(z.punti) }]));
+    if (m.size) ops.push({ t: 'viaggio', v: { ...v, mosse: v.mosse.map((q) => m.get(q) || q) } }); });
+  if (ops.length) cambia({ t: 'insieme', ops }); return ops.length;
 }
 export async function colmaViaggi() {
   const tutte = leggiLS(LS, {}) || {}, corso = leggiLS('gev.corso', null), dalGiorno = piu(oggi(), -GIORNI), ora = new Date().getHours() * 60 + new Date().getMinutes(), ops = []; let daSalvare = false;

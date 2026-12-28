@@ -52,8 +52,8 @@ export async function racconto(quale) {
   const aer = await aeroporti(); await caricaLuoghi(); const nomi = nominatore(aer); let giri, nome, sotto = '';
   if (quale.viaggio) { const v = viaggioDi(quale.viaggio), d = dateViaggio(v); let t = v.mosse ? null : giriDi('', aer).find((q) => q.v && q.v.id === v.id); if (!t) t = { v, dal: d.dal, c: catena(v, aer) }; if (t.c.length < 2 && !v.mosse) { const p = tappeNeiGiorni(v); t = { ...t, c: p.map((q) => ({ nome: q.nome, p: p2(q), k: q.paese })) }; } giri = [t]; nome = v.nome; }
   else if (quale.giro) { giri = [quale.giro]; nome = titolo(quale.giro); } else { giri = giriDi(quale.anno, aer); nome = tx`Il mio ${quale.anno}`; sotto = 'sulla mappa'; }
-  const tutte = giri.flatMap((g) => tratteGiro(g, nomi)), viste = tutte.filter((q) => q.punti), corta = quale.anno ? 15 : viste.some((q) => q.km >= 5) ? 3 : 0.3;
-  let l = tutte.map((q) => ({ ...q, si: !!q.punti && q.km >= (q.m === 'piedi' ? 0.8 : corta) && (q.m !== 'piedi' || !quale.anno) && distanzaKm(q.punti[0], q.punti[q.punti.length - 1]) > (quale.anno ? 6 : 0.2) }));
+  const tutte = giri.flatMap((g) => tratteGiro(g, nomi)), viste = tutte.filter((q) => q.punti), lungo = !quale.anno && viste.some((q) => q.km >= 80), corta = quale.anno || lungo ? 15 : viste.some((q) => q.km >= 5) ? 3 : 0.3;
+  let l = tutte.map((q) => ({ ...q, si: !!q.punti && q.km >= (q.m === 'piedi' ? 0.8 : corta) && (q.m !== 'piedi' || !quale.anno) && distanzaKm(q.punti[0], q.punti[q.punti.length - 1]) > (quale.anno ? 6 : lungo && q.m !== 'piedi' ? 12 : 0.2) }));
   const giorni = new Map(); l.forEach((q) => { // a piedi: la camminata più lunga di ogni giorno, lontano da casa
     if (!q.si || q.m !== 'piedi') return; const z = dati.zona, u = giorni.get(q.g); if (q.km < 0.8 || (z && distanzaKm(p2(z), q.punti[0]) < 15) || (u && u.km >= q.km)) { q.si = false; return; } if (u) u.si = false; giorni.set(q.g, q); });
   const n = l.filter((q) => q.si).length; if (n > MAX) { const s = l.filter((q) => q.si).map((q) => q.km).sort((a, b) => b - a)[MAX - 1]; let r = MAX; l = l.map((q) => (q.si && (q.km < s || r-- <= 0) ? { ...q, si: false } : q)); }

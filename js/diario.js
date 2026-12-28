@@ -10,6 +10,7 @@ import { cittaTutte, cittaVicina } from './schede.js';
 import { mettiPercorsi } from './percorsi.js';
 import { MEZZI, perMezzo, lunghezza, snellisci } from './mosse.js';
 import { apriControllo } from './tratte.js';
+import { abituale, aggiungiAbituale } from './zona.js';
 import { guardaCorso } from './corso.js';
 import { colmaViaggi, guardaGiorni, giornoNoto } from './colma.js';
 import { trovaViaggi, confrontaViaggi, applicaViaggi, unisciVicine, tragittiDa, confrontaTragitti, percorsiDi, usciteDi, aeroporti, vicinoA } from './spostamenti.js';
@@ -160,7 +161,7 @@ export function apriConferma() {
       nuovi.length ? h('p.testo', { style: 'margin-top:16px' }, dico('Gratto anche '), nuovi.map((k) => `${info(k).f} ${info(k).n}`).join(', ')) : null,
       h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => {
         const v = { ...q, mosse: q.mano ? q.mosse : conScelta() }, an = cambiaAnnullabile({ t: 'insieme', ops: applicaViaggi([v], []) }); passa(q); chiudiTutti(); avviso(tx`${q.nome} è nei tuoi viaggi`, { azione: 'Annulla', fai: an, ms: 9000 }); if (pronti.length) setTimeout(apriConferma, 700);
-      } }, q.v ? 'Aggiungi gli spostamenti' : 'Aggiungi il viaggio'), h('button.secondario', { type: 'button', onclick: () => { passa(q); chiudiFoglio(f); if (pronti.length) setTimeout(apriConferma, 500); } }, 'Non è un viaggio'))]);
+      } }, q.v ? 'Aggiungi gli spostamenti' : 'Aggiungi il viaggio'), h('button.secondario', { type: 'button', onclick: () => { passa(q); chiudiFoglio(f); if (pronti.length) setTimeout(apriConferma, 500); } }, 'Non è un viaggio')), q.notti > 1 ? null : bottone('.testuale', 'posto', tx`A ${q.tappe[0].nome} ci vado per lavoro, o spesso: non chiederlo più`, async () => { const z = q.tappe[0]; passa(q); chiudiTutti(); await aggiungiAbituale({ n: z.nome, lat: z.lat, lon: z.lon, k: z.k }); pronti = pronti.filter((x) => !x.tappe.every((t) => abituale([t.lon, t.lat]))); avvisa('diario'); })]);
   } });
 }
 export const riassuntoMezzi = (l) => perMezzo(l).filter((z) => z.km >= 1).slice(0, 3);

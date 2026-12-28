@@ -12,6 +12,7 @@ import { caricaLuoghi, luogo } from './luoghi.js';
 import { sceltaTipo, tipoViaggio } from './tipi.js';
 import { interruttorePreciso } from './preciso.js';
 import { giornoNoto } from './colma.js';
+import { abituale, aggiungiAbituale } from './zona.js';
 import { stimaSalite } from './altezza.js';
 import { apriViaggio, numeriViaggio, durataViaggio, tappe } from './viaggi.js';
 
@@ -39,7 +40,7 @@ export async function guardaCorso(tutti, l) {
   const n = l.length, casa = dati.zona && [dati.zona.lon, dati.zona.lat]; if (!n || !casa) { ora = null; return tutti.filter((q) => q.finito); }
   let c = risposta(), ult = { t: 0 }; for (let i = 0; i + 3 < n; i += 4) if (l[i] >= ult.t) ult = { t: l[i], p: [l[i + 1] / 1e5, l[i + 2] / 1e5] };
   const via = new Set(), rientro = daPunti(l).visite.filter((v) => distanzaKm(casa, v.p) < 40).reduce((t, v) => Math.max(t, v.b), 0), quando = rientro ? isoDi(new Date(rientro)) : '', tornato = !!c && rientro > (c.visto || 0); // l'ultima volta che era a casa
-  const q = distanzaKm(casa, ult.p) > LONTANO ? tutti.filter((x) => !x.finito).sort((x, y) => y.al.localeCompare(x.al) || y.dal.localeCompare(x.dal))[0] || null : null;
+  const q = distanzaKm(casa, ult.p) > LONTANO && !abituale(ult.p) ? tutti.filter((x) => !x.finito).sort((x, y) => y.al.localeCompare(x.al) || y.dal.localeCompare(x.dal))[0] || null : null;
   if (c && c.r === 'si') {
     if (!viaggioDi(c.id)) c = { ...c, r: 'no' }; // l'ha tolto dai viaggi: non era un viaggio
     else {
@@ -109,7 +110,7 @@ export function apriCorso() {
     if (s === 'chiedi') { metti(c, [h('p.testo', racconto()), h('div.righe-bottoni', bottone('.primario', null, 'Sì, sono in viaggio', rifai(si)), bottone('.secondario', null, 'No, ti sbagli', rifai(no)))]); return; }
     if (s === 'casa') { metti(c, [h('p.testo', tx`Sei a ${ora.qui} ${daQuando(ora.dal)}. Lì ci hai abitato o ci dormi spesso, quindi non lo conto come viaggio.`), h('div.righe-bottoni', bottone('.primario', null, 'Giusto', () => chiudiFoglio(f)), bottone('.secondario', null, 'Stavolta è un viaggio', rifai(si)))]); return; }
     if (s === 'no') {
-      metti(c, [h('p.testo', 'Va bene, ho sbagliato io: non lo segno e non te lo chiedo più finché non torni.'), h('h4', 'Dimmi perché, così la prossima volta lo so'), h('div.etichette', h('button.etichetta', { type: 'button', onclick: () => eCasa(false) }, icona('casa', 18), tx`Anche ${ora.qui} è casa mia`), h('button.etichetta', { type: 'button', onclick: () => eCasa(true) }, icona('posto', 18), 'Ho cambiato casa'), h('button.etichetta', { type: 'button', onclick: () => chiudiFoglio(f) }, 'Sono solo in giro')),
+      metti(c, [h('p.testo', 'Va bene, ho sbagliato io: non lo segno e non te lo chiedo più finché non torni.'), h('h4', 'Dimmi perché, così la prossima volta lo so'), h('div.etichette', h('button.etichetta', { type: 'button', onclick: async () => { const z = ora.q.tappe.find((t) => t.nome === ora.qui) || ora.q.tappe[0]; chiudiTutti(); await aggiungiAbituale({ n: z.nome, lat: z.lat, lon: z.lon, k: z.k }); } }, icona('posto', 18), 'È il lavoro, o ci vado spesso'), h('button.etichetta', { type: 'button', onclick: () => eCasa(false) }, icona('casa', 18), tx`Anche ${ora.qui} è casa mia`), h('button.etichetta', { type: 'button', onclick: () => eCasa(true) }, icona('posto', 18), 'Ho cambiato casa'), h('button.etichetta', { type: 'button', onclick: () => chiudiFoglio(f) }, 'Sono solo in giro')),
         bottone('.testuale', 'viaggi', 'Ho cambiato idea, è un viaggio', rifai(si))]); return;
     }
     const ap = bottone('.primario', 'viaggi', 'Apri il viaggio', () => { chiudiFoglio(f); apriViaggio(v.id); }), senza = (v.mosse || []).some((x) => x.m === 'altro' && !x.c), num = numeriViaggio(v, tappe(v.id), durataViaggio(v)); stimaSalite(v).then((ok) => { if (ok && c.isConnected) f.ridisegna(); }).catch(() => {});
