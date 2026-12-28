@@ -133,7 +133,7 @@ export function normalizza(d) {
   for (const p of Array.isArray(d.mete) ? d.mete : []) if (postoValido(p) && v.mete.length < 500) { const q = pulisciMeta(p); if (!visti.has(q.id)) { visti.add(q.id); v.mete.push(q); } }
   { const ids = new Set(); v.tragitti = inFila((Array.isArray(d.tragitti) ? d.tragitti : []).map(pulisciTragitto).filter((t) => t && !ids.has(t.id) && ids.add(t.id))); }
   if (Array.isArray(d.scartati)) scarta(v, d.scartati);
-  v.fatti = [...new Set((Array.isArray(d.fatti) ? d.fatti : []).map((x) => testo(x, 30)).filter(Boolean))].slice(0, 50);
+  v.fatti = [...new Set((Array.isArray(d.fatti) ? d.fatti : []).map((x) => testo(x, 30)).filter(Boolean))].slice(0, 200);
   v.archivio = pulisciArchivio(d.archivio); v.zona = pulisciZona(d.zona); v.abituali = pulisciAbituali(d.abituali); mettiPassi(v, d.passi); mettiPassi(v, d.salite, 'salite'); mettiMoto(v, d.moto); mettiUscite(v, d.uscite);
   v.aggiornato = typeof d.aggiornato === 'string' ? d.aggiornato : null;
   return v;

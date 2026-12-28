@@ -156,7 +156,7 @@ async function avvia() {
   if (leggiLS('gev.posizione', false) && !link) setTimeout(() => import('./cronologia.js').then((m) => m.controllaPosizione()).catch(() => {}), 2500);
   avviaAggiornamenti(); avviaApp(); setTimeout(() => sistemaNomi().catch(() => {}), 4000); setTimeout(() => { rileggiSeServe().then((ok) => { if (ok && novitaDalFile()) avviso('Ho riletto il tuo file di Google e ho trovato qualcosa di nuovo', { azione: 'Vedi', fai: apriNovitaDalFile, ms: 12000 }); }); }, 9000);
   // nell'app Android: i viaggi trovati dal telefono e i passi, a ogni apertura e quando si torna sull'app
-  if (!link) setTimeout(() => { try { if (raddrizzaViaggi()) avvisa('diario'); } catch (e) { console.warn('capi', e); } }, 3500);
+  if (!link) setTimeout(() => raddrizzaViaggi().then((n) => { if (n) avvisa('diario'); }).catch((e) => console.warn('capi', e)), 3500);
   aspettaApp().then(async (a) => {
     // una cosa per volta: prima i permessi che mancano, poi la città di casa, poi i mezzi da ricontrollare
     const inFila = [(poi) => proponiPermessi(poi), proponiCasa, proponiRevisione], prossima = () => { while (inFila.length && !foglioAperto()) if (inFila.shift()(() => setTimeout(prossima, 600))) return; };

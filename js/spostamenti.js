@@ -61,20 +61,34 @@ function conCapi({ visite, tratte }) {
 }
 export async function completaVoli(x) {
   if (x.completo) return x; const aer = await aeroporti(), { visite, P = [] } = x, tratte = conCapi(x), porto = (p) => vicinoA(aer, p, 3.2); // stretto: la stazione di Rogoredo è a 4 km da Linate
-  const o = tratte.map((q) => {
+  // Al ritorno il telefono spesso si riaccende tardi, in città o già a casa: Google non vede l'aeroporto, e il volo sparisce o «atterra» in salotto
+  const noti = [], pt = (z) => [z[2], z[3]], largo = (p) => { const s = porto(p); if (s) return s; let m = 100, o = null; noti.flatMap((v) => [v.A, v.B]).forEach((z) => { const d = distanzaKm(pt(z), p); if (d < m) { m = d; o = z; } }); return o || vicinoA(aer, p, 90); };
+  const ritorno = (A, B, t) => noti.some((v) => v.b <= t && t - v.b < 60 * G && distanzaKm(pt(v.A), pt(B)) < 100 && distanzaKm(pt(v.B), pt(A)) < 100);
+  // da p a q passando per i due aeroporti: a terra, in volo, a terra
+  const volo = (q, A, B, piu) => {
+    const terra = (x, y) => (distanzaKm(x, y) > 3.2 ? distanzaKm(x, y) * 1.25 : 0), k1 = terra(q.da, pt(A)), k2 = terra(pt(B), q.al), km = distanzaKm(pt(A), pt(B)), tot = q.b - q.a, m1 = (k1 / 55) * ORA, m2 = (k2 / 55) * ORA, mv = (km / 750) * ORA + ORA / 3, r = Math.min(1, tot / (m1 + mv + m2)), t2 = q.b - m2 * r, t1 = k1 ? Math.max(q.a + m1 * r, t2 - Math.max(mv * r, 14 * ORA)) : Math.max(q.a, t2 - 14 * ORA), l = [];
+    if (k1) l.push({ m: 'altro', a: q.a, b: q.a + m1 * r, da: q.da, al: pt(A), km: k1, off: q.off, via: [] }); l.push({ m: 'aereo', a: t1, b: t2, da: pt(A), al: pt(B), km, off: q.off, via: [], ...piu }); if (k2) l.push({ m: 'altro', a: t2, b: q.b, da: pt(B), al: q.al, km: k2, off: q.off, via: [] });
+    noti.push({ A, B, b: t2 }); return l;
+  };
+  const o = tratte.slice().sort((p, q) => p.a - q.a).flatMap((q) => {
     const v = q.km / Math.max(0.01, (q.b - q.a) / ORA); if ((q.m === 'piedi' && v > 14) || (q.m === 'bici' && v > 45)) q = { ...q, m: 'altro', km: Math.min(q.km, distanzaKm(q.da, q.al) * 1.3) }; // a piedi non si fanno 80 km in venti minuti
-    if (q.m === 'aereo') return q; const aria = distanzaKm(q.da, q.al), ore = (q.b - q.a) / ORA; if (aria < 150) return q;
-    const mezzi = q.via.filter((p) => distanzaKm(q.da, p) > aria * 0.15 && distanzaKm(q.al, p) > aria * 0.15).length, a = porto(q.da), b = porto(q.al);
-    return a && b && a !== b && mezzi < 3 && aria / ore > 90 ? { ...q, m: 'aereo', era: q.m, km: aria } : q;
+    const aria = distanzaKm(q.da, q.al), ore = Math.max(0.05, (q.b - q.a) / ORA); if (aria < 150) return q; const a = porto(q.da), b = porto(q.al), A = a || largo(q.da), B = b || largo(q.al), diversi = A && B && A !== B && distanzaKm(pt(A), pt(B)) >= 150;
+    if (q.m === 'aereo') { if (a && b) { if (a !== b) noti.push({ A: a, B: b, b: q.b }); return q; } return diversi ? volo(q, A, B, {}) : q; }
+    const mezzi = q.via.filter((p) => distanzaKm(q.da, p) > aria * 0.15 && distanzaKm(q.al, p) > aria * 0.15).length; if (!diversi || mezzi >= 3) return q; const vel = aria / ore;
+    if (a && b) { if (vel <= 90) return q; noti.push({ A: a, B: b, b: q.b }); return { ...q, m: 'aereo', era: q.m, km: aria }; }
+    return aria >= 250 && (vel > 220 || ((a || b) && vel > 90) || (vel > 35 && ritorno(A, B, q.a))) ? volo(q, A, B, { era: q.m }) : q;
   });
   const E = [...visite.map((v) => ({ a: v.a, b: v.b, da: v.p, al: v.p, off: v.off })), ...o].sort((p, q) => p.a - q.a || p.b - q.b), nuovi = []; let u = null;
+  // un salto senza strada: è un volo se uno dei due capi è un aeroporto, se in auto non si farebbe in tempo, o se all'andata aveva volato
+  const spezza = (u, e, km) => { const s0 = porto(u.al), s1 = porto(e.da), A = s0 || largo(u.al), B = s1 || largo(e.da), vel = km / Math.max(0.3, (e.a - u.b) / ORA); if (!A || !B || A === B || distanzaKm(pt(A), pt(B)) < 200 || !(vel > 220 || ((s0 || s1) && vel > 40) || ritorno(A, B, u.b) || (vel > 60 && inMare(u.al, e.da)))) return false;
+    const q = { da: u.al, al: e.da, a: u.b, b: Math.max(e.a, u.b + (km / 750) * ORA + ORA / 3), off: u.off }; nuovi.push(...volo(q, A, B, { buco: 1 })); return true; };
   E.forEach((e) => {
     if (u && e.a >= u.b - ORA / 2 && e.a - u.b < 20 * ORA) {
       const km = distanzaKm(u.al, e.da), a = km >= 150 && porto(u.al), b = a && porto(e.da);
       if (b && a !== b) { // l'ora vera: l'ultimo punto visto di qua e il primo di là
         let t0 = u.b, t1 = e.a; for (let i = primo(P, u.a); i + 1 < P.length && P[i][0] <= e.b; i++) if (distanzaKm(P[i][1], u.al) < 20 && distanzaKm(P[i + 1][1], e.da) < 20) { t0 = P[i][0]; t1 = P[i + 1][0]; }
-        const min = (km / 750) * ORA + ORA / 3; if (t1 - t0 < min) t0 = t1 - min; if (t1 - t0 < 16 * ORA) nuovi.push({ m: 'aereo', a: t0, b: t1, da: [a[2], a[3]], al: [b[2], b[3]], km, off: u.off, via: [], buco: 1 });
-      } else if (km >= 80 && inMare(u.al, e.da) && km / ((e.a - u.b) / ORA) > 8 && km / ((e.a - u.b) / ORA) < 60) nuovi.push({ m: 'nave', a: u.b, b: e.a, da: u.al, al: e.da, km, off: u.off, via: [], buco: 1 }); // di notte sul traghetto il telefono non vede niente
+        const min = (km / 750) * ORA + ORA / 3; if (t1 - t0 < min) t0 = t1 - min; if (t1 - t0 < 16 * ORA) { nuovi.push({ m: 'aereo', a: t0, b: t1, da: [a[2], a[3]], al: [b[2], b[3]], km, off: u.off, via: [], buco: 1 }); noti.push({ A: a, B: b, b: t1 }); }
+      } else if (km >= 250 && spezza(u, e, km)) { /* fatto */ } else if (km >= 80 && inMare(u.al, e.da) && km / ((e.a - u.b) / ORA) > 8 && km / ((e.a - u.b) / ORA) < 60) nuovi.push({ m: 'nave', a: u.b, b: e.a, da: u.al, al: e.da, km, off: u.off, via: [], buco: 1 }); // di notte sul traghetto il telefono non vede niente
     }
     if (!u || e.b >= u.b) u = e;
   });

@@ -1,6 +1,6 @@
 // Il film degli spostamenti: la camera scende dal globo e segue ogni tratta, di un viaggio o di un anno intero.
 import { LOC, dico, tx } from './lingua.js';
-import { limita, scarica, movimentoRidotto, plurale } from './base.js';
+import { leggiLS, scriviLS, limita, scarica, movimentoRidotto, plurale } from './base.js';
 import { h, metti, bottone, apriFoglio, indietro, avviso, foglioAperto } from './fogli.js';
 import { icona } from './icone.js';
 import { info, mondo, paeseDi, distanzaKm } from './geo.js';
@@ -47,20 +47,35 @@ async function stradaVera(q) {
     return l.length > 3 ? l : q.punti;
   } catch (e) { return q.punti; }
 }
+// Nei viaggi le camminate sotto i 5 km sono solo un numero: la strada fatta in città sta nei percorsi di quel giorno. Si uniscono i pezzi attaccati e si mettono dopo l'arrivo in quella città
+const CAMMINATE = 14;
+async function conCamminate(l, g, nomi) {
+  const d = g.v ? dateViaggio(g.v) : { dal: g.dal, al: g.al }; if (!d.dal) return l; const casa = dati.zona && p2(dati.zona), pezzi = [];
+  for (let t = Date.parse(d.dal + 'T12:00:00Z'), n = 0; n < 45; t += 864e5, n++) {
+    const gg = new Date(t).toISOString().slice(0, 10); if (gg > (d.al || d.dal)) break; const v = await percorsoDi(gg).catch(() => null); if (!v) continue; const del = []; let u = null;
+    tratteDelGiorno(v).forEach((q) => { if (q.m !== 'piedi' || q.punti.length < 2 || q.km > 45 || (casa && distanzaKm(casa, q.punti[0]) < 15)) return; if (u && distanzaKm(u.punti[u.punti.length - 1], q.punti[0]) < 0.8) { u.punti = [...u.punti, ...q.punti]; u.km += q.km; } else { u = { m: 'piedi', g: gg, km: q.km, punti: q.punti.slice(), vera: true }; del.push(u); } });
+    pezzi.push(...del.filter((q) => q.km >= 0.8).sort((a, b) => b.km - a.km).slice(0, 2).sort((a, b) => del.indexOf(a) - del.indexOf(b)));
+  }
+  if (!pezzi.length) return l; const min = pezzi.map((q) => q.km).sort((a, b) => b - a)[CAMMINATE - 1] || 0, buone = pezzi.filter((q) => q.km >= min).slice(0, CAMMINATE), giorni = new Set(buone.map((q) => q.g)); let via = buone.reduce((s, q) => s + q.km, 0);
+  const o = l.filter((q) => !(q.m === 'piedi' && q.punti && giorni.has(q.g) && (via -= q.km, true))).map((q) => { if (q.m !== 'piedi' || q.punti || !(via > 0)) return q; const k = Math.min(q.km, via); via -= k; return { ...q, km: q.km - k }; }); // i km restano gli stessi
+  for (const q of buone) { q.da = nomi(q.punti[0]); q.a = nomi(q.punti[q.punti.length - 1]); let i = -1; o.forEach((x, k) => { if (!x.punti) return; if (x.g && x.g < q.g) i = Math.max(i, k); if (x.g === q.g && (x.vera || (x.punti && distanzaKm(x.punti[x.punti.length - 1], q.punti[0]) < 12))) i = k; }); o.splice(i + 1, 0, q); }
+  return o;
+}
 // quale: { viaggio: id } | { anno: '2026' } | { giro }
 export async function racconto(quale) {
   const aer = await aeroporti(); await caricaLuoghi(); const nomi = nominatore(aer); let giri, nome, sotto = '';
   if (quale.viaggio) { const v = viaggioDi(quale.viaggio), d = dateViaggio(v); let t = v.mosse ? null : giriDi('', aer).find((q) => q.v && q.v.id === v.id); if (!t) t = { v, dal: d.dal, c: catena(v, aer) }; if (t.c.length < 2 && !v.mosse) { const p = tappeNeiGiorni(v); t = { ...t, c: p.map((q) => ({ nome: q.nome, p: p2(q), k: q.paese })) }; } giri = [t]; nome = v.nome; }
   else if (quale.giro) { giri = [quale.giro]; nome = titolo(quale.giro); } else { giri = giriDi(quale.anno, aer); nome = tx`Il mio ${quale.anno}`; sotto = 'sulla mappa'; }
-  const tutte = giri.flatMap((g) => tratteGiro(g, nomi)), viste = tutte.filter((q) => q.punti), lungo = !quale.anno && viste.some((q) => q.km >= 80), corta = quale.anno || lungo ? 15 : viste.some((q) => q.km >= 5) ? 3 : 0.3;
-  let l = tutte.map((q) => ({ ...q, si: !!q.punti && q.km >= (q.m === 'piedi' ? 0.8 : corta) && (q.m !== 'piedi' || !quale.anno) && distanzaKm(q.punti[0], q.punti[q.punti.length - 1]) > (quale.anno ? 6 : lungo && q.m !== 'piedi' ? 12 : 0.2) }));
+  let tutte = giri.flatMap((g) => tratteGiro(g, nomi)); const breve = !quale.anno && leggiLS('gev.film-breve', false); if (!quale.anno && !breve) tutte = await conCamminate(tutte, giri[0], nomi);
+  const viste = tutte.filter((q) => q.punti), lungo = breve && viste.some((q) => q.km >= 80), corta = quale.anno || lungo ? 15 : viste.some((q) => q.km >= 5) ? 3 : 0.3;
+  let l = tutte.map((q) => ({ ...q, si: !!q.punti && q.km >= (q.m === 'piedi' ? 0.8 : corta) && (q.m !== 'piedi' || !(quale.anno || breve)) && (q.vera || distanzaKm(q.punti[0], q.punti[q.punti.length - 1]) > (quale.anno ? 6 : lungo && q.m !== 'piedi' ? 12 : 0.2)) }));
   const giorni = new Map(); l.forEach((q) => { // a piedi: la camminata più lunga di ogni giorno, lontano da casa
-    if (!q.si || q.m !== 'piedi') return; const z = dati.zona, u = giorni.get(q.g); if (q.km < 0.8 || (z && distanzaKm(p2(z), q.punti[0]) < 15) || (u && u.km >= q.km)) { q.si = false; return; } if (u) u.si = false; giorni.set(q.g, q); });
+    if (!q.si || q.m !== 'piedi' || q.vera) return; const z = dati.zona, u = giorni.get(q.g); if (q.km < 0.8 || (z && distanzaKm(p2(z), q.punti[0]) < 15) || (u && u.km >= q.km)) { q.si = false; return; } if (u) u.si = false; giorni.set(q.g, q); });
   const n = l.filter((q) => q.si).length; if (n > MAX) { const s = l.filter((q) => q.si).map((q) => q.km).sort((a, b) => b - a)[MAX - 1]; let r = MAX; l = l.map((q) => (q.si && (q.km < s || r-- <= 0) ? { ...q, si: false } : q)); }
   // i chilometri delle tratte che non si vedono entrano in quella dopo: il totale è sempre quello vero
   const passi = []; let resto = 0; l.forEach((q) => { if (!q.si) { resto += q.km; return; } passi.push({ ...q, conta: q.km + resto }); resto = 0; }); for (const q of passi) q.punti = await stradaVera(q); if (passi.length) passi[passi.length - 1].conta += resto;
   const km = l.reduce((s, q) => s + q.km, 0), paesi = [...new Set(passi.flatMap((q) => [q.da.k, q.a.k]).filter((k) => k && info(k).n))];
-  return { nome, sotto, passi, n, km, paesi, mezzi: perMezzo(tutte.map((q) => ({ m: q.m, km: q.km, min: 0 }))).slice(0, 5) };
+  return { breve, giri: !quale.anno && (breve || l.some((q) => q.si && (q.vera || q.m === 'piedi' || q.km < 15)) ), nome, sotto, passi, n, km, paesi, mezzi: perMezzo(tutte.map((q) => ({ m: q.m, km: q.km, min: 0 }))).slice(0, 5) };
 }
 export const siPuo = (id) => { const v = viaggioDi(id); return !!v && ((v.mosse || []).some((q) => q.p) || tappeNeiGiorni(v).length > (dati.zona ? 0 : 1)); };
 
@@ -85,7 +100,7 @@ export function scena(R, { breve = 0 } = {}) {
   const tutti = linee.flatMap((r) => r.v.filter((_, i) => i % 6 === 0 || i === r.v.length - 1)), centro = versore(tutti.reduce((s, v) => s.map((c, k) => c + v[k]), [0, 0, 0])), raggio = Math.max(0.012, ...tutti.map((v) => angolo(v, centro))), hTutto = limita(alt(raggio * 6371 * 2.5), 0.05, raggio > 0.7 ? 4.3 : 3.3);
   const sud = (p, d) => { const n = [-p[0] * p[2], -p[1] * p[2], 1 - p[2] * p[2]], m = Math.hypot(...n) || 1; return versore(p.map((c, k) => c + (n[k] / m) * d)); }; // sposta il centro verso nord: la mappa scende e lascia posto ai numeri
   // ---------- la camera, calcolata una volta per tutte: insegue la testa della linea con un po' di inerzia
-  const HZ = 60, FOTO = Math.ceil(durata * HZ) + 2, P = new Float64Array(FOTO * 3), Q = new Float64Array(FOTO), MIN = { piedi: 6, bici: 14, aereo: 190 }, largo = S.map((q, i) => { const l = linee[i], km = q.m === 'piedi' || q.m === 'bici' ? 2 * 6371 * Math.max(...l.v.map((v) => angolo(v, l.v[0]))) : l.tot * 6371; return limita(km * (q.m === 'aereo' ? 1.15 : 1.5), MIN[q.m] || 80, 9000); }); let testaT = 0;
+  const HZ = 60, FOTO = Math.ceil(durata * HZ) + 2, P = new Float64Array(FOTO * 3), Q = new Float64Array(FOTO), MIN = { piedi: 3.2, bici: 14, aereo: 190 }, largo = S.map((q, i) => { const l = linee[i], km = q.m === 'piedi' || q.m === 'bici' ? 2 * 6371 * Math.max(...l.v.map((v) => angolo(v, l.v[0]))) : l.tot * 6371; return limita(km * (q.m === 'aereo' ? 1.15 : 1.5), MIN[q.m] || 80, 9000); }); let testaT = 0;
   const stato = (t) => { if (t < inizio) return { i: 0, u: 0 }; if (t >= stop) return { i: S.length - 1, u: 1, fine: true }; while (testaT < S.length - 1 && t >= tempi[testaT].c) testaT++; while (testaT > 0 && t < tempi[testaT].a) testaT--; const q = tempi[testaT]; return { i: testaT, u: liscio((t - q.a) / (q.b - q.a)) }; };
   { let p = linee[0].v[0].slice(), vp = [0, 0, 0], lh = Math.log(breve ? 1.2 : 3.3), vh = 0; const partenza = sud(p, -0.12); p = partenza.slice(); const dt = 1 / HZ;
     for (let f = 0; f < FOTO; f++) {
@@ -200,10 +215,11 @@ export async function apriFilm(quale) {
   document.addEventListener('visibilitychange', visibile);
   await monta();
   async function monta() {
+  let R1 = {};
   try {
     const conMusica = son ? son.prepara().catch(() => false) : null, [R] = await Promise.all([racconto(quale), caratteriPronti()]); if (chiuso) return;
     if (!R.passi.length) { indietro(); avviso('Qui non c\'è ancora uno spostamento da raccontare'); return; }
-    s = scena(R); let via = false; const foto = s.prepara((p) => { if (!via) attesa.textContent = tx`Scarico le foto dal satellite: ${Math.round(p * 100)}%`; }, () => chiuso); f.foto = foto; foto.catch(() => {});
+    R1 = R; s = scena(R); let via = false; const foto = s.prepara((p) => { if (!via) attesa.textContent = tx`Scarico le foto dal satellite: ${Math.round(p * 100)}%`; }, () => chiuso); f.foto = foto; foto.catch(() => {});
     await Promise.race([foto, new Promise((ok) => setTimeout(ok, 14000))]); via = true; await Promise.race([conMusica, new Promise((ok) => setTimeout(ok, 1200))]); if (chiuso) { s.chiudi(); return; } if (!s.terra.base) throw new Error('foto');
   } catch (e) { console.warn('film', e); if (!chiuso) { indietro(); avviso(/webgl/.test(e.message) ? 'Questo dispositivo non può mostrare il film in 3D' : 'Non riesco a preparare il film: controlla la connessione'); } return; }
   const cv = h('canvas', { width: W, height: H }), x = cv.getContext('2d'), tacca = h('i'); let t = movimentoRidotto() ? s.durata - 0.01 : 0, prima = performance.now(), finale = false; fermo = movimentoRidotto();
@@ -213,6 +229,7 @@ export async function apriFilm(quale) {
   const bMuto = son ? h('button.tondo', { type: 'button', onclick: () => { son.muto(!musica.muto()); segnaMuto(); } }) : null, segnaMuto = () => { if (!bMuto) return; const v = musica.muto(); bMuto.replaceChildren(icona(v ? 'muto' : 'suono')); bMuto.setAttribute('aria-label', dico(v ? 'Accendi la musica' : 'Spegni la musica')); }; segnaMuto(); segna();
   const salta = (d) => { t = limita(t + d, 0, s.durata - 0.06); suona(); };
   f.corpoEl.replaceChildren(h('div.storia.film', cv, h('div.tacche', { 'aria-hidden': 'true' }, tacca), h('div.sopra', h('button.tondo', { type: 'button', 'aria-label': 'Cambia i mezzi', onclick: () => { if (!fermo) ferma(true); correggi(quale); } }, icona('matita')), bMuto, bPlay, h('button.tondo', { type: 'button', 'aria-label': 'Chiudi', onclick: () => indietro() }, icona('chiudi'))),
+    R1.giri ? h('div.quanto-film', { role: 'group', 'aria-label': 'Quanto raccontare' }, [[false, 'Completo'], [true, 'Breve']].map(([v, nome]) => h('button', { type: 'button', 'aria-pressed': String(v === R1.breve), onclick: () => { if (v === R1.breve) return; scriviLS('gev.film-breve', v); rifai(); } }, nome))) : null,
     h('div.zone', h('button', { type: 'button', 'aria-label': 'Indietro di cinque secondi', onclick: () => salta(-5) }), h('button', { type: 'button', 'aria-label': 'Pausa o riprendi', onclick: () => ferma(!fermo) })),
     h('div.fondo', bottone('.secondario', 'cronologia', 'Da capo', () => { t = 0; fermo = false; if (son) son.pausa(false); suona(); segna(); }), bottone('.primario', 'video', 'Fai il video', () => { if (!fermo) ferma(true); apriVideo(s, f.foto); })),
     h('a.fonte-mappa', { href: 'https://s2maps.eu', target: '_blank', rel: 'noopener' }, 'Foto: Sentinel-2 cloudless di EOX, NASA')));

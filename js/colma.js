@@ -2,8 +2,9 @@
 import { leggiLS, scriviLS, oggi } from './base.js';
 import { dati, cambia, dateViaggio, viaggioVero } from './dati.js';
 import { percorsoDi, tratteDelGiorno } from './percorsi.js';
-import { codifica, decodifica, raddrizza, snellisci, MAX_TRATTE } from './mosse.js';
+import { codifica, decodifica, lunghezza, raddrizza, snellisci, MAX_TRATTE } from './mosse.js';
 import { distanzaKm } from './geo.js';
+import { aeroporti, vicinoA } from './spostamenti.js';
 
 const G = 864e5, LS = 'gev.aggiunte', GIORNI = 60, VICINO = 15; // gev.aggiunte: { viaggio: { giorno: { f: chi lo racconta, t: [[minuto di partenza, km] di ogni tratta già messa] } } }
 const piu = (g, n) => new Date(Date.parse(g + 'T12:00:00Z') + n * G).toISOString().slice(0, 10), casa = () => dati.zona && [dati.zona.lon, dati.zona.lat];
@@ -15,12 +16,30 @@ function tratta(q, g, mezzo) {
   const pt = q.m === 'aereo' ? [a, b] : snellisci(q.punti.filter((p) => !c || distanzaKm(c, p) > 1.5), 0.0004); return { m: q.m === 'altro' && mezzo ? mezzo : q.m, g, km: Math.round(q.km * 10) / 10, min: Math.round(q.min), ...(pt.length > 1 ? { p: codifica(pt) } : {}) };
 }
 // Le tratte salvate prima della 2.15 con la partenza o l'arrivo nella città sbagliata
-export function raddrizzaViaggi() {
+export async function raddrizzaViaggi() {
+  const aer = await aeroporti();
+  // le sue stazioni: dove i treni finiscono almeno tre volte e da dove poi prende l'auto almeno due
+  const capi = { treno: [], auto: [] }; dati.viaggi.forEach((v) => (v.mosse || []).forEach((q) => { if (!q.p || !capi[q.m] || (q.m === 'treno' && q.km < 40)) return; const p = decodifica(q.p); capi[q.m].push(p[0], p[p.length - 1]); }));
+  const vicini = (l, p, km) => l.filter((x) => distanzaKm(x, p) < km).length, stazioni = []; capi.treno.forEach((p) => { if (!stazioni.some((x) => distanzaKm(x, p) < 3) && vicini(capi.treno, p, 2.5) >= 3 && vicini(capi.auto, p, 3) >= 2) stazioni.push(p); });
+  const scendi = (p) => { const fine = p[p.length - 1]; if (p.length < 5) return -1; const qui = vicini(capi.treno, fine, 3); for (const z of stazioni) { if (vicini(capi.treno, z, 2.5) < qui * 3) continue; const d = distanzaKm(z, fine); if (d < 8 || d > 60 || distanzaKm(z, p[0]) < 40) continue; let i = -1, m = 2; p.forEach((x, k) => { const y = distanzaKm(x, z); if (y < m) { m = y; i = k; } }); if (i > 0 && i < p.length - 2) return i; } return -1; };
   const ops = []; dati.viaggi.forEach((v) => {
     const con = (v.mosse || []).filter((q) => q.p); if (!con.length) return; const l = raddrizza(con.map((q) => ({ q, m: q.m, km: q.km, punti: decodifica(q.p) }))), m = new Map(l.filter((z) => z.storta).map((z) => [z.q, { ...z.q, km: z.km, p: codifica(z.punti) }]));
-    if (m.size) ops.push({ t: 'viaggio', v: { ...v, mosse: v.mosse.map((q) => m.get(q) || q) } }); });
+    // un volo che «atterra» in città o a casa: si porta all'aeroporto usato dall'altro volo del viaggio
+    const voli = con.filter((q) => q.m === 'aereo').map((q) => ({ q, p: decodifica(q.p) })), porti = voli.flatMap(({ q, p }) => [[q, p[0]], [q, p[p.length - 1]]]), terra = new Map(), pezzi = new Map();
+    voli.forEach(({ q, p }) => { let km = 0; const sposta = (c) => { if (vicinoA(aer, c, 3.2)) return c; const z = porti.find(([w, x]) => w !== q && vicinoA(aer, x, 3.2) && distanzaKm(x, c) < 100); if (!z) return c; km += distanzaKm(z[1], c) * 1.25; return z[1]; }, a = sposta(p[0]), b = sposta(p[p.length - 1]); if (!km || distanzaKm(a, b) < 150) return; m.set(q, { ...q, km: Math.round(distanzaKm(a, b) * 10) / 10, p: codifica([a, b]) }); terra.set(q, { m: 'altro', g: q.g, km: Math.round(km * 10) / 10, min: Math.round((km / 55) * 60) }); });
+    // il treno che «arriva» fino a casa: Google ci attacca anche il pezzo in auto dalla stazione
+    con.forEach((q) => { if (q.m !== 'treno' || q.c) return; const x = m.get(q) || q, p = decodifica(x.p); for (const giu of [true, false]) { const l = giu ? p : p.slice().reverse(), i = scendi(l); if (i < 0) continue; const a = giu ? l.slice(0, i + 1) : l.slice(0, i + 1).reverse(), b = giu ? l.slice(i) : l.slice(i).reverse(), kb = Math.round(lunghezza(b) * 10) / 10, kt = Math.max(1, Math.round((x.km - kb) * 10) / 10), mb = Math.min(Math.round((kb / 50) * 60), Math.round(x.min / 2)), T = { ...x, km: kt, min: x.min - mb, p: codifica(a) }, A = { m: 'auto', g: x.g, km: kb, min: mb, p: codifica(b) }; pezzi.set(q, giu ? [T, A] : [A, T]); m.set(q, T); break; } });
+    if (m.size) ops.push({ t: 'viaggio', v: { ...v, mosse: v.mosse.flatMap((q) => (pezzi.has(q) ? pezzi.get(q) : terra.has(q) ? [m.get(q), terra.get(q)] : [m.get(q) || q])) } }); });
   if (ops.length) cambia({ t: 'insieme', ops }); return ops.length;
 }
+// Andato in aereo e il ritorno non si vede: { p tracciato, km, g } del volo che manca, da far confermare
+export async function ritornoMancante(v) {
+  const d = dateViaggio(v), z = casa(), l = v.mosse || [], voli = l.filter((q) => q.m === 'aereo' && q.p).map((q) => { const p = decodifica(q.p); return { q, a: p[0], b: p[p.length - 1] }; }); if (!voli.length || !z || v.gd || !d.al || d.al >= oggi() || dati.fatti.includes(`rit|${v.id}`.slice(0, 30))) return null;
+  const casaQui = (p) => distanzaKm(z, p) < 150, va = voli.filter((x) => casaQui(x.a) && !casaQui(x.b)), torna = voli.filter((x) => !casaQui(x.a) && casaQui(x.b)); if (!va.length || torna.length) return null;
+  const con = l.filter((q) => q.p).map((q) => decodifica(q.p)), fine = con[con.length - 1], qui = fine[fine.length - 1]; if (distanzaKm(z, qui) < 200) return null; // è tornato per terra e la strada c'è
+  const aer = await aeroporti(), u = va[0], lontano = voli[voli.length - 1].b, da = distanzaKm(lontano, qui) < 120 ? lontano : (() => { const w = vicinoA(aer, qui, 90); return w ? [w[2], w[3]] : lontano; })(); return { p: codifica([da, u.a]), km: Math.round(distanzaKm(da, u.a) * 10) / 10, g: d.al, da: vicinoA(aer, da, 5), a: vicinoA(aer, u.a, 5) };
+}
+export function mettiRitorno(v, r) { const ops = [{ t: 'fatto', cosa: `rit|${v.id}`.slice(0, 30) }]; if (r) ops.push({ t: 'viaggio', v: { ...v, mosse: [...v.mosse, { m: 'aereo', g: r.g, km: r.km, min: Math.round((r.km / 750) * 60 + 20), p: r.p, c: 1 }] } }); cambia({ t: 'insieme', ops }); }
 export async function colmaViaggi() {
   const tutte = leggiLS(LS, {}) || {}, corso = leggiLS('gev.corso', null), dalGiorno = piu(oggi(), -GIORNI), ora = new Date().getHours() * 60 + new Date().getMinutes(), ops = []; let daSalvare = false;
   for (const v of dati.viaggi) {

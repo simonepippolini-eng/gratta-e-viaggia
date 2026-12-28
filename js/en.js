@@ -1399,4 +1399,11 @@ export const EN = {
   'Dove lavori?': 'Where do you work?',
   'Fra casa e questi posti i chilometri contano, ma non sono viaggi.': 'Between home and these places the kilometres count, but they aren\'t trips.',
   'Se lavori lontano, dimmi dove: la strada fra casa e lavoro e i dintorni non diventano viaggi. Se è a meno di 60 km da casa non serve.': 'If you work far away, tell me where: the way between home and work and the area around it won\'t become trips. If it\'s less than 60 km from home there\'s no need.',
+  'Sei tornato in aereo?': 'Did you fly back?',
+  'Vedo l\'andata ma non il ritorno: succede quando il telefono si riaccende tardi.{0}': 'I can see the outward flight but not the return: it happens when the phone is switched back on late.{0}',
+  'Lo segno da {0} a {1}?': 'Shall I add it from {0} to {1}?',
+  'Sì, segnalo': 'Yes, add it',
+  'Completo': 'Full',
+  'Breve': 'Short',
+  'Quanto raccontare': 'How much to show',
 };

@@ -12,7 +12,7 @@ import { MEZZI, perMezzo } from './mosse.js';
 import { apriControllo } from './tratte.js';
 import { lettore, completaVoli, trovaViaggi, confrontaViaggi, applicaViaggi, tragittiDa, confrontaTragitti, motoDi, usciteDi, percorsiDi, segniTratte, passaggiDi } from './spostamenti.js';
 import { mettiPercorsi, tratteDelGiorno } from './percorsi.js';
-import { colmaViaggi, guardaGiorni } from './colma.js';
+import { raddrizzaViaggi, colmaViaggi, guardaGiorni } from './colma.js';
 import { puntiDi } from './attivita.js';
 import { profilo } from './quote.js';
 import { preparaDomande, apriDomande, scegliPassaggi } from './domande.js';
@@ -81,7 +81,7 @@ async function daFile(file, detto) {
   detto(esito.intero ? '' : dico('Il file si interrompe a metà: forse l\'esportazione non era finita. Ho letto quello che c\'è.')); proponiTutto(st);
 }
 // Quando la lettura migliora si alza questo numero: l'app rilegge da sola la copia del file, una volta, e dice solo cosa ha trovato di nuovo
-const LETTURA = 'lettura-29'; let trovate = null, rilegge = false;
+const LETTURA = 'lettura-30'; let trovate = null, rilegge = false;
 export const novitaDalFile = () => trovate;
 export async function rileggi(detto = () => {}, chiesto = false) {
   if (rilegge || !dati.archivio) return false; rilegge = true;
@@ -130,7 +130,7 @@ function prepara(l, vg, n, tr, mo, us, pc, pas) {
   st.niente = l.every((q) => q.lasciato) && vg.every((q) => q.scartato) && !tr && !st.conKm && !us.length && !pas.length; return st;
 }
 // I percorsi si salvano, e i giorni che mancavano nei viaggi si riempiono
-const percorsiEViaggi = (pc) => mettiPercorsi(pc).then(guardaGiorni).then(colmaViaggi).then(() => avvisa('diario')).catch((e) => console.warn('percorsi', e));
+const percorsiEViaggi = (pc) => mettiPercorsi(pc).then(raddrizzaViaggi).then(guardaGiorni).then(colmaViaggi).then(() => avvisa('diario')).catch((e) => console.warn('percorsi', e));
 function proponiTutto(st) {
   const visti = st.l.length + st.vg.length > 0; if (st.niente) { const pc = st.pc; segnaLetta(); percorsiEViaggi(pc); avviso(st.gia ? tx`Niente di nuovo: ${plurale(st.gia, 'viaggio di questo file c\'è già', 'viaggi di questo file ci sono già')}, non aggiungo doppioni` : 'Niente di nuovo: la tua mappa è già aggiornata', { ms: visti ? 12000 : 7000, ...(visti ? { azione: 'Cosa avevo lasciato fuori', fai: () => mostraProposte(st) } : {}) }); return; }
   st.domande = preparaDomande(st); const salva = () => salvaTutto(st), elenco = () => mostraProposte(st);

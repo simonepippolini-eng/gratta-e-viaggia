@@ -1,5 +1,19 @@
 [
   {
+    "v": "2.15.1",
+    "data": "2026-12-28",
+    "it": [
+      "I voli di ritorno si riconoscono anche quando il telefono si riaccende tardi, in città o già a casa. Se dell'andata si sa e del ritorno no, te lo chiedo dentro il viaggio.",
+      "Il film di un viaggio torna completo: tutti gli spostamenti, e le camminate in città con la mappa vicina. In alto scegli «Completo» o «Breve».",
+      "Il treno che per Google arrivava fino a casa si divide alla stazione dove scendi di solito: il resto è in auto."
+    ],
+    "en": [
+      "Return flights are recognised even when the phone is switched back on late, in town or already at home. If I know the outward flight but not the return, I ask you inside the trip.",
+      "The film of a trip is complete again: every journey, and your walks around town with the map up close. At the top you choose “Full” or “Short”.",
+      "When Google makes the train go all the way home, it is now split at the station where you usually get off: the rest is by car."
+    ]
+  },
+  {
     "v": "2.15",
     "data": "2026-12-28",
     "it": [
