@@ -1,5 +1,15 @@
 [
   {
+    "v": "2.15.2",
+    "data": "2026-12-28",
+    "it": [
+      "Film di un viaggio: scegli tu quali spostamenti vedere. In alto c'è un cursore, «da 10 km in su», che dice subito quanti ne restano; le camminate si accendono e si spengono a parte. I km nascosti restano nel totale."
+    ],
+    "en": [
+      "Film of a trip: you choose which journeys to see. At the top there's a slider, “10 km and over”, that tells you right away how many are left; walks can be turned on or off separately. Hidden kilometres stay in the total."
+    ]
+  },
+  {
     "v": "2.15.1",
     "data": "2026-12-28",
     "it": [

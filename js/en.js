@@ -1406,4 +1406,10 @@ export const EN = {
   'Completo': 'Full',
   'Breve': 'Short',
   'Quanto raccontare': 'How much to show',
+  'Da {0} km in su': '{0} km and over',
+  'Tutti gli spostamenti': 'All journeys',
+  '{0} spostamenti su {1}': '{0} of {1} journeys',
+  'Mostra le camminate': 'Show walks',
+  'Fai questo film': 'Make this film',
+  'Da quanti chilometri': 'From how many kilometres',
 };
