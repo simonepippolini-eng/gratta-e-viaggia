@@ -20,7 +20,7 @@ import { mandaFoto } from './foto.js';
 import { leggiHash } from './link.js';
 import { avviaAggiornamenti, versionePronta, apriNovita } from './aggiornamenti.js';
 import { avviaApp } from './app-android.js';
-import { app, aspettaApp, controllaDiario, daConfermare, apriConferma } from './diario.js';
+import { app, aspettaApp, aggiornaDiario, daConfermare, apriConferma } from './diario.js';
 import { stato as statoCorso, daRispondere, apriCorso, dilloCorso, giornoNumero, situazione } from './corso.js';
 import { leggiPassi, quanti, haPassi } from './passi.js';
 import { apriAttivita, siVede, passiOggi } from './attivita.js';
@@ -159,7 +159,7 @@ async function avvia() {
     const inFila = [(poi) => proponiPermessi(poi), proponiCasa, proponiRevisione], prossima = () => { while (inFila.length && !foglioAperto()) if (inFila.shift()(() => setTimeout(prossima, 600))) return; };
     if (a) await guardaPermessi(); if (!link && cfg && haDati()) setTimeout(prossima, 2200);
     if (!a) return; let ultimo = 0;
-    const guarda = () => { if (document.visibilityState !== 'visible') return; guardaPermessi(); if (Date.now() - ultimo < 6e4) return; ultimo = Date.now(); leggiPassi(a).catch(() => {}).then(pillole).then(controllaDiario).then(() => setTimeout(dilloCorso, 900)).catch(() => {}); };
+    const guarda = () => { if (document.visibilityState !== 'visible') return; guardaPermessi(); if (Date.now() - ultimo < 6e4) return; ultimo = Date.now(); leggiPassi(a).catch(() => {}).then(pillole).catch(() => {}).then(aggiornaDiario).then(() => setTimeout(dilloCorso, 900)).catch(() => {}); };
     guarda(); document.addEventListener('visibilitychange', guarda);
   });
 }

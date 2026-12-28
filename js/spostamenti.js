@@ -1,7 +1,7 @@
 // Dal file degli Spostamenti di Google Maps ai viaggi: dove hai dormito, quando sei partito, come ti sei mosso, che viaggio era.
 import { isoDi, oggi, pausa, semplifica, uid } from './base.js';
 import { info, paeseDi, distanzaKm } from './geo.js';
-import { viaggioVero, dati, altreCase, segnoPosto, dateViaggio, postiDelViaggio, pulisciMosse, pulisciTragitto, segnoTratta } from './dati.js';
+import { viaggioVero, dati, altreCase, segnoPosto, dateViaggio, postiDelViaggio, pulisciMosse, pulisciTragitto, segnoTratta, inCoda } from './dati.js';
 import { caricaLuoghi, luogo } from './luoghi.js';
 import { tipoDi } from './tipi.js';
 import { codifica, conMezzo, decodifica, snellisci, lunghezza, mezzoVero, MAX_TRATTE } from './mosse.js';
@@ -260,6 +260,13 @@ export function continua(vecchie, nuove, da) {
   return [...mie, ...nuove.filter((q) => q.g >= da && !(capi(q) && gia.some((z) => distanzaKm(z[0], capi(q)[0]) < 5 && distanzaKm(z[1], capi(q)[1]) < 5)))].sort((x, y) => String(x.g).localeCompare(String(y.g)));
 }
 export const segniTratte = (l) => l.filter((q) => q.p && q.km >= 40).map((q) => { const z = capi(q); return segnoTratta(q.g, z[0], z[1]); }); // per ricordare le tratte che la persona non vuole
+// I giorni di un viaggio che il file di Google non racconta, o racconta a metà, e che il telefono invece ha visto. fatto(giorno): già riempito una volta, non si rimette quello che la persona ha tolto
+export function colmaGiorni(mie, nuove, { dal, al, fatto }) {
+  const da = dati.archivio ? dati.archivio.al : '', via = new Set(dati.scartati.filter((x) => x.startsWith('t|'))), o = [];
+  nuove.forEach((q) => { if (q.g < dal || q.g > al || q.g < da || q.g >= oggi() || fatto(q.g)) return; const z = capi(q); if (z && via.has(segnoTratta(q.g, z[0], z[1]))) return;
+    const quelle = mie.filter((u) => u.g === q.g); if (quelle.some((u) => { const y = capi(u); return y && z ? distanzaKm(y[0], z[0]) < 5 && distanzaKm(y[1], z[1]) < 5 : !y && !z && u.m === q.m; })) return; if (quelle.length && q.g !== da) return; o.push(q); });
+  return o;
+}
 // I voli che il file di Google non aveva segnato e che l'app ora ricostruisce: quelli che in questo viaggio mancano ancora
 function mancanti(mie, nuove) {
   const via = new Set(dati.scartati.filter((x) => x.startsWith('t|')));
@@ -304,11 +311,11 @@ export function confrontaViaggi(l, { dalFile = '' } = {}) {
 }
 // I tragitti da scrivere rispetto a quelli già nel registro: null se non cambia niente. coperti: i giorni di cui la fonte sa qualcosa.
 export function confrontaTragitti(l, coperti, f = 'g') {
-  const ora = dati.tragitti, suoi = ora.filter((t) => t.c || t.x), usati = new Set(), via = new Set(), simile = (t, u) => distanzaKm(pt2(t.da), pt2(u.da)) < 40 && distanzaKm(pt2(t.a), pt2(u.a)) < 40;
+  const ora = dati.tragitti, al = dati.archivio && dati.archivio.al, suoi = ora.filter((t) => t.c || t.x), usati = new Set(), via = new Set(), simile = (t, u) => distanzaKm(pt2(t.da), pt2(u.da)) < 40 && distanzaKm(pt2(t.a), pt2(u.a)) < 40;
   // quello che la persona ha corretto o tolto vale per il tragitto uguale del file, uno per uno
   for (const prova of [(t, u) => t.id === u.id, (t, u) => t.g === u.g && simile(t, u), (t, u) => Math.abs(giorniFra(t.g, u.g)) === 1 && simile(t, u)]) suoi.forEach((u) => { if (via.has(u)) return; const t = l.find((x) => !usati.has(x) && prova(x, u)); if (t) { usati.add(t); via.add(u); } });
-  const perId = new Map(ora.map((t) => [t.id, t])), diG = new Set(ora.filter((t) => t.f === 'g').map((t) => t.g)), nuovi = l.filter((t) => !usati.has(t) && !(f === 'd' && diG.has(t.g))).map((t) => { const u = perId.get(t.id); return pulisciTragitto({ ...t, f, ...(u && u.tp && !t.tp ? { tp: u.tp } : {}) }); }).filter(Boolean), ids = new Set(nuovi.map((t) => t.id));
-  const conG = new Set(nuovi.map((t) => t.g)), togli = ora.filter((t) => !t.c && !t.x && (f === 'g' || t.f === 'd') && coperti.has(t.g) && !ids.has(t.id) && !(f === 'g' && t.f === 'd' && !conG.has(t.g))).map((t) => t.id), cambiati = nuovi.filter((t) => { const u = perId.get(t.id); if (!u) return true; const pari = (a, b, k) => (Math.abs(a - b) <= k ? a : b); return JSON.stringify(u) !== JSON.stringify({ ...t, o: pari(u.o, t.o, 5), km: pari(u.km, t.km, Math.max(2, u.km * 0.015)), min: pari(u.min, t.min, 5) }); }); // un chilometro in più o in meno non è una novità
+  const perId = new Map(ora.map((t) => [t.id, t])), diG = new Set(ora.filter((t) => t.f === 'g').map((t) => t.g)), nuovi = l.filter((t) => !usati.has(t) && !(f === 'd' && diG.has(t.g) && !inCoda(t, ora, al))).map((t) => { const u = perId.get(t.id); return pulisciTragitto({ ...t, f, ...(u && u.tp && !t.tp ? { tp: u.tp } : {}) }); }).filter(Boolean), ids = new Set(nuovi.map((t) => t.id));
+  const conG = new Set(nuovi.map((t) => t.g)), togli = ora.filter((t) => !t.c && !t.x && (f === 'g' || t.f === 'd') && coperti.has(t.g) && !ids.has(t.id) && !(f === 'g' && t.f === 'd' && (!conG.has(t.g) || inCoda(t, nuovi, al)))).map((t) => t.id), cambiati = nuovi.filter((t) => { const u = perId.get(t.id); if (!u) return true; const pari = (a, b, k) => (Math.abs(a - b) <= k ? a : b); return JSON.stringify(u) !== JSON.stringify({ ...t, o: pari(u.o, t.o, 5), km: pari(u.km, t.km, Math.max(2, u.km * 0.015)), min: pari(u.min, t.min, 5) }); }); // un chilometro in più o in meno non è una novità
   return cambiati.length || togli.length ? { op: { t: 'tragitti', f, l: cambiati, via: togli }, nuovi: cambiati.filter((t) => !perId.has(t.id)).length, cambiati: cambiati.length } : null;
 }
 // Le operazioni per i viaggi scelti; ops contiene già quelle dei paesi scelti

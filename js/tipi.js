@@ -34,7 +34,7 @@ export function sceltaTipo(t, fai) {
   chiuso(); return box;
 }
 // Le etichette per vedere solo un tipo. l: i tipi di tutte le voci; niente se è uno solo
-export function filtroTipi(l, ora, fai) {
-  const n = new Map(); l.forEach((t) => { if (TIPI[t]) n.set(t, (n.get(t) || 0) + 1); }); if (n.size < 2) return null;
-  return h('div.etichette.filtro-tipi', { role: 'group', 'aria-label': 'Tipo di viaggio' }, Object.keys(TIPI).filter((t) => n.has(t)).map((t) => h('button.etichetta', { type: 'button', 'aria-pressed': String(t === ora), onclick: () => fai(t === ora ? '' : t) }, icona(TIPI[t][2], 18), h('span', TIPI[t][1]), h('span.volte', String(n.get(t))))));
+export function filtroTipi(l, ora, fai, altro = null) { // altro: [chiave, nome, icona, quanti], una voce in più in testa
+  const n = new Map(); l.forEach((t) => { if (TIPI[t]) n.set(t, (n.get(t) || 0) + 1); }); if (n.size < 2 && !altro) return null; const voce = (t, nome, ico, q) => h('button.etichetta', { type: 'button', 'aria-pressed': String(t === ora), onclick: () => fai(t === ora ? '' : t) }, icona(ico, 18), h('span', nome), h('span.volte', String(q)));
+  return h('div.etichette.filtro-tipi', { role: 'group', 'aria-label': 'Tipo di viaggio' }, altro ? voce(...altro) : null, Object.keys(TIPI).filter((t) => n.has(t)).map((t) => voce(t, TIPI[t][1], TIPI[t][2], n.get(t))));
 }

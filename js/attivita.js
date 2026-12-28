@@ -16,6 +16,7 @@ import { apriPosizione } from './posizione.js';
 import { apriGiri, giriDi, apriUnGiro, titolo } from './giri.js';
 import { tempo } from './viaggi.js';
 import { rigaCorso, situazione } from './corso.js';
+import { rigaFerma } from './diario.js';
 import { rigaFile } from './cronologia.js';
 import { interruttorePreciso } from './preciso.js';
 import { rigaAltezza } from './altezza.js';
@@ -52,6 +53,7 @@ function detto(per, g) {
 
 export function apriAttivita({ periodo = '', giorno = '' } = {}) {
   let per = PERIODI[periodo] ? periodo : giorno ? 'giorno' : leggiLS('gev.attivita', 'giorno'), g = giorno || oggi(), mis = '', s = null, posti = null, avanza = ''; if (!PERIODI[per]) per = 'giorno'; const a = app();
+  let soloU = '', tutteU = false; // le uscite: un tipo solo, e tutte o le prime
   const storia = []; // da un anno a un mese a un giorno: «indietro» ripercorre la strada
   const vai = (p, d, dentro = false) => { if (dentro === true) storia.push([per, g, mis]); else if (!dentro && p !== per) storia.length = 0; per = p; g = d > oggi() ? oggi() : d; scriviLS('gev.attivita', p); f0.ridisegna(); f0.corpoEl.scrollTop = 0; };
   let quota = null; // la riga «Altezza adesso»
@@ -65,20 +67,20 @@ export function apriAttivita({ periodo = '', giorno = '' } = {}) {
     const ini = inizio[per](g), dopo = per === 'sempre' ? null : passo[per](ini, 1), campo = h('input', { type: 'date', max: oggi(), min: '2000-01-01', value: g, tabindex: -1, 'aria-hidden': 'true', onchange: (e) => { if (e.target.value) vai(per, e.target.value); } });
     const naviga = per === 'sempre' ? null : h('div.naviga', h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Prima', onclick: () => vai(per, per === 'giorno' ? piu(g, -1) : passo[per](ini, -1)) }, icona('indietro', 20)),
       h('button.quando', { type: 'button', 'aria-label': tx`${detto(per, g)}, scegli un\u2019altra data`, onclick: () => { try { campo.showPicker(); } catch (e) { campo.focus(); campo.click(); } } }, h('span', detto(per, g)), icona('calendario', 18), campo), h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Dopo', disabled: dopo > oggi(), onclick: () => vai(per, dopo) }, icona('avanti', 20)));
-    const corso = rigaCorso(); // il viaggio in corso resta in cima, qualunque periodo si guardi
+    const ferma = rigaFerma(); if (ferma) c.append(ferma); const corso = rigaCorso(); // il viaggio in corso resta in cima, qualunque periodo si guardi
     if (!ms.length) { metti(c, [corso, rigaFile(), barra, vuoto(s)]); return; }
     if (per === 'giorno') { metti(c, [corso, rigaFile(), barra, naviga, unGiorno(f), avanza ? h('p.piccolo-testo', { role: 'status', style: 'margin-top:12px' }, avanza) : null]); return; }
     const col = colonne(per, g); let vista = mis; const dal = col[0].dal, al = col[col.length - 1].al, tot = Object.fromEntries(ms.map((m) => [m, somma(m, dal, al)])); if (!vista) vista = ms.slice().sort((x, y) => tot[y].n - tot[x].n)[0]; // si parte da quello che si sa di più
     const v = col.map((q) => somma(vista, q.dal, q.al).tot), max = Math.max(1e-9, ...v), q = tot[vista];
     const pre = per === 'sempre' ? null : somma(vista, passo[per](dal, -1), piu(dal, -1)), aperto = al >= oggi(), diff = pre && pre.tot > 0 && q.tot > 0 && !aperto ? Math.round((q.tot / pre.tot - 1) * 100) : null;
-    const us = dati.uscite.filter((u) => !u.x && u.g >= dal && u.g <= al).reverse(), giri = per === 'anno' || per === 'mese' ? giriDi(g.slice(0, 4)).filter((r) => r.dal <= al && r.al >= dal) : [];
+    const us = dati.uscite.filter((u) => !u.x && u.g >= dal && u.g <= al).reverse(), usV = us.filter((u) => !us.some((z) => z.t === soloU) || u.t === soloU), giri = per === 'anno' || per === 'mese' ? giriDi(g.slice(0, 4)).filter((r) => r.dal <= al && r.al >= dal) : [];
     metti(c, [corso, rigaFile(), barra, naviga,
       h('div.misure', { role: 'group', 'aria-label': 'Cosa guardare' }, ms.map((m) => h('button', { type: 'button', 'aria-pressed': String(m === vista), onclick: () => { mis = m; f.ridisegna(); } }, icona(MISURE[m].ico, 20), h('b', tot[m].n ? scritto(m, tot[m].tot) : '–'), h('span', MISURE[m].t)))),
       h(`div.colonne.c-${per}`, { role: 'group', 'aria-label': dico(MISURE[vista].t), style: `grid-template-columns:repeat(${col.length},minmax(0,1fr))` }, col.map((k, i) => h('button', { type: 'button', 'aria-label': `${per === 'settimana' || per === 'mese' ? dataLunga(k.g) : per === 'anno' ? nome(k.g, { month: 'long' }) : k.g.slice(0, 4)}: ${scritto(vista, v[i])}`, disabled: k.dal > oggi(), onclick: () => vai(per === 'sempre' ? 'anno' : per === 'anno' ? 'mese' : 'giorno', k.g, true) }, h('i' + (k.dal <= oggi() && k.al >= oggi() ? '.ora' : ''), { style: `height:${v[i] ? Math.max(3, (v[i] / max) * 100) : 0}%` }), h('span', k.corto)))),
       q.n ? h('dl.fatti', [[per === 'sempre' || per === 'anno' ? 'Al giorno, quando li ho' : 'Media al giorno', scritto(vista, q.tot / q.n)], ['Giorni con dati', String(q.n)], q.rec && per !== 'giorno' ? ['Il giorno migliore', scritto(vista, q.rec.v), q.rec.g] : null, diff != null ? ['Rispetto a prima', `${diff > 0 ? '+' : ''}${diff}%`] : null].filter(Boolean).map(([t, b, d]) => h('div', h('dt', t), h('dd', b, d ? h('button.testuale', { type: 'button', onclick: () => vai('giorno', d, true) }, dataLunga(d)) : null)))) : h('p.vuoto', tx`Nessun dato per ${dico(MISURE[vista].t).toLowerCase()} in questo periodo.`),
       vista === 'piedi' && q.n && haPassi() ? h('p.piccolo-testo', { style: 'margin-top:12px' }, 'Google segna solo le camminate che riconosce: quando i passi dicono di più, i km li stimo da lì, 70 centimetri a passo.') : null,
       avanza ? h('p.piccolo-testo', { role: 'status', style: 'margin-top:12px' }, avanza) : null,
-      us.length ? h('section.sezione', h('h3', 'Le uscite', h('small', String(us.length))), h('div.lista', us.slice(0, 40).map((u) => rigaUscita(u, () => vai('giorno', u.g, true)))), us.length > 40 ? h('p.piccolo-testo', tx`e altre ${us.length - 40}: scegli un mese per vederle`) : null) : null,
+      us.length ? h('section.sezione', h('h3', 'Le uscite', h('small', String(usV.length))), filtroUscite(soloU, (t) => { soloU = t; tutteU = false; f.ridisegna(); }, us), h('div.lista', (tutteU ? usV : usV.slice(0, 40)).map((u) => rigaUscita(u, () => vai('giorno', u.g, true)))), usV.length > 40 && !tutteU ? bottone('.secondario', null, tx`Mostrale tutte, ${usV.length}`, () => { tutteU = true; f.ridisegna(); }) : null) : null,
       giri.length ? h('div.lista', { style: 'margin-top:18px' }, h('button.voce', { type: 'button', onclick: () => apriGiri(g.slice(0, 4)) }, h('span.segno', icona('percorso')), h('span.testi', h('b', plurale(giri.length, 'giro fuori casa', 'giri fuori casa')), h('small', giri.slice(-3).reverse().map(titolo).join(', '))), icona('avanti', 18))) : null]);
   } });
   function unGiorno(f) {
@@ -123,8 +125,24 @@ export function apriAttivita({ periodo = '', giorno = '' } = {}) {
 }
 // ---------- Le uscite ----------
 const sottoUscita = (u) => [nome(u.g, { day: 'numeric', month: 'short', year: 'numeric' }), `${uno(u.km)} km`, u.min ? tempo(u.min) : '', u.su ? tx`${quanti(u.su)} m di salita` : ''].filter(Boolean).join(', ');
-const nomeUscita = (u) => u.n || dico(USCITE[u.t][0]);
-const rigaUscita = (u, fai) => h('button.voce', { type: 'button', onclick: fai }, h('span.segno', icona(USCITE[u.t][1])), h('span.testi', h('b', `${dico(USCITE[u.t][0])}${u.n ? ', ' + u.n : ''}`), h('small', sottoUscita(u))), icona('avanti', 18));
+export const nomeUscita = (u) => u.n || dico(USCITE[u.t][0]);
+// La forma del percorso, piccola, al posto dell'icona: arriva quando la riga si vede
+const forme = new Map(), guardiano = typeof IntersectionObserver === 'function' ? new IntersectionObserver((l) => l.forEach((q) => { if (q.isIntersecting) { guardiano.unobserve(q.target); q.target.disegna(); } }), { rootMargin: '200px' }) : null;
+async function forma(u) {
+  if (!forme.has(u.id)) forme.set(u.id, percorsoDi(u.g).then((v) => { const pt = v ? puntiDi(u, tratteDelGiorno(v)) : []; if (pt.length < 6) return ''; const c = Math.cos((pt[0][1] * Math.PI) / 180), X = pt.map((p) => p[0] * c), Y = pt.map((p) => -p[1]), a = Math.min(...X), b = Math.min(...Y), l = Math.max(Math.max(...X) - a, Math.max(...Y) - b) || 1, ox = (l - (Math.max(...X) - a)) / 2, oy = (l - (Math.max(...Y) - b)) / 2, k = Math.max(1, Math.floor(pt.length / 90)); return pt.filter((_, i) => i % k === 0 || i === pt.length - 1).map((p, i) => `${i ? 'L' : 'M'}${(((p[0] * c - a + ox) / l) * 34 + 5).toFixed(1)} ${(((-p[1] - b + oy) / l) * 34 + 5).toFixed(1)}`).join(''); }).catch(() => ''));
+  return forme.get(u.id);
+}
+function segnoUscita(u) { const e = h('span.segno', icona(USCITE[u.t][1])); e.disegna = () => forma(u).then((d) => { if (!d) return; const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 44 44'); s.setAttribute('class', 'traccia'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); e.classList.add('con-traccia'); e.replaceChildren(s); }); if (guardiano) guardiano.observe(e); else e.disegna(); return e; }
+export const rigaUscita = (u, fai) => h('button.voce', { type: 'button', onclick: fai }, segnoUscita(u), h('span.testi', h('b', `${dico(USCITE[u.t][0])}${u.n ? ', ' + u.n : ''}`), h('small', sottoUscita(u))), icona('avanti', 18));
+// Tutte le uscite di un tipo, da sempre: i totali in cima e poi anno per anno
+export const quanteUscite = (t) => dati.uscite.filter((u) => !u.x && u.t === t).length;
+export function elencoUscite(t) {
+  const l = dati.uscite.filter((u) => !u.x && u.t === t).sort((a, b) => b.g.localeCompare(a.g) || b.o - a.o), km = l.reduce((s, u) => s + u.km, 0), su = l.reduce((s, u) => s + (u.su || 0), 0), anni = [...new Set(l.map((u) => u.g.slice(0, 4)))], lungo = l.slice().sort((a, b) => b.km - a.km)[0], alto = l.filter((u) => u.su).sort((a, b) => b.su - a.su)[0], vai = (u) => apriAttivita({ periodo: 'giorno', giorno: u.g });
+  return h('div', h('div.misure.ferme', h('div', icona(USCITE[t][1], 20), h('b', quanti(l.length)), h('span', USCITE[t][0])), h('div', icona('percorso', 20), h('b', `${uno(km)} km`), h('span', 'In tutto')), su ? h('div', icona('salita', 20), h('b', `${quanti(su)} m`), h('span', 'Dislivello')) : null, l.some((u) => u.min) ? h('div', icona('cronologia', 20), h('b', `${quanti(l.reduce((s, u) => s + (u.min || 0), 0) / 60)} h`), h('span', 'In cammino')) : null),
+    l.length > 1 ? h('dl.fatti', h('div', h('dt', 'Il più lungo'), h('dd', `${uno(lungo.km)} km`, h('button.testuale', { type: 'button', onclick: () => vai(lungo) }, [lungo.n, dataLunga(lungo.g)].filter(Boolean).join(', ')))), alto ? h('div', h('dt', 'Quello con più salita'), h('dd', `${quanti(alto.su)} m`, h('button.testuale', { type: 'button', onclick: () => vai(alto) }, [alto.n, dataLunga(alto.g)].filter(Boolean).join(', ')))) : null) : null,
+    anni.map((a) => { const q = l.filter((u) => u.g.startsWith(a)); return h('section.sezione', h('h3', a, h('small', `${q.length}, ${uno(q.reduce((s, u) => s + u.km, 0))} km`)), h('div.lista', q.map((u) => rigaUscita(u, () => vai(u))))); }));
+}
+export const filtroUscite = (ora, fai, l = dati.uscite.filter((u) => !u.x)) => { const k = Object.keys(USCITE).filter((t) => l.some((u) => u.t === t)); return k.length > 1 ? h('div.etichette.filtro-tipi', { role: 'group', 'aria-label': 'Che uscite' }, k.map((t) => h('button.etichetta', { type: 'button', 'aria-pressed': String(t === ora), onclick: () => fai(t === ora ? '' : t) }, icona(USCITE[t][1], 18), h('span', USCITE[t][0]), h('span.volte', String(l.filter((u) => u.t === t).length))))) : null; };
 function cartaUscita(u, f) {
   const scelte = h('div.etichette', { role: 'group', 'aria-label': 'Che uscita era' }, Object.entries(USCITE).map(([k, [t, i]]) => h('button.etichetta', { type: 'button', 'aria-pressed': String(k === u.t), onclick: () => { cambia({ t: 'uscita', id: u.id, u: { t: k } }); f.ridisegna(); } }, icona(i, 18), t)));
   const campo = h('input', { type: 'text', maxlength: 60, value: u.n, 'aria-label': 'Nome dell\'uscita', placeholder: 'Dove eri', onchange: (e) => cambia({ t: 'uscita', id: u.id, u: { n: e.target.value.trim() } }) });

@@ -92,13 +92,15 @@ export function pulisciTragitto(t) {
 }
 const MAX_TRAGITTI = 4000;
 // in fila per giorno e ora; dove c'è il file di Google il diario del telefono non aggiunge doppioni
-function inFila(l) { const g = new Set(l.filter((t) => t.f === 'g').map((t) => t.g)); return l.filter((t) => t.f === 'g' || t.c || t.x || !g.has(t.g)).sort((x, y) => x.g.localeCompare(y.g) || x.o - y.o).slice(-MAX_TRAGITTI); }
+// l'ultimo giorno del file è a metà: quello che il telefono ha visto dopo l'ultimo tragitto di Google resta
+export const inCoda = (t, l, al) => !!al && t.g === al && l.every((u) => u.f !== 'g' || u.g !== t.g || (t.o >= u.o + u.min && !(t.da.n === u.da.n && t.a.n === u.a.n)));
+function inFila(l, al = '') { const g = new Set(l.filter((t) => t.f === 'g').map((t) => t.g)); return l.filter((t) => t.f === 'g' || t.c || t.x || !g.has(t.g) || inCoda(t, l, al)).sort((x, y) => x.g.localeCompare(y.g) || x.o - y.o).slice(-MAX_TRAGITTI); }
 // l: nuovi o cambiati, via: id da togliere. Quello che la persona ha corretto o tolto non si tocca mai.
 function mettiTragitti(d, op) {
   const m = new Map(d.tragitti.map((t) => [t.id, t])), suo = (id) => m.has(id) && (m.get(id).c || m.get(id).x);
   (Array.isArray(op.via) ? op.via : []).forEach((id) => { if (!suo(id)) m.delete(id); });
   (Array.isArray(op.l) ? op.l : []).map(pulisciTragitto).forEach((t) => { if (!t || suo(t.id)) return; const u = m.get(t.id); if (u && u.tp && !t.tp) t.tp = u.tp; m.set(t.id, t); });
-  d.tragitti = inFila([...m.values()]);
+  d.tragitti = inFila([...m.values()], d.archivio && d.archivio.al);
 }
 // La copia del file di Google: che giorni racconta
 const pulisciArchivio = (q) => (q && data(q.dal) && data(q.al) ? { dal: q.dal, al: q.al } : null);

@@ -1,16 +1,21 @@
 // Dove sei, dove vivi e, nell'app Android, i viaggi segnati da soli e i passi. Ogni permesso si chiede da qui, spiegando a cosa serve.
-import { dico, tx } from './lingua.js';
-import { leggiLS, scriviLS, avvisa, ascolta } from './base.js';
+import { dico, tx, LOC } from './lingua.js';
+import { leggiLS, scriviLS, avvisa, ascolta, isoDi } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, avviso, foglioAperto, conferma } from './fogli.js';
 import { icona } from './icone.js';
 import { info } from './geo.js';
 import { dati, visto, cambia } from './dati.js';
 import { apriCerca } from './schede.js';
 import { apriGrattata } from './grattata.js';
-import { app, zonaDa, controllaDiario, segnaTragitti, spegniTragitti } from './diario.js';
+import { app, zonaDa, controllaDiario, segnaTragitti, spegniTragitti, registrazione, quandoUltimo } from './diario.js';
 import { leggiPassi, haPassi, passi, quanti } from './passi.js';
 import { passoMessaggi, sceltaPosizione, siPuo } from './preciso.js';
 
+// Cosa ha registrato il telefono negli ultimi giorni, per controllare che lo stia facendo
+function registrato() {
+  const r = registrazione(); if (!r || !r.t) return null; const l = []; for (let i = 0; i < 5; i++) { const g = new Date(Date.now() - i * 864e5), k = isoDi(g); l.push(`${g.toLocaleDateString(LOC, { weekday: 'short', day: 'numeric' })}: ${r.g[k] || 0}`); }
+  return h('p.piccolo-testo', { style: 'margin:6px 0' }, tx`Ultima posizione: ${quandoUltimo()}.`, ' ', tx`Punti registrati negli ultimi giorni: ${l.join(', ')}.`);
+}
 let qui = null; // dove si trova adesso: { n, lat, lon, k }
 const chiediPosizione = () => new Promise((ok, ko) => { if (!navigator.geolocation) { ko(new Error('no')); return; } navigator.geolocation.getCurrentPosition((p) => ok([p.coords.longitude, p.coords.latitude]), ko, { maximumAge: 6e5, timeout: 20000 }); });
 export function mettiCasa(z) { cambia({ t: 'insieme', ops: [{ t: 'zona', z }, ...(z && z.k ? [{ t: 'casa', k: z.k }] : [])] }); avvisa('zona'); }
@@ -41,7 +46,7 @@ export async function apriPosizione({ primo = false, alChiudere = () => {} } = {
         nuovo ? h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => { chiudiFoglio(f); apriGrattata({ k: qui.k }); } }, tx`Gratta ${info(qui.k).n}`)) : null),
       passo('casa', dati.zona ? tx`Casa: ${dati.zona.n}` : 'Dove vivi', dati.zona ? 'I giri in questa zona non contano come viaggi.' : 'La zona di casa non conta come viaggio.', !!dati.zona, h('button.testuale', { type: 'button', style: 'padding:6px 0', onclick: () => scegliCasa() }, dati.zona ? 'Cambia città' : 'Scrivi la città')),
       s ? passo('percorso', 'Segno i viaggi da solo', s.diario ? 'Acceso. Quando torni da un viaggio te lo propongo già fatto, e segno gli spostamenti fra città e il percorso di ogni giorno.' : 'L\'app raccoglie la posizione anche quando è chiusa, ogni venti minuti circa, per ricostruire i tuoi viaggi. I punti restano su questo telefono: nel tuo Drive vanno i viaggi che confermi, gli spostamenti fra una città e l\'altra e il percorso di ogni giorno.', s.diario, sceltaPosizione(),
-        s.diario ? h('div', h('label.interruttore', { style: 'padding:6px 0' }, h('span', 'Salva gli spostamenti fra città'), h('input', { type: 'checkbox', checked: !leggiLS('gev.tragitti-no', false), onchange: (e) => { spegniTragitti(!e.target.checked); if (e.target.checked) segnaTragitti(a).catch(() => {}); } })), h('div', { style: 'display:flex;gap:18px;flex-wrap:wrap' }, siPuo() ? null : h('button.testuale', { type: 'button', style: 'padding:6px 0', onclick: async () => { s = await a.diario(false); f.ridisegna(); } }, 'Spegni'), h('button.testuale.pericolo', { type: 'button', style: 'padding:6px 0', onclick: async () => { if (await conferma({ titolo: 'Cancellare i punti?', testo: 'Spariscono dal telefono le posizioni raccolte finora. I viaggi già aggiunti restano.', si: 'Cancella', pericolo: true })) { await a.cancellaDiario(); avviso('Punti cancellati'); } } }, 'Cancella i punti')))
+        s.diario ? h('div', registrato(), h('label.interruttore', { style: 'padding:6px 0' }, h('span', 'Salva gli spostamenti fra città'), h('input', { type: 'checkbox', checked: !leggiLS('gev.tragitti-no', false), onchange: (e) => { spegniTragitti(!e.target.checked); if (e.target.checked) segnaTragitti(a).catch(() => {}); } })), h('div', { style: 'display:flex;gap:18px;flex-wrap:wrap' }, siPuo() ? null : h('button.testuale', { type: 'button', style: 'padding:6px 0', onclick: async () => { s = await a.diario(false); f.ridisegna(); } }, 'Spegni'), h('button.testuale.pericolo', { type: 'button', style: 'padding:6px 0', onclick: async () => { if (await conferma({ titolo: 'Cancellare i punti?', testo: 'Spariscono dal telefono le posizioni raccolte finora. I viaggi già aggiunti restano.', si: 'Cancella', pericolo: true })) { await a.cancellaDiario(); avviso('Punti cancellati'); } } }, 'Cancella i punti')))
           : siPuo() ? null : h('div', h('p.piccolo-testo', { style: 'margin-top:8px' }, s.sempre ? '' : 'Nella schermata che si apre scegli «Consenti sempre».'), h('div.righe-bottoni', bottone('.primario', null, 'Accendi', async () => { if (s.sempre) { s = await a.diario(true); f.ridisegna(); return; } if (!s.posizione) await chiedi('posizione'); if (s.posizione) await chiedi('sempre'); if (s.diario) controllaDiario().catch(() => {}); })))) : null,
       s && s.contapassi ? passo('scarpa', 'Conto i tuoi passi', s.passi ? (haPassi() ? tx`Finora ${quanti(passi().tot)} passi. Li trovi in Attività.` : 'Acceso. I primi arrivano tra poco.') : 'Quanti ne fai a casa, in ogni paese e in ogni viaggio. Li conta il telefono, senza altre app.', s.passi,
         s.passi ? null : h('div.righe-bottoni', bottone('.primario', null, 'Accendi', async () => { await chiedi('passi'); if (s.passi) { await leggiPassi(a).catch(() => {}); f.ridisegna(); } }))) : null,

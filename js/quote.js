@@ -2,19 +2,19 @@
 // al servizio non arriva il percorso, solo di che riquadro si tratta.
 import { distanzaKm } from './geo.js';
 
-const Z = 12, N = 2 ** Z, BASE = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium', tenuti = new Map();
-const px = ([lon, lat]) => { const r = (lat * Math.PI) / 180; return [((lon + 180) / 360) * N * 256, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * N * 256]; };
-function riquadro(x, y) {
-  const ch = `${x}/${y}`; if (tenuti.has(ch)) return tenuti.get(ch);
+const BASE = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium', tenuti = new Map();
+const px = ([lon, lat], z) => { const r = (lat * Math.PI) / 180, N = 2 ** z; return [((lon + 180) / 360) * N * 256, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * N * 256]; };
+function riquadro(x, y, z) {
+  const ch = `${z}/${x}/${y}`; if (tenuti.has(ch)) return tenuti.get(ch);
   const p = (async () => {
-    const r = await fetch(`${BASE}/${Z}/${ch}.png`, { signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined }); if (!r.ok) throw new Error('quote');
+    const r = await fetch(`${BASE}/${ch}.png`, { signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined }); if (!r.ok) throw new Error('quote');
     const im = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = document.createElement('canvas'); c.width = c.height = 256; const t = c.getContext('2d', { willReadFrequently: true }); t.drawImage(im, 0, 0); im.close();
     const d = t.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536); for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return o;
-  })(); p.catch(() => tenuti.delete(ch)); tenuti.set(ch, p); if (tenuti.size > 48) tenuti.delete(tenuti.keys().next().value); return p;
+  })(); p.catch(() => tenuti.delete(ch)); tenuti.set(ch, p); if (tenuti.size > 90) tenuti.delete(tenuti.keys().next().value); return p;
 }
-// La quota di ogni punto, in metri
-export async function quoteDi(pt) {
-  const q = pt.map(px), R = new Map(); for (const [x, y] of q) R.set(`${x >> 8}/${y >> 8}`, [x >> 8, y >> 8]); const T = new Map(); await Promise.all([...R].map(async ([k, [x, y]]) => T.set(k, await riquadro(x, y))));
+// La quota di ogni punto, in metri. z: 12 per chi cammina, meno per i tragitti lunghi
+export async function quoteDi(pt, z = 12) {
+  const q = pt.map((p) => px(p, z)), R = new Map(); for (const [x, y] of q) R.set(`${x >> 8}/${y >> 8}`, [x >> 8, y >> 8]); const T = new Map(); await Promise.all([...R].map(async ([k, [x, y]]) => T.set(k, await riquadro(x, y, z))));
   return q.map(([x, y]) => { const t = T.get(`${x >> 8}/${y >> 8}`), i = Math.min(254, Math.floor(x) & 255), j = Math.min(254, Math.floor(y) & 255), a = Math.min(1, x - Math.floor(x)), b = Math.min(1, y - Math.floor(y)), v = (u, w) => t[w * 256 + u]; return (v(i, j) * (1 - a) + v(i + 1, j) * a) * (1 - b) + (v(i, j + 1) * (1 - a) + v(i + 1, j + 1) * a) * b; });
 }
 // Metri saliti e scesi: le ondulazioni sotto i 10 metri sono rumore del modello, non salite
