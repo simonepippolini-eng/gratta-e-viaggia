@@ -12,6 +12,7 @@ import { MEZZI, perMezzo } from './mosse.js';
 import { apriControllo } from './tratte.js';
 import { lettore, completaVoli, trovaViaggi, confrontaViaggi, applicaViaggi, tragittiDa, confrontaTragitti, motoDi, usciteDi, percorsiDi, segniTratte, passaggiDi } from './spostamenti.js';
 import { mettiPercorsi, tratteDelGiorno } from './percorsi.js';
+import { colmaViaggi, guardaGiorni } from './colma.js';
 import { puntiDi } from './attivita.js';
 import { profilo } from './quote.js';
 import { preparaDomande, apriDomande, scegliPassaggi } from './domande.js';
@@ -76,7 +77,7 @@ async function stimaSalite(us, pc, detto) {
 async function daFile(file, detto) {
   const L = lettore(), copia = siPuo() && !leggiLS('gev.copia-no', false) ? raccogli() : null, esito = await leggiAPezzi(file, (s, d) => { L.voce(s, d); if (copia) copia.voce(s, d); }, (v) => detto(tx`Leggo il file: ${Math.round(v * 100)}%`)), x = L.fine();
   if (!x.visite.length) { if (!x.voci) throw new Error('formato'); detto(dico('Nel file non c\'è nessuna sosta. Controlla che Spostamenti sia attivo su Google Maps.')); return; }
-  const st = await elabora(x, detto); if (copia) { detto(dico('Tengo una copia del file…')); await copia.tieni().catch((e) => console.warn('copia', e)); }
+  const st = await elabora(x, detto); if (copia) { detto(dico('Tengo una copia del file…')); await copia.tieni().catch((e) => { console.warn('copia', e); avviso(tx`Ho letto il file ma non sono riuscito a tenerne una copia (${(e && e.message) || e})`, { ms: 9000 }); }); }
   detto(esito.intero ? '' : dico('Il file si interrompe a metà: forse l\'esportazione non era finita. Ho letto quello che c\'è.')); proponiTutto(st);
 }
 // Quando la lettura migliora si alza questo numero: l'app rilegge da sola la copia del file, una volta, e dice solo cosa ha trovato di nuovo
@@ -128,8 +129,10 @@ function prepara(l, vg, n, tr, mo, us, pc, pas) {
     si: new Set(l.filter((q) => !(q.nuovo && q.passaggio) && !q.lasciato).map((q) => q.k)), siV: new Set(vg.filter((q) => !casa(q) && !q.scartato)) }; // i ritorni a casa partono spenti: sono tanti e non sono viaggi
   st.niente = l.every((q) => q.lasciato) && vg.every((q) => q.scartato) && !tr && !st.conKm && !us.length && !pas.length; return st;
 }
+// I percorsi si salvano, e i giorni che mancavano nei viaggi si riempiono
+const percorsiEViaggi = (pc) => mettiPercorsi(pc).then(guardaGiorni).then(colmaViaggi).then(() => avvisa('diario')).catch((e) => console.warn('percorsi', e));
 function proponiTutto(st) {
-  const visti = st.l.length + st.vg.length > 0; if (st.niente) { const pc = st.pc; segnaLetta(); mettiPercorsi(pc).catch(() => {}); avviso(st.gia ? tx`Niente di nuovo: ${plurale(st.gia, 'viaggio di questo file c\'è già', 'viaggi di questo file ci sono già')}, non aggiungo doppioni` : 'Niente di nuovo: la tua mappa è già aggiornata', { ms: visti ? 12000 : 7000, ...(visti ? { azione: 'Cosa avevo lasciato fuori', fai: () => mostraProposte(st) } : {}) }); return; }
+  const visti = st.l.length + st.vg.length > 0; if (st.niente) { const pc = st.pc; segnaLetta(); percorsiEViaggi(pc); avviso(st.gia ? tx`Niente di nuovo: ${plurale(st.gia, 'viaggio di questo file c\'è già', 'viaggi di questo file ci sono già')}, non aggiungo doppioni` : 'Niente di nuovo: la tua mappa è già aggiornata', { ms: visti ? 12000 : 7000, ...(visti ? { azione: 'Cosa avevo lasciato fuori', fai: () => mostraProposte(st) } : {}) }); return; }
   st.domande = preparaDomande(st); const salva = () => salvaTutto(st), elenco = () => mostraProposte(st);
   if (st.domande.length) apriDomande(st, { salva, elenco }); else elenco();
 }
@@ -145,7 +148,7 @@ function salvaTutto(st) {
   if (t) ops.push(tr.op); if (m) ops.push({ t: 'moto', g: mo }); if (u) ops.push({ t: 'uscite', l: us }); if (no.length) ops.push({ t: 'scartati', l: no }); ps.forEach((z) => { const r = regioneDi(z.lon, z.lat, z.k) || ''; if (!visto(z.k) && !si.has(z.k)) ops.push({ t: 'gratta', k: z.k, data: z.giorni[0] }); if (r && !vistaR(r)) ops.push({ t: 'gratta-r', r, p: z.k, n: nomeRegione(r), data: z.giorni[0] }); ops.push({ t: 'posto', p: { id: idPosto(z.k, { n: z.n }), nome: z.n, lat: z.lat, lon: z.lon, paese: z.k, regione: r, data: z.giorni[0], viaggio: '', nota: '' } }); });
   if (!si.size && !vs.length && !t && !m && !u && !ps.length) { if (!no.length) { avviso('Non hai scelto niente'); return false; } const an = cambiaAnnullabile({ t: 'scartati', l: no }); chiudiTutti(); avviso('Va bene, non te lo chiedo più', { azione: 'Annulla', fai: an, ms: 7000 }); return true; }
   if (!dati.viaggi.some((v) => v.mosse)) ops.push({ t: 'fatto', cosa: 'mezzi' }); // i mezzi si sono appena potuti controllare qui
-  const an = cambiaAnnullabile({ t: 'insieme', ops }); mettiPercorsi(st.pc).catch(() => {}); chiudiTutti();
+  const an = cambiaAnnullabile({ t: 'insieme', ops }); percorsiEViaggi(st.pc); chiudiTutti();
   avviso([si.size ? plurale(si.size, 'paese aggiornato', 'paesi aggiornati') : '', vs.length ? plurale(vs.length, 'viaggio aggiornato', 'viaggi aggiornati') : '', ps.length ? plurale(ps.length, 'città segnata', 'città segnate') : '', t ? plurale(tr.cambiati, 'spostamento fra città', 'spostamenti fra città') : ''].filter(Boolean).join(', ') || 'Attività aggiornate', { azione: 'Annulla', fai: an, ms: 9000 }); return true;
 }
 function mostraProposte(st) {

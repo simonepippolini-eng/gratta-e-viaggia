@@ -1,5 +1,19 @@
 [
   {
+    "v": "2.14.2",
+    "data": "2026-12-28",
+    "it": [
+      "Nei viaggi entrano da soli tutti gli spostamenti di ogni giorno, anche quelli brevi e anche se avevi corretto i mezzi a mano. Le tue correzioni restano.",
+      "In cima ad Attività e Viaggi una spia dice se sto registrando in questo momento e quando è arrivato l'ultimo punto.",
+      "Il telefono fermo di notte non diventa più una camminata."
+    ],
+    "en": [
+      "Every day's journeys now go into your trips by themselves, short ones too, even if you had corrected the transport by hand. Your corrections stay.",
+      "At the top of Activity and Trips a light tells you whether I'm recording right now and when the last point came in.",
+      "A phone lying still at night no longer turns into a walk."
+    ]
+  },
+  {
     "v": "2.14.1",
     "data": "2026-12-28",
     "it": [

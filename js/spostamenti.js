@@ -1,7 +1,7 @@
 // Dal file degli Spostamenti di Google Maps ai viaggi: dove hai dormito, quando sei partito, come ti sei mosso, che viaggio era.
 import { isoDi, oggi, pausa, semplifica, uid } from './base.js';
 import { info, paeseDi, distanzaKm } from './geo.js';
-import { viaggioVero, dati, altreCase, segnoPosto, dateViaggio, postiDelViaggio, pulisciMosse, pulisciTragitto, segnoTratta, inCoda } from './dati.js';
+import { viaggioVero, dati, altreCase, segnoPosto, dateViaggio, postiDelViaggio, pulisciMosse, pulisciTragitto, segnoTratta, inCoda, ultimoG } from './dati.js';
 import { caricaLuoghi, luogo } from './luoghi.js';
 import { tipoDi } from './tipi.js';
 import { codifica, conMezzo, decodifica, snellisci, lunghezza, mezzoVero, MAX_TRATTE } from './mosse.js';
@@ -255,19 +255,12 @@ const inComune = (a, b) => { const dal = a.dal > b.dal ? a.dal : b.dal, al = a.a
 export const stesseMosse = (a, b) => a.length === b.length && a.every((q, i) => q.m === b[i].m && (q.p || '') === (b[i].p || '') && Math.abs(q.km - b[i].km) <= Math.max(0.2, q.km * 0.01));
 const capi = (q) => { const p = q.p ? decodifica(q.p) : null; return p && [p[0], p[p.length - 1]]; };
 // Un viaggio che nel file di prima era ancora in corso: si aggiunge solo quello che è venuto dopo
-// tieni: fino a quel giorno le tratte vengono da Google e non si riscrivono, si aggiunge solo quello che manca
-export function continua(vecchie, nuove, da, tieni = '') {
-  const mie = vecchie.filter((q) => q.g < da || q.c || q.g <= tieni), gia = mie.filter((q) => q.g >= da).map(capi).filter(Boolean);
+// tieni(tratta): il suo giorno ha già il percorso vero, non si riscrive
+export function continua(vecchie, nuove, da, tieni = () => false) {
+  const mie = vecchie.filter((q) => q.g < da || q.c || tieni(q)), gia = mie.filter((q) => q.g >= da).map(capi).filter(Boolean);
   return [...mie, ...nuove.filter((q) => q.g >= da && !(capi(q) && gia.some((z) => distanzaKm(z[0], capi(q)[0]) < 5 && distanzaKm(z[1], capi(q)[1]) < 5)))].sort((x, y) => String(x.g).localeCompare(String(y.g)));
 }
 export const segniTratte = (l) => l.filter((q) => q.p && q.km >= 40).map((q) => { const z = capi(q); return segnoTratta(q.g, z[0], z[1]); }); // per ricordare le tratte che la persona non vuole
-// I giorni di un viaggio che il file di Google non racconta, o racconta a metà, e che il telefono invece ha visto. fatto(giorno): già riempito una volta, non si rimette quello che la persona ha tolto
-export function colmaGiorni(mie, nuove, { dal, al, fatto }) {
-  const da = dati.archivio ? dati.archivio.al : '', via = new Set(dati.scartati.filter((x) => x.startsWith('t|'))), o = [];
-  nuove.forEach((q) => { if (q.g < dal || q.g > al || q.g < da || q.g >= oggi() || fatto(q.g)) return; const z = capi(q); if (z && via.has(segnoTratta(q.g, z[0], z[1]))) return;
-    const quelle = mie.filter((u) => u.g === q.g); if (quelle.some((u) => { const y = capi(u); return y && z ? distanzaKm(y[0], z[0]) < 5 && distanzaKm(y[1], z[1]) < 5 : !y && !z && u.m === q.m; })) return; if (quelle.length && q.g !== da) return; o.push(q); });
-  return o;
-}
 // I voli che il file di Google non aveva segnato e che l'app ora ricostruisce: quelli che in questo viaggio mancano ancora
 function mancanti(mie, nuove) {
   const via = new Set(dati.scartati.filter((x) => x.startsWith('t|')));
@@ -312,7 +305,7 @@ export function confrontaViaggi(l, { dalFile = '' } = {}) {
 }
 // I tragitti da scrivere rispetto a quelli già nel registro: null se non cambia niente. coperti: i giorni di cui la fonte sa qualcosa.
 export function confrontaTragitti(l, coperti, f = 'g') {
-  const ora = dati.tragitti, al = dati.archivio && dati.archivio.al, suoi = ora.filter((t) => t.c || t.x), usati = new Set(), via = new Set(), simile = (t, u) => distanzaKm(pt2(t.da), pt2(u.da)) < 40 && distanzaKm(pt2(t.a), pt2(u.a)) < 40;
+  const ora = dati.tragitti, al = ultimoG([...dati.tragitti, ...(f === 'g' ? l.map((t) => ({ ...t, f })) : [])]), suoi = ora.filter((t) => t.c || t.x), usati = new Set(), via = new Set(), simile = (t, u) => distanzaKm(pt2(t.da), pt2(u.da)) < 40 && distanzaKm(pt2(t.a), pt2(u.a)) < 40;
   // quello che la persona ha corretto o tolto vale per il tragitto uguale del file, uno per uno
   for (const prova of [(t, u) => t.id === u.id, (t, u) => t.g === u.g && simile(t, u), (t, u) => Math.abs(giorniFra(t.g, u.g)) === 1 && simile(t, u)]) suoi.forEach((u) => { if (via.has(u)) return; const t = l.find((x) => !usati.has(x) && prova(x, u)); if (t) { usati.add(t); via.add(u); } });
   const perId = new Map(ora.map((t) => [t.id, t])), diG = new Set(ora.filter((t) => t.f === 'g').map((t) => t.g)), nuovi = l.filter((t) => !usati.has(t) && !(f === 'd' && diG.has(t.g) && !inCoda(t, ora, al))).map((t) => { const u = perId.get(t.id); return pulisciTragitto({ ...t, f, ...(u && u.tp && !t.tp ? { tp: u.tp } : {}) }); }).filter(Boolean), ids = new Set(nuovi.map((t) => t.id));

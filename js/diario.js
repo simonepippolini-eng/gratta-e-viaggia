@@ -5,13 +5,14 @@ import { leggiLS, scriviLS, periodo, avvisa, oggi, isoDi } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, chiudiTutti, avviso } from './fogli.js';
 import { icona } from './icone.js';
 import { info, distanzaKm, paeseDi } from './geo.js';
-import { dati, visto, cambia, cambiaAnnullabile, dateViaggio, viaggioVero } from './dati.js';
+import { dati, visto, cambia, cambiaAnnullabile } from './dati.js';
 import { cittaTutte, cittaVicina } from './schede.js';
 import { mettiPercorsi } from './percorsi.js';
 import { MEZZI, perMezzo, lunghezza, snellisci } from './mosse.js';
 import { apriControllo } from './tratte.js';
 import { guardaCorso } from './corso.js';
-import { trovaViaggi, confrontaViaggi, applicaViaggi, unisciVicine, tragittiDa, confrontaTragitti, percorsiDi, usciteDi, aeroporti, vicinoA, colmaGiorni } from './spostamenti.js';
+import { colmaViaggi, guardaGiorni, giornoNoto } from './colma.js';
+import { trovaViaggi, confrontaViaggi, applicaViaggi, unisciVicine, tragittiDa, confrontaTragitti, percorsiDi, usciteDi, aeroporti, vicinoA } from './spostamenti.js';
 
 const ORA = 36e5, G = 864e5, SOSTA = 40 * 6e4;
 export const app = () => (window.__gevApp && window.__gevApp.permessi ? window.__gevApp : null); // solo l'app nuova sa farlo
@@ -66,10 +67,12 @@ export async function giornata(l, g) {
 // Per il percorso di ogni giorno si guarda più da vicino: fermo vuol dire entro mezzo chilometro, o cento metri dove il percorso preciso era acceso, e contano anche i giri attorno a casa
 export function daVicino(l) {
   const P = [], gr = []; for (let i = 0; i + 3 < l.length; i += 4) P.push({ t: l[i], p: [l[i + 1] / 1e5, l[i + 2] / 1e5], off: l[i + 3] }); P.sort((a, b) => a.t - b.t); P.forEach((q, i) => { q.fitto = (i > 0 && q.t - P[i - 1].t <= 9e4) || (i + 1 < P.length && P[i + 1].t - q.t <= 9e4); });
-  P.forEach((q) => { const c = gr[gr.length - 1]; if (c && distanzaKm(c.p, q.p) < (q.fitto ? 0.12 : 0.5)) { c.b = q.t; const w = 1 / Math.min(40, ++c.n); c.p = [c.p[0] + (q.p[0] - c.p[0]) * w, c.p[1] + (q.p[1] - c.p[1]) * w]; } else gr.push({ p: q.p.slice(), a: q.t, b: q.t, off: q.off, n: 1 }); });
+  // prima le soste: un quarto d'ora entro duecento metri, anche se dentro casa il GPS salta di qua e di là
+  for (let i = 0, k = 0; i < P.length;) { let f = i; for (let j = i + 1; j < P.length; j++) { const d = distanzaKm(P[i].p, P[j].p); if (d < (P[j].fitto || P[i].fitto ? 0.2 : 0.5)) f = j; else if (d > 1 || P[j].t - P[f].t > 6e5) break; } if (P[f].t - P[i].t >= 9e5) { k++; for (; i <= f; i++) P[i].sosta = k; } else i++; }
+  P.forEach((q) => { const c = gr[gr.length - 1]; if (c && ((q.sosta && c.sosta === q.sosta) || distanzaKm(c.p, q.p) < (q.fitto ? 0.12 : 0.5))) { c.b = q.t; if (q.sosta) c.sosta = q.sosta; const w = 1 / Math.min(40, ++c.n); c.p = [c.p[0] + (q.p[0] - c.p[0]) * w, c.p[1] + (q.p[1] - c.p[1]) * w]; } else gr.push({ p: q.p.slice(), a: q.t, b: q.t, off: q.off, n: 1, sosta: q.sosta }); });
   const visite = [], tratte = []; let via = [];
   const chiudi = () => { // un pezzo di strada: dove si vola si taglia
-    let pz = [via[0]]; const metti1 = (m, z) => { const x = z[0], y = z[z.length - 1], vere = m === 'aereo' ? [] : P.slice(primoDopo(P, x.b), primoDopo(P, y.a + 1)), fitta = vere.length >= 6 && vere.filter((q) => q.fitto).length > vere.length * 0.7, pt = fitta ? snellisci([x.p, ...vere.map((q) => q.p), y.p], 0.00012) : z.map((q) => q.p), km = lunghezza(pt), ore = (y.a - x.b) / ORA; if (fitta && ore > 0.05 && km / ore < 6.8) m = 'piedi'; if (z.length > 1 && km >= (fitta ? 0.2 : 0.4)) tratte.push({ m, a: x.b, b: y.a, da: x.p, al: y.p, via: pt.slice(1, -1), km, off: x.off }); };
+    let pz = [via[0]]; const metti1 = (m, z) => { const x = z[0], y = z[z.length - 1], vere = m === 'aereo' ? [] : P.slice(primoDopo(P, x.b), primoDopo(P, y.a + 1)), fitta = vere.length >= 6 && vere.filter((q) => q.fitto).length > vere.length * 0.7, pt = fitta ? snellisci([x.p, ...vere.map((q) => q.p), y.p], 0.00012) : z.map((q) => q.p), km = lunghezza(pt), ore = (y.a - x.b) / ORA; if (fitta && ore > 0.05 && km / ore < 6.8 && km / ore > 0.8) m = 'piedi'; if (z.length > 1 && km >= (fitta ? 0.2 : 0.4)) tratte.push({ m, a: x.b, b: y.a, da: x.p, al: y.p, via: pt.slice(1, -1), km, off: x.off }); };
     for (let i = 1; i < via.length; i++) { const x = via[i - 1], y = via[i], km = distanzaKm(x.p, y.p); if (km >= 200 && km / Math.max(0.05, (y.a - x.b) / ORA) >= 150) { metti1('altro', pz); metti1('aereo', [x, y]); pz = [y]; } else pz.push(y); } metti1('altro', pz);
   };
   gr.forEach((c, i) => { via.push(c); if (c.b - c.a < 15 * 6e4 && i < gr.length - 1) return; if (c.b - c.a >= 15 * 6e4) visite.push({ p: c.p, a: c.a, b: c.b, off: c.off, casa: false }); if (via.length > 1) chiudi(); via = [c]; });
@@ -81,17 +84,15 @@ const fatti = () => leggiLS('gev.diario', { fino: '' });
 // A ogni apertura: è in viaggio, o è tornato da qualche parte?
 export async function controllaDiario() {
   const a = app(); if (!a) return; const s = await a.permessi(); if (!s.diario) return;
-  const fino = fatti().fino, da = fino ? Date.parse(fino) - 12 * G : 0, l = await a.punti(da); guardaRegistrazione(l); const tutti = await tuttiDaiPunti(l), restano = await guardaCorso(tutti, l); colmaViaggi(tutti); pronti = confrontaViaggi(restano.filter((q) => q.al > fino && q.tipo !== 'casa')).filter((q) => !q.scartato && !q.aggiorna).sort((x, y) => x.dal.localeCompare(y.dal)); avvisa('diario'); await segnaTragitti(a).catch(() => {}); // dopo: qui la città di casa si sa già
+  const fino = fatti().fino, da = fino ? Date.parse(fino) - 12 * G : 0, l = await a.punti(da); guardaRegistrazione(l); await salvaPercorsi(a).catch((e) => console.warn('percorsi', e)); await guardaGiorni(); pulisciUscite(); const tutti = await tuttiDaiPunti(l), restano = await guardaCorso(tutti, l); pronti = confrontaViaggi(restano.filter((q) => q.al > fino && q.tipo !== 'casa')).filter((q) => !q.scartato && !q.aggiorna).sort((x, y) => x.dal.localeCompare(y.dal)); avvisa('diario'); await segnaTragitti(a).catch(() => {}); // dopo: qui la città di casa si sa già
 }
 // Se la parte dei viaggi inciampa (senza rete, un dato strano) i percorsi si salvano lo stesso
-export const aggiornaDiario = async () => { const a = app(); try { await controllaDiario(); } catch (e) { console.warn('diario', e); if (a && (await a.permessi()).diario) await segnaTragitti(a).catch((x) => console.warn('percorsi', x)); } };
-// Nei viaggi mancano dei giorni che il telefono ha visto? Si riempiono da soli, una volta per giorno
-function colmaViaggi(tutti) {
-  const segni = leggiLS('gev.colmati', []), nuove = tutti.flatMap((q) => q.mosse), ops = [], ora = new Set(segni);
-  dati.viaggi.forEach((v) => { const d = dateViaggio(v); if (!d.dal || !(v.mosse || []).length || !viaggioVero(v)) return; const l = colmaGiorni(v.mosse, nuove, { dal: d.dal, al: d.al || d.dal, fatto: (g) => segni.includes(`${v.id}|${g}`) }); if (!l.length) return;
-    l.forEach((q) => ora.add(`${v.id}|${q.g}`)); ops.push({ t: 'viaggio', v: { ...v, mosse: [...v.mosse, ...l].sort((x, y) => String(x.g).localeCompare(String(y.g))) } }); });
-  if (ops.length) { cambia({ t: 'insieme', ops }); scriviLS('gev.colmati', [...ora].slice(-300)); }
-}
+let gira = null;
+export const aggiornaDiario = () => gira || (gira = aggiornaTutto().finally(() => { gira = null; }));
+const aggiornaTutto = async () => { const a = app(); try { await controllaDiario(); } catch (e) { console.warn('diario', e); if (a && (await a.permessi()).diario) await segnaTragitti(a).catch((x) => console.warn('percorsi', x)); } await colmaViaggi().catch((e) => console.warn('viaggi', e)); avvisa('diario'); };
+// Una «camminata» di dodici ore a mezzo chilometro l'ora è il telefono fermo sul comodino: via
+const comodino = (u) => u.t !== 'bici' && u.min >= 300 && u.km / (u.min / 60) < 1.2;
+function pulisciUscite() { const l = dati.uscite.filter((u) => !u.c && !u.x && u.min >= 600 && comodino(u)); if (l.length) cambia({ t: 'insieme', ops: l.map((u) => ({ t: 'uscita', id: u.id, u: { x: 1 } })) }); }
 // Sta registrando davvero? Anche da fermo il telefono segna l'ora: se l'ultimo punto è vecchio, Android ha fermato l'app
 let registra = null; const ZITTO = 4 * ORA;
 // buchi: più di due ore senza punti e poi, all'improvviso, da un'altra parte. Fermo nello stesso posto non è un buco.
@@ -100,12 +101,22 @@ function guardaRegistrazione(l) {
   for (let i = 1; i < P.length; i++) { const x = P[i - 1], y = P[i], km = distanzaKm(x.p, y.p); if (y.t > da && y.t - x.t > 2 * ORA && km > 2 && !(km >= 200 && km / ((y.t - x.t) / ORA) >= 150)) b.push({ a: x.t, b: y.t }); } registra = { t: P.length ? P[P.length - 1].t : 0, b };
 }
 // quelli che un file di Google non ha ancora raccontato
-export const buchi = () => (registra ? registra.b.filter((q) => !(dati.archivio && dati.archivio.al >= isoDi(new Date(q.b)))) : []);
+export const buchi = () => (registra ? registra.b.filter((q) => giornoNoto(isoDi(new Date(q.b))) !== 'g') : []);
 const quando = (t) => new Date(t).toLocaleString(LOC, { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), daGoogle = () => import('./cronologia.js').then((m) => m.apriCronologia());
 export const detto = (q) => tx`da ${quando(q.a)} a ${quando(q.b)}`;
 export const registrazione = () => registra;
 export const registrazioneFerma = () => !!(registra && registra.t && Date.now() - registra.t > ZITTO);
 export const quandoUltimo = () => (registra && registra.t ? new Date(registra.t).toLocaleString(LOC, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '');
+// La spia: sta registrando adesso? Si aggiorna da sola finché si vede
+export function rigaViva() {
+  const a = app(); if (!a) return null; const b = h('b'), s = h('small'), el = h('button.viva', { type: 'button', onclick: () => import('./posizione.js').then((m) => m.apriPosizione()) }, h('i'), h('span', b, s));
+  const guarda = async () => {
+    const p = await a.permessi(), l = p.diario ? await a.punti(Date.now() - 6 * ORA) : []; let t = 0, n = 0; for (let i = 0; i + 3 < l.length; i += 4) { t = Math.max(t, l[i]); if (l[i] > Date.now() - ORA) n++; }
+    const min = Math.max(0, Math.round((Date.now() - t) / 6e4)), va = p.diario && t && min <= (p.preciso ? 12 : 45); el.dataset.va = va ? 'si' : p.diario ? 'piano' : 'no'; if (registra && t > registra.t) registra.t = t;
+    b.textContent = dico(!p.diario ? 'La posizione è spenta' : va ? (p.preciso ? 'Sto registrando, posizione precisa' : 'Sto registrando, un punto ogni 20 minuti') : 'Non arrivano posizioni'); s.textContent = !p.diario ? dico('Tocca per accenderla') : !t ? dico('Nessun punto nelle ultime sei ore') : tx`Ultimo punto ${min < 1 ? dico('adesso') : tx`${min} min fa`}, ${n} nell'ultima ora`;
+  };
+  const giro = () => { guarda().catch(() => {}).then(() => setTimeout(() => { if (el.isConnected) { if (document.visibilityState === 'visible') giro(); else document.addEventListener('visibilitychange', giro, { once: true }); } }, 15000)); }; giro(); return el;
+}
 export function rigaFerma() {
   const a = app(); if (!a || !registra) return null; const b = buchi().filter((q) => q.b > leggiLS('gev.buchi-visti', 0));
   if (registrazioneFerma()) return h('section.corso.chiede', h('h3', icona('percorso', 22), h('span', 'La registrazione si è fermata')), h('p', tx`L'ultima posizione che ho è di ${quandoUltimo()}. Nelle impostazioni dell'app, alla voce Batteria, scegli «Senza limitazioni»: così registro anche ad app chiusa.`), h('div.righe-bottoni', bottone('.primario', null, 'Apri le impostazioni', () => a.impostazioni()), bottone('.secondario', null, 'Recupera dal file di Google', daGoogle)));
@@ -114,15 +125,20 @@ export function rigaFerma() {
 }
 // Le camminate lunghe viste col percorso preciso diventano uscite, a giornata finita
 async function segnaUscite(x, dal) {
-  if (!x.tratte.some((q) => q.m === 'piedi')) return; const note = new Set(dati.uscite.map((u) => u.g)), nuove = (await usciteDi(x)).filter((u) => u.t !== 'bici' && u.km >= 5 && u.g >= dal && u.g < oggi() && !note.has(u.g)); if (nuove.length) cambia({ t: 'uscite', l: nuove });
+  if (!x.tratte.some((q) => q.m === 'piedi')) return; const note = new Set(dati.uscite.map((u) => u.g)), nuove = (await usciteDi(x)).filter((u) => u.t !== 'bici' && u.km >= 5 && u.g >= dal && u.g < oggi() && !note.has(u.g) && !comodino(u)); if (nuove.length) cambia({ t: 'uscite', l: nuove });
+}
+// Il percorso di ogni giorno, dai punti del telefono. La prima volta con una versione che li legge meglio si ripassa l'ultimo mese e mezzo
+const RIPASSO = 2;
+async function salvaPercorsi(a) {
+  const prima = leggiLS('gev.tragitti', 0), ultimo = prima && leggiLS('gev.recupero', 0) !== RIPASSO ? Math.min(prima, Date.now() - 41 * G) : prima, l = await a.punti(ultimo ? ultimo - 20 * G : 0); if (!l.length) return null;
+  const vicino = daVicino(l), dal = ultimo ? new Date(ultimo - 4 * G).toISOString().slice(0, 10) : ''; await mettiPercorsi(Object.fromEntries(Object.entries(percorsiDi(vicino)).filter(([g]) => g >= dal)), true).then(() => scriviLS('gev.recupero', RIPASSO)).catch((e) => console.warn('percorsi', e)); return { l, vicino, dal };
 }
 // Gli spostamenti fra città, anche in giornata: si salvano da soli per i ricordi dell'anno. Si rilegge un po' indietro, così la partenza c'è sempre.
 let scrivendo = false;
 export async function segnaTragitti(a = app()) {
   if (!a || scrivendo) return; scrivendo = true; const soloPercorsi = leggiLS('gev.tragitti-no', false); // chi non vuole gli spostamenti fra città vuole comunque il percorso dei suoi giorni
   try {
-    const prima = leggiLS('gev.tragitti', 0), recupera = prima && leggiLS('gev.recupero', 0) !== 1, ultimo = recupera ? Math.min(prima, Date.now() - 41 * G) : prima, l = await a.punti(ultimo ? ultimo - 20 * G : 0); if (!l.length) return; const vicino = daVicino(l), dal = ultimo ? new Date(ultimo - 4 * G).toISOString().slice(0, 10) : ''; // recupera: la prima volta con questa versione si ripassa l'ultimo mese e mezzo
-    await mettiPercorsi(Object.fromEntries(Object.entries(percorsiDi(vicino)).filter(([g]) => g >= dal)), true).catch((e) => console.warn('percorsi', e)); scriviLS('gev.recupero', 1);
+    const r = await salvaPercorsi(a); if (!r) return; const { l, vicino, dal } = r;
     if (!dati.zona) return; if (soloPercorsi) { await segnaUscite(vicino, dal); return; } const x = daPunti(l, await aeroporti()), citta = [dati.zona.lon, dati.zona.lat], t = await tragittiDa(x, { casa: casaProbabile(x.visite, citta) || citta });
     const c = confrontaTragitti(t.l.filter((q) => q.g >= dal), new Set([...t.coperti].filter((g) => g >= dal)), 'd'); scriviLS('gev.tragitti', Date.now()); await segnaUscite(vicino, dal); if (!c) return; cambia(c.op);
     if (c.nuovi && !leggiLS('gev.tragitti-detto', false)) { scriviLS('gev.tragitti-detto', true); avviso('Segno anche gli spostamenti fra città: li trovi nei ricordi dell\'anno', { azione: 'Non farlo', fai: () => { spegniTragitti(true); cambia({ t: 'tragitti', l: [], via: dati.tragitti.filter((q) => q.f === 'd').map((q) => q.id) }); }, ms: 12000 }); }

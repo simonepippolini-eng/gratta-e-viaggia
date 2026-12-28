@@ -11,6 +11,7 @@ import { applicaViaggi, continua, stesseMosse } from './spostamenti.js';
 import { caricaLuoghi, luogo } from './luoghi.js';
 import { sceltaTipo, tipoViaggio } from './tipi.js';
 import { interruttorePreciso } from './preciso.js';
+import { giornoNoto } from './colma.js';
 import { stimaSalite } from './altezza.js';
 import { apriViaggio, numeriViaggio, durataViaggio, tappe } from './viaggi.js';
 
@@ -25,7 +26,7 @@ const daQuando = (dal) => { const n = giorniFra(dal, oggi()); return n < 1 ? dic
 const conMezzi = (l, m) => (m ? l.map((x) => (x.m === 'altro' && !x.c ? { ...x, m } : x)) : l);
 // Porta il viaggio della mappa a quello che il telefono sa adesso; null se non cambia niente. intero: q racconta tutto il viaggio, non un pezzo
 function allunga(v, q, c, intero = true) {
-  const d = dateViaggio(v), inizio = d.dal && d.dal < q.dal ? d.dal : q.dal, al = d.al && d.al > q.al ? d.al : q.al, mie = v.mosse || [], mosse = conMezzi(continua(mie, q.mosse, v.gd || (mie.length && d.al < q.al ? d.al : mie.length ? q.al : q.dal), dati.archivio ? dati.archivio.al : ''), c.mezzo), posti = postiDelViaggio(v.id), tutto = intero && inizio === q.dal;
+  const d = dateViaggio(v), inizio = d.dal && d.dal < q.dal ? d.dal : q.dal, al = d.al && d.al > q.al ? d.al : q.al, mie = v.mosse || [], mosse = conMezzi(continua(mie, q.mosse.filter((x) => !giornoNoto(x.g)), v.gd || (mie.length && d.al < q.al ? d.al : mie.length ? q.al : q.dal), (x) => !!giornoNoto(x.g)), c.mezzo), posti = postiDelViaggio(v.id), tutto = intero && inizio === q.dal;
   const nuove = q.tappe.filter((z) => !posti.some((p) => distanzaKm([p.lon, p.lat], [z.lon, z.lat]) < 20)), ops = applicaViaggi([{ ...q, v, dal: inizio, al, mosse, tappe: nuove }], []), o = ops.find((x) => x.t === 'viaggio').v;
   Object.assign(o, { dal: inizio, al }); if (!v.nome || (tutto && v.nome === v.gn)) o.nome = q.nome; if (q.finito) { delete o.gd; delete o.gn; } else { o.gd = v.gd && v.gd > q.al ? v.gd : q.al; o.gn = o.nome; }
   if (tutto && q.tipo && q.tipo !== 'casa' && (!v.tipo || v.tipo === c.tp)) { o.tipo = q.tipo; c.tp = q.tipo; } else if (v.tipo) o.tipo = v.tipo; // il tipo scelto dalla persona resta

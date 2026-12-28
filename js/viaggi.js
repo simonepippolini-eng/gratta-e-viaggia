@@ -20,7 +20,7 @@ import { completa, sezioneMeteo } from './meteo.js';
 import { stimaSalite } from './altezza.js';
 import { tipoViaggio, sceltaTipo, filtroTipi, segnoTipo } from './tipi.js';
 import { rigaCorso } from './corso.js';
-import { rigaFerma } from './diario.js';
+import { rigaFerma, rigaViva } from './diario.js';
 
 const giorni = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
 export const tra = (d) => giorni(oggi(), d);
@@ -118,7 +118,7 @@ export function apriViaggi() {
   apriFoglio({ nome: 'viaggi', titolo: 'I tuoi viaggi', corpo: (c, f) => {
     f.azioni(h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Nuovo viaggio', onclick: () => modificaViaggio(null) }, icona('piu')));
     const l = inOrdine(), pr = prossimoViaggio(), sfusi = dati.posti.filter((p) => !p.viaggio).sort((a, b) => String(b.data).localeCompare(String(a.data)));
-    const ferma = rigaFerma(); if (ferma) c.append(ferma); const cor = rigaCorso(); if (cor) c.append(cor);
+    const viva = rigaViva(); if (viva) c.append(viva); const ferma = rigaFerma(); if (ferma) c.append(ferma); const cor = rigaCorso(); if (cor) c.append(cor);
     if (!l.length && !sfusi.length && !dati.mete.length) {
       metti(c, [h('div.invito', h('img', { src: 'marchio.svg', alt: '', width: 84, height: 84 }), h('h3', 'Il primo viaggio'), h('p', 'Un viaggio tiene insieme le tappe, le foto e chi c\'era.'), bottone('.primario', 'piu', 'Crea un viaggio', () => modificaViaggio(null))), bottone('.testuale', 'scarica', 'Apri un viaggio ricevuto', apriFileViaggio)]);
       return;

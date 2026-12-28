@@ -16,7 +16,7 @@ import { apriPosizione } from './posizione.js';
 import { apriGiri, giriDi, apriUnGiro, titolo } from './giri.js';
 import { tempo } from './viaggi.js';
 import { rigaCorso, situazione } from './corso.js';
-import { rigaFerma } from './diario.js';
+import { rigaFerma, rigaViva } from './diario.js';
 import { rigaFile } from './cronologia.js';
 import { interruttorePreciso } from './preciso.js';
 import { rigaAltezza } from './altezza.js';
@@ -67,7 +67,7 @@ export function apriAttivita({ periodo = '', giorno = '' } = {}) {
     const ini = inizio[per](g), dopo = per === 'sempre' ? null : passo[per](ini, 1), campo = h('input', { type: 'date', max: oggi(), min: '2000-01-01', value: g, tabindex: -1, 'aria-hidden': 'true', onchange: (e) => { if (e.target.value) vai(per, e.target.value); } });
     const naviga = per === 'sempre' ? null : h('div.naviga', h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Prima', onclick: () => vai(per, per === 'giorno' ? piu(g, -1) : passo[per](ini, -1)) }, icona('indietro', 20)),
       h('button.quando', { type: 'button', 'aria-label': tx`${detto(per, g)}, scegli un\u2019altra data`, onclick: () => { try { campo.showPicker(); } catch (e) { campo.focus(); campo.click(); } } }, h('span', detto(per, g)), icona('calendario', 18), campo), h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Dopo', disabled: dopo > oggi(), onclick: () => vai(per, dopo) }, icona('avanti', 20)));
-    const ferma = rigaFerma(); if (ferma) c.append(ferma); const corso = rigaCorso(); // il viaggio in corso resta in cima, qualunque periodo si guardi
+    const viva = rigaViva(); if (viva) c.append(viva); const ferma = rigaFerma(); if (ferma) c.append(ferma); const corso = rigaCorso(); // il viaggio in corso resta in cima, qualunque periodo si guardi
     if (!ms.length) { metti(c, [corso, rigaFile(), barra, vuoto(s)]); return; }
     if (per === 'giorno') { metti(c, [corso, rigaFile(), barra, naviga, unGiorno(f), avanza ? h('p.piccolo-testo', { role: 'status', style: 'margin-top:12px' }, avanza) : null]); return; }
     const col = colonne(per, g); let vista = mis; const dal = col[0].dal, al = col[col.length - 1].al, tot = Object.fromEntries(ms.map((m) => [m, somma(m, dal, al)])); if (!vista) vista = ms.slice().sort((x, y) => tot[y].n - tot[x].n)[0]; // si parte da quello che si sa di più
