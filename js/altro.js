@@ -72,7 +72,7 @@ function apriPreferenze() {
   } });
 }
 export function apriAltro() {
-  apriFoglio({ nome: 'altro', titolo: 'Altro', corpo: (c, f) => {
+  apriFoglio({ nome: 'altro', titolo: 'Profilo e impostazioni', corpo: (c, f) => {
     const riga = (ico, t, s, fai) => h('button.voce', { type: 'button', onclick: fai }, h('span.segno', icona(ico)), h('span.testi', h('b', t), s ? h('small', s) : null), icona('avanti', 18));
     const imp = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return;
@@ -96,6 +96,6 @@ export function apriAltro() {
           esci(); await svuotaFoto(); await svuotaPercorsi(); await svuotaArchivio(); azzera(); chiudiTutti(); mettiCfg({ modo: 'locale' });
         }) : null),
       h('p.piccolo-testo', { style: 'margin-top:26px' }, h('a', { href: 'privacy.html' }, 'Privacy: dove finiscono i tuoi dati')),
-      h('p.piccolo-testo', { style: 'margin-top:10px' }, 'Confini, fiumi e strade: Natural Earth. Ricerca dei posti: OpenStreetMap, GeoNames e, per i comuni italiani, Istat. Meteo e quote delle città: Open-Meteo e Copernicus (CC BY 4.0). Mappe dei percorsi: OpenStreetMap. Dislivello delle uscite: Terrain Tiles di Mapzen (SRTM, EU-DEM e altri). Bandiere: Twemoji. Foto della Terra e rilievi: NASA. Carattere della carta antica: IM Fell English, di Igino Marini.')]);
+      h('p.piccolo-testo', { style: 'margin-top:10px' }, 'Confini, fiumi e strade: Natural Earth. Ricerca dei posti: OpenStreetMap, GeoNames e, per i comuni italiani, Istat. Stazioni: Trainline (ODbL). Meteo e quote delle città: Open-Meteo e Copernicus (CC BY 4.0). Mappe dei percorsi: OpenStreetMap. Dislivello delle uscite: Terrain Tiles di Mapzen (SRTM, EU-DEM e altri). Bandiere: Twemoji. Foto della Terra e rilievi: NASA. Carattere della carta antica: IM Fell English, di Igino Marini.')]);
   } });
 }

@@ -13,9 +13,9 @@ export const altezzaPer = (km, W, H) => km / 6371 / (2 * TY * (W / H));
 
 export class Camera {
   constructor(W, H) { this.W = W; this.H = H; this.tx = (TY * W) / H; }
-  // p: punto guardato (vettore), h: distanza in raggi terrestri, inc: inclinazione in radianti
-  metti(p, h, inc) {
-    const m = Math.hypot(...p), P = p.map((v) => v / m), [lon] = gradi(P), E = [-Math.sin(lon * RAD), Math.cos(lon * RAD), 0], n = [P[1] * E[2] - P[2] * E[1], P[2] * E[0] - P[0] * E[2], P[0] * E[1] - P[1] * E[0]], c = Math.cos(inc), s = Math.sin(inc);
+  // p: punto guardato (vettore), h: distanza in raggi terrestri, inc: inclinazione in radianti, gira: verso dove si guarda (0 = nord in alto)
+  metti(p, h, inc, gira = 0) {
+    const m = Math.hypot(...p), P = p.map((v) => v / m), [lon] = gradi(P), E0 = [-Math.sin(lon * RAD), Math.cos(lon * RAD), 0], n0 = [P[1] * E0[2] - P[2] * E0[1], P[2] * E0[0] - P[0] * E0[2], P[0] * E0[1] - P[1] * E0[0]], cg = Math.cos(gira), sg = Math.sin(gira), E = E0.map((v, i) => v * cg - n0[i] * sg), n = n0.map((v, i) => v * cg + E0[i] * sg), c = Math.cos(inc), s = Math.sin(inc);
     this.P = P; this.h = h; this.E = E; this.C = P.map((v, i) => v * (1 + h * c) - n[i] * h * s); this.F = P.map((v, i) => -v * c + n[i] * s); this.U = P.map((v, i) => n[i] * c + v * s); this.R = Math.hypot(...this.C);
     // quanto mondo si vede attorno al punto guardato
     let a = 0; const oriz = Math.acos(Math.min(1, 1 / this.R));

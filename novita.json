@@ -1,5 +1,27 @@
 [
   {
+    "v": "2.16",
+    "data": "2026-12-29",
+    "it": [
+      "Dentro ogni viaggio ci sono i giorni, e dentro ogni giorno quello che hai fatto: mappa, passi, chilometri e ogni pezzo in fila. Tocchi un pezzo e vedi durata, velocità minuto per minuto e dove ti sei fermato.",
+      "Correggi tutto da lì: cambi mezzo, dividi una tratta dove hai cambiato treno, unisci, togli. Se eri fermo a lungo ti chiedo cos'è successo.",
+      "Più fonti insieme, meno errori: riconosco quando scendi dall'auto e cammini, quando cambi treno in stazione, e scarto le posizioni false che gonfiavano i chilometri.",
+      "Un viaggio già fatto: scegli paesi, regioni e città tutti insieme, metti una data sola (o solo l'anno) e gratti una volta.",
+      "Orologio e app: porti dentro le attività di Garmin, Samsung, Polar, Suunto, Coros e Apple con battito, zone, quota e cadenza. Correggono anche i giorni in cui le hai fatte.",
+      "Attività ha il suo posto nella barra in basso. Profilo e impostazioni si aprono dal tondo in alto a destra.",
+      "Il film: da vicino nei tratti brevi, la camera gira attorno all'aereo e cade sulla città, con luce, nuvole e i passi nel riepilogo."
+    ],
+    "en": [
+      "Inside every trip there are the days, and inside every day what you did: map, steps, kilometres and each part in order. Tap a part to see duration, speed minute by minute and where you stopped.",
+      "Correct everything from there: change transport, split a journey where you changed trains, join, remove. If you were stopped for long I ask what happened.",
+      "More sources together, fewer mistakes: I can tell when you leave the car and walk, when you change trains at a station, and I drop the false positions that inflated the kilometres.",
+      "A past trip: choose countries, regions and cities together, set a single date (or just the year) and scratch once.",
+      "Watch and apps: bring in activities from Garmin, Samsung, Polar, Suunto, Coros and Apple with heart rate, zones, altitude and cadence. They also correct the days they were recorded on.",
+      "Activity now has its place in the bottom bar. Profile and settings open from the circle at the top right.",
+      "The film: closer in on short hops, the camera circles the plane and drops onto the city, with light, clouds and your steps in the summary."
+    ]
+  },
+  {
     "v": "2.15.2",
     "data": "2026-12-28",
     "it": [

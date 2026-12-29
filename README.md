@@ -79,6 +79,10 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `js/feste.js` | I fuochi di Capodanno che seguono la mezzanotte e il drago del Capodanno cinese |
 | `js/colma.js` | Mette nei viaggi gli spostamenti di ogni giorno presi dai percorsi, senza toccare le correzioni |
 | `js/zona.js` | Casa, lavoro e posti di tutti i giorni: l'ellisse in cui i chilometri contano ma non sono viaggi |
+| `js/giorno.js` | La giornata vista da dentro: mappa, numeri, pezzi in fila; dettagli e correzioni di ogni pezzo |
+| `js/ritmo.js`, `dati/stazioni.json` | Falsi contatti, a piedi o su un mezzo, cambi in stazione, velocità e fermate |
+| `js/orologio.js` | Le attività dell'orologio dai file .fit, .gpx, .tcx e .zip |
+| `js/componi.js` | Un viaggio già fatto: paesi, regioni e città in una volta sola |
 | `js/altimetria.js` | Dentro un viaggio: passi, dislivello, mappa del percorso e altimetria che scorre di lato |
 | `js/viaggi.js`, `schede.js`, `grattata.js`, `ricordi.js`, `riepilogo.js`, `cronologia.js` | Le schermate |
 | `js/leggi.js`, `spostamenti.js`, `mosse.js`, `tipi.js`, `domande.js`, `tratte.js` | Lettura del file a pezzi (anche centinaia di MB); dal file di Google Maps ai viaggi e ai tragitti fra città, senza doppioni se si ricarica; mezzi, chilometri e percorsi; tipo di viaggio; domande dell'importazione; correzione delle tratte |
@@ -100,5 +104,7 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 A ogni rilascio, insieme: si aumenta la versione della cache in `sw.js` (è quello che fa scattare l'aggiornamento) e si aggiunge la versione in cima a `novita.json`, in italiano e in inglese. Se cambia l'app Android si sostituisce il file in `app/` e si aumenta il numero in `app/versione.json` (il `versionCode` dell'app).
 
 ## Crediti
+
+Stazioni ferroviarie: [trainline-eu/stations](https://github.com/trainline-eu/stations), licenza ODbL 1.0.
 
 Musica del riepilogo: «Giro del mondo», scritta per quest'app; suoni di FluidR3 GM e MuseScore General (licenza MIT). Confini, regioni, fiumi, monti e nomi: Natural Earth (pubblico dominio). Aeroporti: OurAirports (pubblico dominio). Meteo e quote delle città: [Open-Meteo](https://open-meteo.com/) e Copernicus DEM (CC BY 4.0). Dislivello delle uscite: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) di Mapzen (SRTM, EU-DEM e altre fonti). Mappe dei percorsi: © OpenStreetMap. Bandierine del widget: flag-icons (licenza MIT). Ricerca dei posti: OpenStreetMap Nominatim; città: GeoNames (CC BY 4.0), con i nomi ufficiali dei comuni italiani dell'Istat (CC BY 3.0 IT). Foto della Terra: NASA Blue Marble e NASA GIBS; film degli spostamenti: [Sentinel-2 cloudless](https://s2maps.eu) di EOX IT Services GmbH (contiene dati Copernicus Sentinel modificati 2016 e 2017, CC BY 4.0); luci delle città nel mappamondo «Dal vivo»: NASA Black Marble. Bandiere: Twemoji Country Flags (codice MIT, disegni CC-BY 4.0). Caratteri: Onest, Unbounded e IM Fell English di Igino Marini (OFL). Video: mp4-muxer e webm-muxer (MIT). PDF: jsPDF e svg2pdf.js (MIT). Incisioni, pergamena e mappamondo della carta antica sono originali.

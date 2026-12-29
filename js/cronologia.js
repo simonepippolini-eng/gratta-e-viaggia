@@ -12,6 +12,7 @@ import { MEZZI, perMezzo } from './mosse.js';
 import { apriControllo } from './tratte.js';
 import { lettore, completaVoli, trovaViaggi, confrontaViaggi, applicaViaggi, tragittiDa, confrontaTragitti, motoDi, usciteDi, percorsiDi, segniTratte, passaggiDi } from './spostamenti.js';
 import { mettiPercorsi, tratteDelGiorno } from './percorsi.js';
+import { caricaStazioni } from './ritmo.js';
 import { raddrizzaViaggi, colmaViaggi, guardaGiorni } from './colma.js';
 import { puntiDi } from './attivita.js';
 import { profilo } from './quote.js';
@@ -75,19 +76,19 @@ async function stimaSalite(us, pc, detto) {
 }
 // Dal file alle proposte. Si legge a pezzi: su un telefono un file da 130 MB aperto tutto insieme non ci sta.
 async function daFile(file, detto) {
-  const L = lettore(), copia = siPuo() && !leggiLS('gev.copia-no', false) ? raccogli() : null, esito = await leggiAPezzi(file, (s, d) => { L.voce(s, d); if (copia) copia.voce(s, d); }, (v) => detto(tx`Leggo il file: ${Math.round(v * 100)}%`)), x = L.fine();
+  await caricaStazioni(); const L = lettore(), copia = siPuo() && !leggiLS('gev.copia-no', false) ? raccogli() : null, esito = await leggiAPezzi(file, (s, d) => { L.voce(s, d); if (copia) copia.voce(s, d); }, (v) => detto(tx`Leggo il file: ${Math.round(v * 100)}%`)), x = L.fine();
   if (!x.visite.length) { if (!x.voci) throw new Error('formato'); detto(dico('Nel file non c\'è nessuna sosta. Controlla che Spostamenti sia attivo su Google Maps.')); return; }
   const st = await elabora(x, detto); if (copia) { detto(dico('Tengo una copia del file…')); await copia.tieni().catch((e) => { console.warn('copia', e); avviso(tx`Ho letto il file ma non sono riuscito a tenerne una copia (${(e && e.message) || e})`, { ms: 9000 }); }); }
   detto(esito.intero ? '' : dico('Il file si interrompe a metà: forse l\'esportazione non era finita. Ho letto quello che c\'è.')); proponiTutto(st);
 }
 // Quando la lettura migliora si alza questo numero: l'app rilegge da sola la copia del file, una volta, e dice solo cosa ha trovato di nuovo
-const LETTURA = 'lettura-30'; let trovate = null, rilegge = false;
+const LETTURA = 'lettura-31'; let trovate = null, rilegge = false;
 export const novitaDalFile = () => trovate;
 export async function rileggi(detto = () => {}, chiesto = false) {
   if (rilegge || !dati.archivio) return false; rilegge = true;
   try {
-    const L = lettore(); if (!await leggiArchivio(L.voce, (v) => detto(tx`Rileggo il file: ${Math.round(v * 100)}%`))) return false; const x = L.fine(); if (!x.visite.length) return false; const st = await elabora(x, detto); detto('');
-    if (chiesto) { segnaLetta(); proponiTutto(st); return true; } if (st.niente) { mettiPercorsi(st.pc).catch(() => {}); segnaLetta(); } // niente da dire
+    await caricaStazioni(); const L = lettore(); if (!await leggiArchivio(L.voce, (v) => detto(tx`Rileggo il file: ${Math.round(v * 100)}%`))) return false; const x = L.fine(); if (!x.visite.length) return false; const st = await elabora(x, detto); detto('');
+    if (chiesto) { segnaLetta(); proponiTutto(st); return true; } percorsiEViaggi(st.pc); if (st.niente) segnaLetta(); // niente da dire
     else { trovate = st; avvisa('diario'); } return true;
   } finally { rilegge = false; }
 }

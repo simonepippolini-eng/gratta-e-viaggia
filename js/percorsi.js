@@ -1,7 +1,8 @@
 // I percorsi giorno per giorno: stanno sul dispositivo (IndexedDB) e, un file per anno, nel Drive di chi usa l'app. Mai nei dati dei viaggi né nei link condivisi.
 import { avvisa, leggiLS, scriviLS } from './base.js';
 import { collegato, cercaFile, leggiFileDrive, scriviFileDrive, cestinaFoto } from './drive.js';
-import { decodifica, raddrizza } from './mosse.js';
+import { decodifica, raddrizza, lunghezza } from './mosse.js';
+import { distanzaKm } from './geo.js';
 
 let db = null; const NOME = 'gev-percorsi';
 const apriDb = () => db || (db = new Promise((ok, ko) => { const r = indexedDB.open(NOME, 1); r.onupgradeneeded = () => r.result.createObjectStore('anni'); r.onsuccess = () => ok(r.result); r.onerror = () => { db = null; ko(r.error); }; }));
@@ -9,26 +10,34 @@ const conDb = async (modo, fn) => { const d = await apriDb(); return new Promise
 const anni = new Map(); // anno → { g: { giorno: { s, f, d? } }, sporco }
 const ANNO = /^\d{4}$/, GIORNO = /^\d{4}-\d\d-\d\d$/;
 const buona = (q) => Array.isArray(q) && typeof q[0] === 'string' && isFinite(q[1]) && isFinite(q[2]) && isFinite(q[3]) && typeof q[4] === 'string';
-function pulisci(o) { const g = {}; for (const [k, v] of Object.entries((o && o.g) || {})) if (GIORNO.test(k) && v && Array.isArray(v.s)) g[k] = { s: v.s.filter(buona), f: (Array.isArray(v.f) ? v.f : []).filter((q) => Array.isArray(q) && q.length === 4 && q.every(isFinite)), ...(v.d ? { d: 1 } : {}), ...(v.t >= 0 && v.t < 1440 ? { t: +v.t } : {}) }; return { g, sporco: !!(o && o.sporco) }; }
+function pulisci(o) { const g = {}; for (const [k, v] of Object.entries((o && o.g) || {})) if (GIORNO.test(k) && v && Array.isArray(v.s)) g[k] = { s: v.s.filter(buona), f: (Array.isArray(v.f) ? v.f : []).filter((q) => Array.isArray(q) && q.length === 4 && q.every(isFinite)), ...(v.d ? { d: 1 } : {}), ...(v.t >= 0 && v.t < 1440 ? { t: +v.t } : {}), ...(v.r > 0 ? { r: +v.r } : {}), ...(v.u ? { u: +v.u } : {}), ...(Array.isArray(v.w) && v.w.length ? { w: v.w.filter((a) => a && a.id && isFinite(a.o) && isFinite(a.min) && a.x).slice(0, 12) } : {}) }; return { g, sporco: !!(o && o.sporco) }; }
 async function leggi(a) { if (!anni.has(a)) anni.set(a, pulisci(await conDb('readonly', (s) => s.get(a)).catch(() => null))); return anni.get(a); }
 const scrivi = (a) => conDb('readwrite', (s) => s.put(anni.get(a), a)).catch((e) => { console.warn('percorsi', e); });
 // Fra due versioni dello stesso giorno: il file di Google batte il diario del telefono, e il più lungo il più corto
 const peso = (v) => (v.d ? 0 : 1e6) + v.s.reduce((t, q) => t + q[4].length, 0);
 // L'ultimo giorno di un file di Google è raccontato a metà: fin dove arriva vale lui, dopo valgono i punti del telefono. t: il minuto in cui comincia il telefono
 const finoA = (v) => Math.max(0, ...v.s.map((q) => q[1] + q[2]), ...v.f.map((q) => q[3])), mezzo = (q) => q[1] + q[2] / 2;
-const soloGoogle = (v) => (v.d ? null : v.t === undefined ? v : { s: v.s.filter((q) => mezzo(q) < v.t), f: v.f.filter((q) => q[2] < v.t) });
-const soloTelefono = (v) => (v.d ? v : v.t === undefined ? null : { d: 1, s: v.s.filter((q) => mezzo(q) >= v.t), f: v.f.filter((q) => q[2] >= v.t) });
-const piuRicco = (a, b) => (!a ? b : !b ? a : peso(b) > peso(a) ? b : a);
+const conR = (v) => (v.r ? { r: v.r } : {});
+const soloGoogle = (v) => (v.d ? null : v.t === undefined ? v : { ...conR(v), s: v.s.filter((q) => mezzo(q) < v.t), f: v.f.filter((q) => q[2] < v.t) });
+const soloTelefono = (v) => (v.d ? v : v.t === undefined ? null : { ...conR(v), d: 1, s: v.s.filter((q) => mezzo(q) >= v.t), f: v.f.filter((q) => q[2] >= v.t) });
+// Una lettura nuova batte la vecchia (r: con che versione è stata letta), purché racconti almeno la stessa parte di giornata
+export const LETTORE = 31; const coperto = (v) => v.s.reduce((t, q) => t + q[2], 0) + v.f.reduce((t, q) => t + q[3] - q[2], 0);
+const piuRicco = (a, b) => { if (!a || !b) return a || b; const ra = a.r || 0, rb = b.r || 0; if (ra !== rb) { const [n, w] = ra > rb ? [a, b] : [b, a]; if (coperto(n) >= coperto(w) * 0.7) return n; } return peso(b) > peso(a) ? b : a; };
+const quantiPunti = (v) => v.s.reduce((t, q) => t + q[4].length, 0);
 function insieme(u, v) {
-  const g = piuRicco(soloGoogle(u), soloGoogle(v)), d = piuRicco(soloTelefono(u), soloTelefono(v)); if (!g || !d) return g || d; const t = finoA(g); if (t >= 1420) return g;
-  const s = d.s.filter((q) => mezzo(q) >= t); return s.length ? { s: [...g.s, ...s], f: [...g.f, ...d.f.filter((q) => q[3] > t + 10).map((q) => [q[0], q[1], Math.max(q[2], t), q[3]])], t } : g;
+  if (u.u || v.u) return (u.u || 0) >= (v.u || 0) ? u : v; // corretta a mano: non si tocca più, vale l'ultima correzione
+  const g = piuRicco(soloGoogle(u), soloGoogle(v)), d = piuRicco(soloTelefono(u), soloTelefono(v)); if (!g || !d) return g || d; if (d.r && quantiPunti(d) > quantiPunti(g) * 1.6 && coperto(d) >= coperto(g) * 0.8) return d; const t = finoA(g); // col percorso preciso il telefono ne sa più di Google if (t >= 1420) return g;
+  const s = d.s.filter((q) => mezzo(q) >= t); return s.length ? { ...(g.r ? { r: g.r } : {}), s: [...g.s, ...s], f: [...g.f, ...d.f.filter((q) => q[3] > t + 10).map((q) => [q[0], q[1], Math.max(q[2], t), q[3]])], t } : g;
 }
-function unisci(q, g) { let n = 0; for (const [k, v] of Object.entries(g)) { const u = q.g[k], x = u ? insieme(u, v) : v; if (!u || JSON.stringify(x) !== JSON.stringify(u)) { q.g[k] = x; n++; } } return n; }
+const conOrologio = (x, u, v) => { const m = new Map(); [u, v].forEach((z) => ((z && z.w) || []).forEach((a) => { const e = m.get(a.id); if (!e || (a.i || 0) > (e.i || 0)) m.set(a.id, a); })); const { w, ...resto } = x; return m.size ? { ...resto, w: [...m.values()].sort((a, b) => a.o - b.o) } : resto; };
+function unisci(q, g) { let n = 0; for (const [k, v] of Object.entries(g)) { const u = q.g[k], x = conOrologio(u ? insieme(u, v) : v, u, v); if (!u || JSON.stringify(x) !== JSON.stringify(u)) { q.g[k] = x; n++; } } return n; }
 export async function mettiPercorsi(giorni, diario = false) {
-  const per = new Map(); for (const [g, v] of Object.entries(giorni)) { const a = g.slice(0, 4); if (!per.has(a)) per.set(a, {}); per.get(a)[g] = diario ? { ...v, d: 1 } : v; }
+  const per = new Map(); for (const [g, v] of Object.entries(giorni)) { const a = g.slice(0, 4); if (!per.has(a)) per.set(a, {}); per.get(a)[g] = { ...v, ...(diario ? { d: 1 } : {}), ...(v.u ? {} : { r: LETTORE }) }; }
   let n = 0; for (const [a, g] of per) { const q = await leggi(a), k = unisci(q, pulisci({ g }).g); if (k) { n += k; q.sporco = true; await scrivi(a); } }
   if (n) { avvisa('percorsi'); mandaPercorsi(); } return n;
 }
+// Una giornata corretta dalla persona: da qui in poi né Google né il telefono la riscrivono
+export async function scriviGiorno(g, { s, f }) { const a = g.slice(0, 4), q = await leggi(a); q.g[g] = { ...(q.g[g] && q.g[g].w ? { w: q.g[g].w } : {}), ...(pulisci({ g: { [g]: { s, f } } }).g[g]), r: LETTORE, u: Date.now() }; q.sporco = true; await scrivi(a); avvisa('percorsi'); mandaPercorsi(); }
 const cercati = new Set();
 // Un giorno; se qui non c'è, si guarda una volta nel Drive
 export async function percorsoDi(g) {
@@ -36,7 +45,27 @@ export async function percorsoDi(g) {
   try { const l = await cercaFile(`percorsi-${a}`); if (l.length && unisci(q, pulisci(JSON.parse(await leggiFileDrive(l[0].id))).g)) await scrivi(a); } catch (e) { cercati.delete(a); } return q.g[g] || null;
 }
 export async function giorniConPercorso(a) { return new Set(Object.keys((await leggi(a)).g)); }
-export const tratteDelGiorno = (v) => raddrizza(v.s.map(([m, o, min, km, p]) => ({ m, o, min, km, punti: decodifica(p) })).sort((a, b) => a.o - b.o));
+export const tratteDelGiorno = (v) => { const l = v.s.map(([m, o, min, km, p, x]) => ({ m, o, min, km, punti: decodifica(p), ...(x && Array.isArray(x.v) ? { x } : {}) })).sort((a, b) => a.o - b.o); return fondi(v.u ? l : raddrizza(v.d && !v.r ? l.map(guarisci) : l), (v.w || []).filter((a) => a.p && !(v.u > (a.i || 0)))); };
+// Le fonti insieme: dove c'era l'orologio vale lui. Quello che Google o il telefono dicono di quelle ore si toglie, o si accorcia se ne racconta anche prima o dopo
+function fondi(l, w) {
+  if (!w.length) return l; let o = l;
+  for (const a of w) {
+    const A = a.o, B = a.o + a.min; o = o.flatMap((q) => {
+      const x = q.o, y = q.o + q.min, dentro = Math.min(y, B) - Math.max(x, A); if (dentro <= 0) return [q]; if (dentro >= q.min * 0.7 || q.min < 6) return []; const pz = []; if (A - x > 2) pz.push(parte(q, 0, (A - x) / q.min)); if (y - B > 2) pz.push(parte(q, (B - x) / q.min, 1)); return pz.filter((z) => z.punti.length > 1 && z.km > 0.1);
+    });
+    o.push({ m: a.t === 'bici' ? 'bici' : 'piedi', o: a.o, min: a.min, km: a.km, punti: decodifica(a.p), x: a.x, w: a });
+  } return o.sort((a, b) => a.o - b.o);
+}
+// Una fetta di tratta, da una frazione all'altra del tempo: la strada segue la velocità, se si sa
+function parte(q, u0, u1) {
+  const v = q.x && q.x.v, tot = lunghezza(q.punti), sv = v ? v.reduce((s, z) => s + z, 0) : 0, via = (u) => { if (!sv) return u; let s = 0; for (let i = 0; i < v.length; i++) s += v[i] * Math.max(0, Math.min(1, u * v.length - i)); return s / sv; }, d0 = via(u0) * tot, d1 = via(u1) * tot; let c = 0; const p = q.punti.filter((z, i) => { if (i) c += distanzaKm(q.punti[i - 1], z); return c >= d0 - 1e-6 && c <= d1 + 1e-6; });
+  return { ...q, o: q.o + q.min * u0, min: q.min * (u1 - u0), km: Math.round(q.km * (via(u1) - via(u0)) * 10) / 10, punti: p, x: v ? { v: v.slice(Math.floor(u0 * v.length), Math.ceil(u1 * v.length)) } : undefined };
+}
+// Le attività dell'orologio, nel giorno in cui sono state fatte
+export async function mettiOrologio(l) { const per = new Map(); l.forEach((a) => { const y = a.g.slice(0, 4); if (!per.has(y)) per.set(y, []); per.get(y).push(a); }); for (const [y, q0] of per) { const q = await leggi(y); q0.forEach((a) => { const u = q.g[a.g] || { s: [], f: [] }; q.g[a.g] = conOrologio(u, u, { w: [a] }); }); q.sporco = true; await scrivi(y); } avvisa('percorsi'); mandaPercorsi(); }
+export async function tutteOrologio() { const o = []; for (const a of (await conDb('readonly', (s) => s.getAllKeys()).catch(() => [])) || []) for (const [, v] of Object.entries((await leggi(a)).g)) if (v.w) o.push(...v.w); return o.sort((a, b) => (b.g + String(b.o).padStart(4, '0')).localeCompare(a.g + String(a.o).padStart(4, '0'))); }
+// Un giorno del telefono letto prima della 2.16 può avere dentro falsi contatti: via le punte, e i km sono quelli della strada che resta
+const guarisci = (q) => { if (q.m === 'aereo' || q.punti.length < 4) return q; const l = q.punti; let p = l.filter((x, i) => !i || i === l.length - 1 || distanzaKm(l[i - 1], x) < 15 || distanzaKm(l[i - 1], x) + distanzaKm(x, l[i + 1]) <= 1.6 * distanzaKm(l[i - 1], l[i + 1]) + 6); const km = lunghezza(p); return q.km > km * 1.15 || p.length < l.length ? { ...q, punti: p, km: Math.round(km * 10) / 10 } : q; };
 // Salva nel Drive gli anni cambiati, unendo quello che c'è già
 let manda = null;
 export function mandaPercorsi() {

@@ -12,6 +12,7 @@ import { MEZZI, perMezzo, lunghezza, snellisci } from './mosse.js';
 import { apriControllo } from './tratte.js';
 import { abituale, aggiungiAbituale } from './zona.js';
 import { guardaCorso } from './corso.js';
+import { senzaSalti, pezzi, cambi, caricaStazioni, andamento } from './ritmo.js';
 import { colmaViaggi, guardaGiorni, giornoNoto } from './colma.js';
 import { trovaViaggi, confrontaViaggi, applicaViaggi, unisciVicine, tragittiDa, confrontaTragitti, percorsiDi, usciteDi, aeroporti, vicinoA } from './spostamenti.js';
 
@@ -20,10 +21,12 @@ export const app = () => (window.__gevApp && window.__gevApp.permessi ? window._
 // Il ponte dell'app arriva poco dopo la pagina
 export async function aspettaApp(ms = 8000) { if (!/; wv\)/.test(navigator.userAgent) && !window.__gevPonte) return null; for (let t = 0; t < ms && !app(); t += 200) await new Promise((ok) => setTimeout(ok, 200)); return app(); }
 
+// I punti in ordine e senza falsi contatti. L'ultimo elenco si tiene: lo stesso serve più volte di fila
+let ultimi = [null, []]; const puliti = (l) => { if (ultimi[0] === l) return ultimi[1]; const P = []; for (let i = 0; i + 3 < l.length; i += 4) P.push({ t: l[i], p: [l[i + 1] / 1e5, l[i + 2] / 1e5], off: l[i + 3] }); P.sort((a, b) => a.t - b.t); ultimi = [l, senzaSalti(P)]; return ultimi[1]; };
 // Dai punti (tempo, longitudine, latitudine, minuti) a soste e tratte, nello stesso formato degli Spostamenti di Google
 const primoDopo = (P, t) => { let a = 0, b = P.length; while (a < b) { const m = (a + b) >> 1; if (P[m].t < t) a = m + 1; else b = m; } return a; };
 export function daPunti(l, aer = []) {
-  const P = []; for (let i = 0; i + 3 < l.length; i += 4) P.push({ t: l[i], p: [l[i + 1] / 1e5, l[i + 2] / 1e5], off: l[i + 3] }); P.sort((a, b) => a.t - b.t);
+  const P = puliti(l);
   const gr = []; P.forEach((q) => { const c = gr[gr.length - 1]; if (c && distanzaKm(c.p, q.p) < 5 && q.t - c.b <= 4 * G) { c.b = q.t; const w = 1 / Math.min(40, ++c.n); c.p = [c.p[0] + (q.p[0] - c.p[0]) * w, c.p[1] + (q.p[1] - c.p[1]) * w]; } else gr.push({ p: q.p.slice(), a: q.t, b: q.t, off: q.off, n: 1 }); });
   const visite = [], tratte = []; let da = null, via = [];
   const vola = (x, y) => { const km = distanzaKm(x.p, y.p), ore = Math.max(0.05, (y.a - x.b) / ORA); return km >= 200 && km / ore >= 150; };
@@ -67,17 +70,23 @@ export async function giornata(l, g) {
 }
 // Per il percorso di ogni giorno si guarda più da vicino: fermo vuol dire entro mezzo chilometro, o cento metri dove il percorso preciso era acceso, e contano anche i giri attorno a casa
 export function daVicino(l) {
-  const P = [], gr = []; for (let i = 0; i + 3 < l.length; i += 4) P.push({ t: l[i], p: [l[i + 1] / 1e5, l[i + 2] / 1e5], off: l[i + 3] }); P.sort((a, b) => a.t - b.t); P.forEach((q, i) => { q.fitto = (i > 0 && q.t - P[i - 1].t <= 9e4) || (i + 1 < P.length && P[i + 1].t - q.t <= 9e4); });
+  const P = puliti(l).map((q) => ({ ...q })), gr = []; P.forEach((q, i) => { q.fitto = (i > 0 && q.t - P[i - 1].t <= 9e4) || (i + 1 < P.length && P[i + 1].t - q.t <= 9e4); });
   // prima le soste: un quarto d'ora entro duecento metri, anche se dentro casa il GPS salta di qua e di là
   for (let i = 0, k = 0; i < P.length;) { let f = i; for (let j = i + 1; j < P.length; j++) { const d = distanzaKm(P[i].p, P[j].p); if (d < (P[j].fitto || P[i].fitto ? 0.2 : 0.5)) f = j; else if (d > 1 || P[j].t - P[f].t > 6e5) break; } if (P[f].t - P[i].t >= 9e5) { k++; for (; i <= f; i++) P[i].sosta = k; } else i++; }
   P.forEach((q) => { const c = gr[gr.length - 1]; if (c && ((q.sosta && c.sosta === q.sosta) || distanzaKm(c.p, q.p) < (q.fitto ? 0.12 : 0.5))) { c.b = q.t; if (q.sosta) c.sosta = q.sosta; const w = 1 / Math.min(40, ++c.n); c.p = [c.p[0] + (q.p[0] - c.p[0]) * w, c.p[1] + (q.p[1] - c.p[1]) * w]; } else gr.push({ p: q.p.slice(), a: q.t, b: q.t, off: q.off, n: 1, sosta: q.sosta }); });
   const visite = [], tratte = []; let via = [];
   const chiudi = () => { // un pezzo di strada: dove si vola si taglia
-    let pz = [via[0]]; const metti1 = (m, z) => { const x = z[0], y = z[z.length - 1], vere = m === 'aereo' ? [] : P.slice(primoDopo(P, x.b), primoDopo(P, y.a + 1)), fitta = vere.length >= 6 && vere.filter((q) => q.fitto).length > vere.length * 0.7, pt = fitta ? snellisci([x.p, ...vere.map((q) => q.p), y.p], 0.00012) : z.map((q) => q.p), km = lunghezza(pt), ore = (y.a - x.b) / ORA; if (fitta && ore > 0.05 && km / ore < 6.8 && km / ore > 0.8) m = 'piedi'; if (z.length > 1 && km >= (fitta ? 0.2 : 0.4)) tratte.push({ m, a: x.b, b: y.a, da: x.p, al: y.p, via: pt.slice(1, -1), km, off: x.off }); };
+    let pz = [via[0]]; const aggiungi = (m, x, y, pt, fitta, veri = null) => { const km = lunghezza(pt); if (y.t > x.t && km >= (fitta ? 0.2 : 0.4)) tratte.push({ x: veri && andamento(veri, m), m, a: x.t, b: y.t, da: pt[0], al: pt[pt.length - 1], via: pt.slice(1, -1), km, off: x.off }); };
+    const metti1 = (m, z) => {
+      const x = z[0], y = z[z.length - 1]; if (z.length < 2) return; const sp = { t: x.b, p: x.p, off: x.off }, ar = { t: y.a, p: y.p, off: y.off }; if (m === 'aereo') { aggiungi(m, sp, ar, [x.p, y.p], false); return; }
+      const vere = P.slice(primoDopo(P, x.b), primoDopo(P, y.a + 1)), Q = [sp, ...vere.filter((q) => q.t > sp.t && q.t < ar.t), ar], fitta = vere.length >= 6 && vere.filter((q) => q.fitto).length > vere.length * 0.7; if (!fitta && Q.length < 8) { const [c] = cambi(Q); aggiungi(c && c.m === 'treno' && c.a === 0 && c.b === Q.length - 1 ? 'treno' : m, sp, ar, z.map((q) => q.p), false); return; }
+      const linea = (a, b, tol) => snellisci(Q.slice(a, b + 1).map((q) => q.p), tol); // prima si divide fra a piedi e sui mezzi, poi i mezzi dove si è cambiato in stazione
+      pezzi(Q).forEach((k) => { if (k.m === 'piedi') { if (k.b - k.a > 3) aggiungi('piedi', Q[k.a], Q[k.b], linea(k.a, k.b, 0.00008), true, Q.slice(k.a, k.b + 1)); } else if (k.m === 'sosta') visite.push({ p: Q[k.a].p, a: Q[k.a].t, b: Q[k.b].t, off: x.off, casa: false }); else cambi(Q.slice(k.a, k.b + 1)).forEach((c) => aggiungi(c.m, Q[k.a + c.a], Q[k.a + c.b], linea(k.a + c.a, k.a + c.b, 0.00012), true, Q.slice(k.a + c.a, k.a + c.b + 1))); });
+    };
     for (let i = 1; i < via.length; i++) { const x = via[i - 1], y = via[i], km = distanzaKm(x.p, y.p); if (km >= 200 && km / Math.max(0.05, (y.a - x.b) / ORA) >= 150) { metti1('altro', pz); metti1('aereo', [x, y]); pz = [y]; } else pz.push(y); } metti1('altro', pz);
   };
   gr.forEach((c, i) => { via.push(c); if (c.b - c.a < 15 * 6e4 && i < gr.length - 1) return; if (c.b - c.a >= 15 * 6e4) visite.push({ p: c.p, a: c.a, b: c.b, off: c.off, casa: false }); if (via.length > 1) chiudi(); via = [c]; });
-  return { visite, tratte };
+  visite.sort((x, y) => x.a - y.a); return { visite, tratte };
 }
 let pronti = [];
 export const daConfermare = () => pronti;
@@ -129,18 +138,23 @@ async function segnaUscite(x, dal) {
   if (!x.tratte.some((q) => q.m === 'piedi')) return; const note = new Set(dati.uscite.map((u) => u.g)), nuove = (await usciteDi(x)).filter((u) => u.t !== 'bici' && u.km >= 5 && u.g >= dal && u.g < oggi() && !note.has(u.g) && !comodino(u)); if (nuove.length) cambia({ t: 'uscite', l: nuove });
 }
 // Il percorso di ogni giorno, dai punti del telefono. La prima volta con una versione che li legge meglio si ripassa l'ultimo mese e mezzo
-const RIPASSO = 2;
+const RIPASSO = 3;
 async function salvaPercorsi(a) {
-  const prima = leggiLS('gev.tragitti', 0), ultimo = prima && leggiLS('gev.recupero', 0) !== RIPASSO ? Math.min(prima, Date.now() - 41 * G) : prima, l = await a.punti(ultimo ? ultimo - 20 * G : 0); if (!l.length) return null;
+  const prima = leggiLS('gev.tragitti', 0), ultimo = prima && leggiLS('gev.recupero', 0) !== RIPASSO ? Math.min(prima, Date.now() - 41 * G) : prima, l = await a.punti(ultimo ? ultimo - 20 * G : 0); if (!l.length) return null; await caricaStazioni();
   const vicino = daVicino(l), dal = ultimo ? new Date(ultimo - 4 * G).toISOString().slice(0, 10) : ''; await mettiPercorsi(Object.fromEntries(Object.entries(percorsiDi(vicino)).filter(([g]) => g >= dal)), true).then(() => scriviLS('gev.recupero', RIPASSO)).catch((e) => console.warn('percorsi', e)); return { l, vicino, dal };
 }
 // Gli spostamenti fra città, anche in giornata: si salvano da soli per i ricordi dell'anno. Si rilegge un po' indietro, così la partenza c'è sempre.
+// Da lontano si sa solo che ci si è spostati: come, e per quanti chilometri, lo dicono i pezzi visti da vicino
+function mezzoDaVicino(q, l) {
+  if (q.m !== 'altro') return; const per = new Map(); let tot = 0; l.forEach((z) => { const t = new Date(z.a + z.off * 6e4), g = t.toISOString().slice(0, 10), o = t.getUTCHours() * 60 + t.getUTCMinutes(); if (g !== q.g || o < q.o - 45 || o + (z.b - z.a) / 6e4 > q.o + q.min + 45) return; per.set(z.m, (per.get(z.m) || 0) + z.km); tot += z.km; });
+  const [m, km] = [...per].sort((a, b) => b[1] - a[1])[0] || []; if (m && m !== 'altro' && km > tot * 0.6 && tot > q.km * 0.5) { q.m = m; q.km = Math.round(tot); }
+}
 let scrivendo = false;
 export async function segnaTragitti(a = app()) {
   if (!a || scrivendo) return; scrivendo = true; const soloPercorsi = leggiLS('gev.tragitti-no', false); // chi non vuole gli spostamenti fra città vuole comunque il percorso dei suoi giorni
   try {
     const r = await salvaPercorsi(a); if (!r) return; const { l, vicino, dal } = r;
-    if (!dati.zona) return; if (soloPercorsi) { await segnaUscite(vicino, dal); return; } const x = daPunti(l, await aeroporti()), citta = [dati.zona.lon, dati.zona.lat], t = await tragittiDa(x, { casa: casaProbabile(x.visite, citta) || citta });
+    if (!dati.zona) return; if (soloPercorsi) { await segnaUscite(vicino, dal); return; } const x = daPunti(l, await aeroporti()), citta = [dati.zona.lon, dati.zona.lat], t = await tragittiDa(x, { casa: casaProbabile(x.visite, citta) || citta }); t.l.forEach((q) => mezzoDaVicino(q, vicino.tratte));
     const c = confrontaTragitti(t.l.filter((q) => q.g >= dal), new Set([...t.coperti].filter((g) => g >= dal)), 'd'); scriviLS('gev.tragitti', Date.now()); await segnaUscite(vicino, dal); if (!c) return; cambia(c.op);
     if (c.nuovi && !leggiLS('gev.tragitti-detto', false)) { scriviLS('gev.tragitti-detto', true); avviso('Segno anche gli spostamenti fra città: li trovi nei ricordi dell\'anno', { azione: 'Non farlo', fai: () => { spegniTragitti(true); cambia({ t: 'tragitti', l: [], via: dati.tragitti.filter((q) => q.f === 'd').map((q) => q.id) }); }, ms: 12000 }); }
   } finally { scrivendo = false; }

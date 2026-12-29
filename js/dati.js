@@ -78,6 +78,7 @@ function pulisciViaggio(v) {
   if (v.quota && isFinite(+v.quota.m) && Math.abs(+v.quota.m) < 9000) o.quota = { m: Math.round(+v.quota.m), n: testo(v.quota.n, 60) };
   if (data(v.gd)) { o.gd = v.gd; if (v.gn) o.gn = testo(v.gn, 60).trim(); } // nel file di Google questo viaggio era ancora in corso: qui si fermava
   if (TIPO.test(v.tipo)) o.tipo = v.tipo;
+  if ((v.circa === 'a' || v.circa === 'm') && o.dal) o.circa = v.circa; // si ricorda solo l'anno, o il mese
   if (v.mano) o.mano = true; // spostamenti corretti a mano: un nuovo file di Google non li tocca
   return o;
 }
@@ -322,7 +323,7 @@ export function tappeNeiGiorni(v) {
   const d = dateViaggio(v), l = postiDelViaggio(v.id); if (!d.dal) return l; const a = Date.parse(d.dal) - 3 * 864e5, b = Date.parse(d.al || d.dal) + 3 * 864e5, o = l.filter((p) => !p.data || (Date.parse(p.data) >= a && Date.parse(p.data) <= b)); return o.length ? o : l;
 }
 // Un viaggio vero ha le sue date o dura al massimo tre mesi. Una raccolta di posti sparsi negli anni («Roma», 2018-2026) non è un viaggio in corso.
-export function viaggioVero(v) { const d = dateViaggio(v); return !!d.dal && (!!(v.dal && v.al) || Date.parse(d.al || d.dal) - Date.parse(d.dal) <= 92 * 864e5); }
+export function viaggioVero(v) { const d = dateViaggio(v); return !v.circa && !!d.dal && (!!(v.dal && v.al) || Date.parse(d.al || d.dal) - Date.parse(d.dal) <= 92 * 864e5); }
 export const ultimaPaese = (k) => {
   if (!visto(k)) return '';
   if (k === dati.casa) return oggi();

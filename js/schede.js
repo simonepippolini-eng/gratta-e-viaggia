@@ -30,7 +30,7 @@ export function apriPaese(k) {
       h('div.righe-bottoni', bottone('.primario', 'posto', 'Aggiungi un posto', () => apriPosto({ paese: k })), bottone('.secondario', 'video', 'Video', () => apriVideo({ k })))]);
     if (rs) {
       const fatte = rs.filter((r) => vistaR(r.key)).length;
-      c.append(h('section.sezione', h('h3', 'Regioni', h('small', tx`${fatte} su ${rs.length}`)), h('div.barretta', h('i', { style: `width:${(fatte / rs.length) * 100}%` })), h('div.etichette', rs.map((r) => h('button.etichetta' + (vistaR(r.key) ? '.metallo' : '.oro'), { type: 'button', style: vistaR(r.key) ? `background:${css(aspettoRegione(r.key))};color:${scritta(aspettoRegione(r.key))}` : '', onclick: () => apriRegione(r.key) }, r.nome)))));
+      c.append(h('section.sezione', h('h3', 'Regioni', h('small', tx`${fatte} su ${rs.length}`)), h('div.barretta', h('i', { style: `width:${(fatte / rs.length) * 100}%` })), fatte < rs.length ? h('div.righe-bottoni', bottone('.secondario', 'monete', 'Grattane più di una', () => import('./componi.js').then((m) => m.apriComponi({ k })))) : null, h('div.etichette', { style: 'margin-top:14px' }, rs.map((r) => h('button.etichetta' + (vistaR(r.key) ? '.metallo' : '.oro'), { type: 'button', style: vistaR(r.key) ? `background:${css(aspettoRegione(r.key))};color:${scritta(aspettoRegione(r.key))}` : '', onclick: () => apriRegione(r.key) }, r.nome)))));
     }
     if (con.length) c.append(h('section.sezione', h('h3', 'Con chi'), h('div.etichette', con.map((q) => h('button.etichetta', { type: 'button', onclick: () => apriPersona(q.id) }, q.nome)))));
     if (vs.length) c.append(h('section.sezione', h('h3', 'Viaggi'), h('div.lista', vs.map((v) => h('button.voce', { type: 'button', onclick: () => apriViaggio(v.id) }, h('span.segno', icona('viaggi')), h('span.testi', h('b', v.nome), h('small', dataBreve(v.dal)))))))); 
@@ -75,7 +75,7 @@ export async function dopoRegione({ k, r, video }) { chiudiTutti(); if (video) {
 function invitoPosto(k, data, viaggio) {
   const b = document.getElementById('basso'), l = b.querySelector('.lontane');
   const via = () => c.remove();
-  const c = h('div.cartellino', h('span.testi', h('h3', 'Dove sei stato?'), h('p.piccolo-testo', 'Tocca le regioni per grattarle, o segna un posto.')), h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Chiudi', onclick: via }, icona('chiudi')), h('button.primario.largo', { type: 'button', onclick: () => { via(); apriPosto({ paese: k, data, viaggio }); } }, 'Segna un posto'));
+  const c = h('div.cartellino', h('span.testi', h('h3', 'Dove sei stato?'), h('p.piccolo-testo', 'Scegli in una volta sola le regioni e le città che hai visto, oppure tocca una regione per grattarla.')), h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Chiudi', onclick: via }, icona('chiudi')), h('button.primario.largo', { type: 'button', onclick: () => { via(); import('./componi.js').then((m) => m.apriComponi({ id: viaggio || '', k })); } }, 'Scegli regioni e città'));
   b.replaceChildren(...(l ? [l] : []), c);
 }
 
@@ -218,7 +218,7 @@ export function apriCerca({ soloPosti = false, paese = '', titolo = '', scelto =
       const qui = voce(icona('qui'), 'Sono qui adesso', 'Usa la posizione del dispositivo', async (e) => { const b = e.currentTarget; b.disabled = true; avviso('Cerco dove sei…'); try { prendi(await doveSono(), true); } catch (er) { avviso(er.message, { ms: 5000 }); } b.disabled = false; });
       if (soloPosti) { lista.replaceChildren(sez('', [qui])); return; }
       const des = dati.desideri.filter((k) => !visto(k)), daV = [...new Set(dati.viaggi.filter((v) => !v.dal || v.dal <= oggi()).flatMap(paesiDelViaggio))].filter((k) => !visto(k));
-      lista.replaceChildren(...[sez('', [qui, voce(icona('viaggi'), 'Nuovo viaggio', 'Date, tappe, foto e chi c\'era', () => modificaViaggio(null))]), sez('Da grattare, dai tuoi viaggi', daV.map(vocePaese)), sez('Dove vuoi andare', [...dati.mete.map(rigaMeta), ...des.filter((k) => !dati.mete.some((p) => p.paese === k)).map(vocePaese)]), sez('Tutti i paesi', chiaviPaesi.map(vocePaese))].filter(Boolean));
+      lista.replaceChildren(...[sez('', [qui, voce(icona('monete'), 'Un viaggio già fatto', 'Paesi, regioni e città tutti insieme', () => import('./componi.js').then((m) => m.apriComponi())), voce(icona('calendario'), 'Un viaggio da fare', 'Le date e il conto alla rovescia', () => modificaViaggio(null))]), sez('Da grattare, dai tuoi viaggi', daV.map(vocePaese)), sez('Dove vuoi andare', [...dati.mete.map(rigaMeta), ...des.filter((k) => !dati.mete.some((p) => p.paese === k)).map(vocePaese)]), sez('Tutti i paesi', chiaviPaesi.map(vocePaese))].filter(Boolean));
     };
     const aggiorna = async () => {
       const q = campo.value, s = semplifica(q), mio = ++turno;
