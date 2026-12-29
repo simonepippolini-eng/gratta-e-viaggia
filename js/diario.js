@@ -7,7 +7,7 @@ import { icona } from './icone.js';
 import { info, distanzaKm, paeseDi } from './geo.js';
 import { dati, visto, cambia, cambiaAnnullabile } from './dati.js';
 import { cittaTutte, cittaVicina } from './schede.js';
-import { mettiPercorsi } from './percorsi.js';
+import { mettiPercorsi, percorsoDi } from './percorsi.js';
 import { MEZZI, perMezzo, lunghezza, snellisci } from './mosse.js';
 import { apriControllo } from './tratte.js';
 import { abituale, aggiungiAbituale } from './zona.js';
@@ -79,7 +79,8 @@ export function daVicino(l) {
     let pz = [via[0]]; const aggiungi = (m, x, y, pt, fitta, veri = null) => { const km = lunghezza(pt); if (y.t > x.t && km >= (fitta ? 0.2 : 0.4)) tratte.push({ x: veri && andamento(veri, m), m, a: x.t, b: y.t, da: pt[0], al: pt[pt.length - 1], via: pt.slice(1, -1), km, off: x.off }); };
     const metti1 = (m, z) => {
       const x = z[0], y = z[z.length - 1]; if (z.length < 2) return; const sp = { t: x.b, p: x.p, off: x.off }, ar = { t: y.a, p: y.p, off: y.off }; if (m === 'aereo') { aggiungi(m, sp, ar, [x.p, y.p], false); return; }
-      const vere = P.slice(primoDopo(P, x.b), primoDopo(P, y.a + 1)), Q = [sp, ...vere.filter((q) => q.t > sp.t && q.t < ar.t), ar], fitta = vere.length >= 6 && vere.filter((q) => q.fitto).length > vere.length * 0.7; if (!fitta && Q.length < 8) { const [c] = cambi(Q); aggiungi(c && c.m === 'treno' && c.a === 0 && c.b === Q.length - 1 ? 'treno' : m, sp, ar, z.map((q) => q.p), false); return; }
+      const vere = P.slice(primoDopo(P, x.b), primoDopo(P, y.a + 1)), Q = [sp, ...vere.filter((q) => q.t > sp.t && q.t < ar.t), ar], fitta = vere.length >= 6 && vere.filter((q) => q.fitto).length > vere.length * 0.7; if (!fitta && (Q.length < 8 || (ar.t - sp.t) / Q.length > 6 * 6e4)) { // con un punto ogni venti minuti un'auto che si ferma sembra una passeggiata: non si tira a indovinare
+        const [c] = cambi(Q); aggiungi(c && c.m === 'treno' && c.a === 0 && c.b === Q.length - 1 ? 'treno' : m, sp, ar, z.map((q) => q.p), false); return; }
       const linea = (a, b, tol) => snellisci(Q.slice(a, b + 1).map((q) => q.p), tol); // prima si divide fra a piedi e sui mezzi, poi i mezzi dove si è cambiato in stazione
       pezzi(Q).forEach((k) => { if (k.m === 'piedi') { if (k.b - k.a > 3) aggiungi('piedi', Q[k.a], Q[k.b], linea(k.a, k.b, 0.00008), true, Q.slice(k.a, k.b + 1)); } else if (k.m === 'sosta') visite.push({ p: Q[k.a].p, a: Q[k.a].t, b: Q[k.b].t, off: x.off, casa: false }); else cambi(Q.slice(k.a, k.b + 1)).forEach((c) => aggiungi(c.m, Q[k.a + c.a], Q[k.a + c.b], linea(k.a + c.a, k.a + c.b, 0.00012), true, Q.slice(k.a + c.a, k.a + c.b + 1))); });
     };
@@ -135,7 +136,7 @@ export function rigaFerma() {
 }
 // Le camminate lunghe viste col percorso preciso diventano uscite, a giornata finita
 async function segnaUscite(x, dal) {
-  if (!x.tratte.some((q) => q.m === 'piedi')) return; const note = new Set(dati.uscite.map((u) => u.g)), nuove = (await usciteDi(x)).filter((u) => u.t !== 'bici' && u.km >= 5 && u.g >= dal && u.g < oggi() && !note.has(u.g) && !comodino(u)); if (nuove.length) cambia({ t: 'uscite', l: nuove });
+  if (!x.tratte.some((q) => q.m === 'piedi')) return; const note = new Set(dati.uscite.map((u) => u.g)); let nuove = (await usciteDi(x)).filter((u) => u.t !== 'bici' && u.km >= 5 && u.g >= dal && u.g < oggi() && !note.has(u.g) && !comodino(u)); const diG = new Set(); for (const u of nuove) { const p = await percorsoDi(u.g).catch(() => null); if (p && !p.d) diG.add(u.g); } nuove = nuove.filter((u) => !diG.has(u.g)); /* quel giorno l'ha già raccontato Google: le sue uscite ci sono */ if (nuove.length) cambia({ t: 'uscite', l: nuove });
 }
 // Il percorso di ogni giorno, dai punti del telefono. La prima volta con una versione che li legge meglio si ripassa l'ultimo mese e mezzo
 const RIPASSO = 3;
