@@ -26,7 +26,8 @@ import { app, aspettaApp, aggiornaDiario, daConfermare, apriConferma } from './d
 import { stato as statoCorso, daRispondere, apriCorso, dilloCorso, giornoNumero, situazione } from './corso.js';
 import { leggiPassi, quanti, haPassi } from './passi.js';
 import { apriAttivita, siVede, passiOggi } from './attivita.js';
-import { mandaPercorsi } from './percorsi.js';
+import { mandaPercorsi, percorsoDi } from './percorsi.js';
+import { scaricaFonti } from './collega.js';
 import { sistemaNomi } from './nomi-luoghi.js';
 import { apriPosizione, apriPermessi, rimedia, proponiPermessi, proponiCasa, guardaPermessi, occhi } from './posizione.js';
 import { proponiRevisione, mezziDaVedere } from './tratte.js';
@@ -102,7 +103,7 @@ async function daLink() {
 const riepilogo = (fai) => import('./riepilogo.js').then(fai).catch(() => avviso('Non riesco a caricare il riepilogo: controlla la connessione'));
 function daIcona() {
   const via = location.hash.slice(1), par = new URLSearchParams(location.search), ricevuto = ['link', 'testo', 'titolo'].map((k) => par.get(k)).filter(Boolean).join(' ');
-  if (!['gratta', 'viaggi', 'anno', 'corso', 'attivita'].includes(via) && !ricevuto) return false;
+  if (!['gratta', 'viaggi', 'anno', 'corso', 'attivita', 'oggi', 'salute', 'fonti'].includes(via) && !ricevuto) return false;
   history.replaceState(history.state, '', location.pathname); if (!cfg) mettiCfg({ modo: 'locale' }); chiudiTutti();
   const anno = anniConDati()[0];
   if (ricevuto) {
@@ -110,7 +111,7 @@ function daIcona() {
     if (!id) avviso('Qui puoi mandare solo la musica di Spotify, per il riepilogo dell\'anno', { ms: 6000 }); else if (!anno) avviso('Prima segna un viaggio con la data: poi la musica va nel suo riepilogo', { ms: 6000 });
     else riepilogo((m) => { const annulla = m.mettiCanzone(anno, id); avviso(tx`Ora è la musica del ${anno}`, { azione: 'Annulla', fai: annulla, ms: 8000 }); return m.apriRiepilogo(anno); });
   } else if (via === 'corso') dilloCorso(true); // dalla notifica: se il diario non è ancora letto, si apre appena lo è
-  else if (via === 'gratta') apriCerca(); else if (via === 'viaggi') apriViaggi(); else if (via === 'attivita') apriAttivita(); else if (anno) riepilogo((m) => m.apriRiepilogo(anno)); else apriRicordi();
+  else if (via === 'gratta') apriCerca(); else if (via === 'viaggi') apriViaggi(); else if (via === 'attivita') apriAttivita(); else if (via === 'oggi') { apriAttivita({ periodo: 'giorno' }); percorsoDi(oggi()).then((v) => { if (v && (v.s.length || (v.w || []).length)) import('./giorno.js').then((m) => m.apriGiorno(oggi())); }).catch(() => {}); } else if (via === 'salute') import('./corpo.js').then((m) => m.apriCorpo()); else if (via === 'fonti') import('./fonti.js').then((m) => m.apriFonti()); else if (anno) riepilogo((m) => m.apriRiepilogo(anno)); else apriRicordi();
   return true;
 }
 
@@ -161,7 +162,7 @@ async function avvia() {
     const inFila = [(poi) => proponiPermessi(poi), proponiCasa, proponiRevisione], prossima = () => { while (inFila.length && !foglioAperto()) if (inFila.shift()(() => setTimeout(prossima, 600))) return; };
     if (a) await guardaPermessi(); if (!link && cfg && haDati()) setTimeout(prossima, 2200);
     if (!a) return; let ultimo = 0;
-    const guarda = () => { if (document.visibilityState !== 'visible') return; guardaPermessi().then(tieniAccesa).catch(() => {}); if (Date.now() - ultimo < 6e4) return; ultimo = Date.now(); leggiPassi(a).catch(() => {}).then(pillole).catch(() => {}).then(aggiornaDiario).then(() => setTimeout(dilloCorso, 900)).catch(() => {}); };
+    const guarda = () => { if (document.visibilityState !== 'visible') return; guardaPermessi().then(tieniAccesa).catch(() => {}); if (Date.now() - ultimo < 6e4) return; ultimo = Date.now(); leggiPassi(a).catch(() => {}).then(pillole).catch(() => {}).then(aggiornaDiario).then(() => setTimeout(dilloCorso, 900)).catch(() => {}).then(() => scaricaFonti()).then((n) => { if (n > 0) { pillole(); avviso(tx`${plurale(n, 'attività nuova', 'attività nuove')} dalle app collegate`, { azione: 'Vedi', fai: () => apriAttivita(), ms: 6000 }); } }).catch((e) => console.warn('fonti', e)); };
     guarda(); document.addEventListener('visibilitychange', guarda);
   });
 }

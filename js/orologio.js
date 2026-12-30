@@ -56,7 +56,7 @@ export async function daiFile(files, avanti = () => {}) {
   return { l, rotti, n };
 }
 export async function salvaAttivita(l) {
-  await mettiOrologio(l); const note = new Set(dati.uscite.map((u) => u.id)), us = l.filter((a) => a.p && a.km >= 1).map((a) => { return { id: `u-${a.g}-${a.o}`, g: a.g, o: a.o, min: a.min, km: Math.round(a.km * 10) / 10, t: a.t, n: a.n || '', su: a.su, w: 1 }; }).filter((u) => !note.has(u.id)); // le uscite che Google aveva già visto si riconoscono dall'ora
+  await mettiOrologio(l); const note = new Set(dati.uscite.map((u) => u.id)), us = l.filter((a) => a.p && a.km >= 1 && a.t !== 'altro').map((a) => { return { id: `u-${a.g}-${a.o}`, g: a.g, o: a.o, min: a.min, km: Math.round(a.km * 10) / 10, t: a.t, n: a.n || '', su: a.su, w: 1 }; }).filter((u) => !note.has(u.id)); // le uscite che Google aveva già visto si riconoscono dall'ora
   const doppie = us.map((u) => [u, dati.uscite.find((z) => z.g === u.g && !z.x && Math.abs(z.o - u.o) < Math.max(40, u.min * 0.5))]), ops = []; doppie.forEach(([u, z]) => { if (z) ops.push({ t: 'uscita', id: z.id, u: { km: u.km, min: u.min, su: u.su, t: u.t } }); }); const nuove = doppie.filter(([, z]) => !z).map(([u]) => u); if (nuove.length) { const { caricaLuoghi, luogo } = await import('./luoghi.js'), { paeseDi } = await import('./geo.js'), { decodifica } = await import('./mosse.js'); await caricaLuoghi(); nuove.forEach((u) => { const a = l.find((z) => z.g === u.g && z.o === u.o), p = decodifica(a.p)[0], c = luogo(p, paeseDi(p[0], p[1], 15)); u.lat = p[1]; u.lon = p[0]; if (!u.n && c) u.n = c.n; delete u.w; }); ops.push({ t: 'uscite', l: nuove }); }
   if (ops.length) cambia({ t: 'insieme', ops });
 }

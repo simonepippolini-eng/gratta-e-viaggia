@@ -1,11 +1,12 @@
-// Le feste sulla mappa: a Capodanno i fuochi seguono la mezzanotte, fuso dopo fuso; a quello cinese un drago vola sulla Cina.
+// Le feste sulla mappa: a Capodanno i fuochi seguono la mezzanotte, fuso dopo fuso; a quello cinese un drago vola sulla Cina; le altre, dall'elenco, hanno la loro animazione dove si festeggia.
 // Si disegnano su una tela trasparente sopra la mappa, piatta o globo, solo nei giorni giusti.
 import { dico, tx } from './lingua.js';
 import { $, leggiLS, scriviLS, limita, avvisa, movimentoRidotto } from './base.js';
-import { h } from './fogli.js';
+import { h, avviso } from './fogli.js';
 import { icona } from './icone.js';
 import { mappa, mondoS, ilGlobo, vaiPunto, tuttoIlMondo } from './vista.js';
 import { TIT } from './tela.js';
+import { FESTE } from './feste-elenco.js';
 
 // dove si festeggia: una città o più per ogni fuso
 const CITTA = [['Kiritimati', -157.4, 1.9, 'Pacific/Kiritimati'], ['Apia', -171.8, -13.8, 'Pacific/Apia'], ['Auckland', 174.8, -36.8, 'Pacific/Auckland'], ['Suva', 178.4, -18.1, 'Pacific/Fiji'], ['Sydney', 151.2, -33.9, 'Australia/Sydney'], ['Melbourne', 145, -37.8, 'Australia/Melbourne'], ['Adelaide', 138.6, -34.9, 'Australia/Adelaide'], ['Brisbane', 153, -27.5, 'Australia/Brisbane'], ['Darwin', 130.8, -12.5, 'Australia/Darwin'], ['Tokyo', 139.7, 35.7, 'Asia/Tokyo'], ['Osaka', 135.5, 34.7, 'Asia/Tokyo'], ['Seul', 127, 37.6, 'Asia/Seoul'],
@@ -31,11 +32,29 @@ export function capodannoCinese(ora) {
   const a = new Date(ora + 8 * ORA).getUTCFullYear(); if (LUNARI[a]) { const da = Date.parse(`${a}-${LUNARI[a]}T00:00:00+08:00`); return ora >= da && ora < da + 72 * ORA ? { anno: a } : null; }
   try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-u-ca-chinese', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric' }).formatToParts(new Date(ora)).map((q) => [q.type, q.value])); if (p.month !== '1' || !(+p.day <= 3)) return null; return { anno: new Date(ora).getFullYear() }; } catch (e) { return null; }
 }
+// ---------- Le altre feste: le stesse pellicole del widget ----------
+export function pasqua(a) { const b = a % 19, c = Math.floor(a / 100), d = a % 100, e = (19 * b + c - Math.floor(c / 4) - Math.floor((c - Math.floor((c + 8) / 25) + 1) / 3) + 15) % 30, f = (32 + 2 * (c % 4) + 2 * Math.floor(d / 4) - e - (d % 4)) % 7, m = Math.floor((b + 11 * e + 22 * f) / 451), z = e + f - 7 * m + 114; return Date.UTC(a, Math.floor(z / 31) - 1, (z % 31) + 1); }
+const giornoLi = (tz, ora) => { try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date(ora)).map((q) => [q.type, +q.value])); return Date.UTC(p.year, p.month - 1, p.day); } catch (e) { return null; } };
+function laFesta(q, g) { // g: il giorno di lì, a mezzanotte di Greenwich
+  const G = 864e5, a = new Date(g).getUTCFullYear(), dentro = (da, n) => g >= da && g < da + n * G, v = q.v;
+  if (q.t === 'fissa') return dentro(Date.UTC(a, v[0] - 1, v[1]), v[2]); if (q.t === 'pasqua') return dentro(pasqua(a) + v[0] * G, v[1]); if (q.t === 'elenco') return !!v[0][a] && dentro(Date.parse(`${a}-${v[0][a]}T00:00:00Z`), v[1]);
+  if (q.t === 'shawwal') try { const p = Object.fromEntries(new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { timeZone: 'UTC', month: 'numeric', day: 'numeric' }).formatToParts(new Date(g)).map((z) => [z.type, z.value])); return p.month === '10' && +p.day <= v[0]; } catch (e) { return false; } return false;
+}
+export function festeDi(ora) {
+  const o = []; for (const f of FESTE) { if (f.id === 'cinese') continue; // a quella pensa il drago
+    if (f.q.t === 'mezzanotte') { const a = new Date(ora + 14 * ORA).getUTCFullYear(), z = Date.UTC(a, f.q.v[0] - 1, f.q.v[1]); if (Math.abs(ora - z) < 15 * ORA) { const l = CITTA.map(([n, lon, lat, tz]) => { const s = scarto(tz, z); return s === null ? null : { n, lon, lat, da: ora + s - z }; }).filter((q) => q && q.da >= 0 && q.da < ORA); if (l.length) { const q = l[Math.floor(l.length / 2)]; o.push({ ...q, f }); } } continue; }
+    f.posti.forEach(([n, lon, lat, tz]) => { const g = giornoLi(tz, ora); if (g !== null && laFesta(f.q, g)) o.push({ n, lon, lat, f }); });
+  } return o;
+}
+const pellicole = new Map(), pellicola = (t) => { if (!pellicole.has(t)) { const i = new Image(); i.src = `feste/${t}.webp`; pellicole.set(t, i); } return pellicole.get(t); }, BOTTO = ['fuochi', 'tricolore', 'polveri', 'schizzi'];
+function disegnaAltre(ora) {
+  stato.altre.forEach((q, i) => { const p = punto(q.lon, q.lat); if (!p[2]) return; const im = pellicola(q.f.tipo); if (!im.complete || !im.naturalWidth) return; const L = im.naturalHeight, n = Math.round(im.naturalWidth / L), botto = BOTTO.includes(q.f.tipo), tot = botto ? n + 3 : n, k = Math.floor(ora / (botto ? 85 : 110) + i * 5) % tot; if (k >= n) return; const w = limita(pxGrado(q.lon, q.lat) * 9, 74, 170), su = botto ? w * 0.1 : w * 0.18; x.drawImage(im, k * L, 0, L, L, p[0] - w / 2, p[1] - w / 2 - su, w, w); });
+}
 export const festeAccese = () => leggiLS('gev.feste', true);
 export function accendiFeste(si) { scriviLS('gev.feste', si); guarda(); }
 
 // ---------- La tela ----------
-let tela = null, x = null, razzi = [], stato = { fuochi: [], drago: null }, raf = 0, prova = null, manca = null, prossimo = 0, primaT = 0, grande = null;
+let tela = null, x = null, razzi = [], stato = { fuochi: [], drago: null, altre: [] }, raf = 0, prova = null, manca = null, prossimo = 0, primaT = 0, grande = null;
 const adesso = () => (prova ? prova.a + (prova.b - prova.a) * limita((performance.now() - prova.t0) / prova.dura, 0, 1) : Date.now());
 function prepara() { if (tela) return; tela = h('canvas', { id: 'feste', 'aria-hidden': 'true' }); const g = $('globo'); g.after(tela); x = tela.getContext('2d'); }
 const sulGlobo = () => { const g = ilGlobo(); return g && g.attivo ? g : null; };
@@ -84,12 +103,12 @@ function drago(ora) {
 }
 // ---------- Il giro ----------
 function giro(ora) {
-  raf = 0; const attiva = festeAccese() && (stato.fuochi.length || stato.drago || razzi.length || grande) && !document.hidden; if (!attiva && !prova) { pulisci(); return; } raf = requestAnimationFrame(giro);
+  raf = 0; const attiva = festeAccese() && (stato.fuochi.length || stato.drago || stato.altre.length || razzi.length || grande) && !document.hidden; if (!attiva && !prova) { pulisci(); return; } raf = requestAnimationFrame(giro);
   if (prova && performance.now() - prova.t0 > prova.dura) fineProva(); if (prova && prova.tipo === 'capodanno') calcola();
   const W = innerWidth, H = innerHeight, d = Math.min(2, devicePixelRatio || 1); if (tela.width !== Math.round(W * d) || tela.height !== Math.round(H * d)) { tela.width = Math.round(W * d); tela.height = Math.round(H * d); } x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H); if (document.body.classList.contains('con-tutto') && !grande) return;
   const inPaese = !$('testa-paese').hidden; if (!inPaese && !(grande && performance.now() < grande.a)) {
     if (stato.fuochi.length && ora > prossimo && razzi.length < 30) { const v = stato.fuochi.filter((q) => { const p = punto(q.lon, q.lat); return p[2] && p[0] > -20 && p[0] < W + 20 && p[1] > 0 && p[1] < H + 40; }); if (v.length) { const q = v[Math.floor(Math.random() * v.length)], R = limita(pxGrado(q.lon, q.lat) * 3.4, 25, 58) * (0.75 + Math.random() * 0.5); razzi.push(razzo(q, q.oro ? ORO : COLORI, R)); } prossimo = ora + (stato.fuochi[0].da > 9e5 ? 700 : 150) / Math.min(3, Math.max(1, v.length / 2)) * (0.6 + Math.random() * 0.8); }
-    if (stato.drago) drago(ora); razzi.forEach((r) => buio(r, ora)); x.save(); x.globalCompositeOperation = 'lighter'; razzi = razzi.filter((r) => { const p = punto(r.q.lon, r.q.lat); return p[2] ? disegnaRazzo(x, r, p, cielo(r.q.lon, r.q.lat), ora) : ora - r.t0 < 2500; }); x.restore();
+    if (stato.altre.length) disegnaAltre(ora); if (stato.drago) drago(ora); razzi.forEach((r) => buio(r, ora)); x.save(); x.globalCompositeOperation = 'lighter'; razzi = razzi.filter((r) => { const p = punto(r.q.lon, r.q.lat); return p[2] ? disegnaRazzo(x, r, p, cielo(r.q.lon, r.q.lat), ora) : ora - r.t0 < 2500; }); x.restore();
   }
   if (grande) festaGrande(ora, W, H);
 }
@@ -105,30 +124,32 @@ const vai = () => { if (!raf && !movimentoRidotto()) { prepara(); raf = requestA
 
 function calcola() {
   const ora = adesso(), prima = firmaPillola(), cin = prova ? (prova.tipo === 'drago' ? { anno: 2027 } : null) : capodannoCinese(ora), l = prova && prova.tipo === 'drago' ? [] : aMezzanotte(ora, prova ? 1.4 * ORA : ORA); l.sort((a, b) => a.da - b.da);
-  stato = { fuochi: cin ? CINA.map(([n, lon, lat]) => ({ n, lon, lat, da: 1e6, oro: true })) : l, drago: cin };
+  stato = { fuochi: cin ? CINA.map(([n, lon, lat]) => ({ n, lon, lat, da: 1e6, oro: true })) : l, drago: cin, altre: prova ? (prova.festa ? prova.festa.posti.length ? prova.festa.posti.map(([n, lon, lat]) => ({ n, lon, lat, f: prova.festa })) : [{ n: 'Roma', lon: 12.5, lat: 41.9, f: prova.festa }] : []) : l.length ? [] : festeDi(ora) }; if (prova && prova.festa) { stato.fuochi = []; stato.drago = null; }
   if (prova && prova.tipo === 'capodanno' && l.length) { const g = sulGlobo(), q = l[0], lon = l.filter((z) => z.da === q.da).reduce((s, z, i, m) => s + z.lon / m.length, 0); if (Math.abs(((lon - (prova.lon ?? 999) + 540) % 360) - 180) > 12) { prova.lon = lon; if (g) g.vai({ lon, lat: 18, k: 0 }, 1100); else { const v = mappa.vedutaPer(mondoS.limiti, { aria: 1 }), k = v.k * 2.4, c = mondoS.proj.p(limita(lon, -125, 140), 16); mappa.vai({ k, x: mappa.W / 2 - c[0] * k, y: mappa.H / 2 - c[1] * k }, 1100); } } }
   if (firmaPillola() !== prima) avvisa('feste');
 }
-const firmaPillola = () => (stato.drago ? 'd' : '') + stato.fuochi.map((q) => q.n).join();
+const firmaPillola = () => (stato.drago ? 'd' : '') + stato.altre.map((q) => q.f.id + q.n).join() + stato.fuochi.map((q) => q.n).join();
 // ---------- Quello che si legge ----------
 export function pillolaFeste() {
   if (!festeAccese() && !prova) return null; const v = manca && h('button.pillola.calda', { type: 'button', onclick: tuttoIlMondo }, icona('scintille', 18), h('span#al-nuovo', testoManca())); if (v) return v;
   if (stato.drago) return h('button.pillola.rossa', { type: 'button', onclick: () => vaiPunto(104, 34, 3.2) }, icona('scintille', 18), tx`Capodanno cinese: anno ${dico(SEGNI[(((stato.drago.anno - 4) % 12) + 12) % 12])}`);
-  const l = stato.fuochi; if (!l.length) return null; return h('button.pillola.calda', { type: 'button', onclick: () => vaiPunto(l[0].lon, l[0].lat, 3) }, icona('scintille', 18), tx`Ora è Capodanno: ${l.slice(0, 2).map((q) => dico(q.n)).join(', ')}`);
+  const l = stato.fuochi; if (!l.length && stato.altre.length) { const q = stato.altre[0]; return h('button.pillola.calda', { type: 'button', onclick: () => { vaiPunto(q.lon, q.lat, 3); avviso(dico(q.f.d), { ms: 6000 }); } }, icona('scintille', 18), q.f.id === 'slitta' ? tx`La slitta è su ${dico(q.n)}` : tx`Oggi è ${dico(q.f.n)}`); } if (!l.length) return null; return h('button.pillola.calda', { type: 'button', onclick: () => vaiPunto(l[0].lon, l[0].lat, 3) }, icona('scintille', 18), tx`Ora è Capodanno: ${l.slice(0, 2).map((q) => dico(q.n)).join(', ')}`);
 }
 function testoManca() { const s = Math.max(0, Math.ceil((manca.a - Date.now()) / 1000)), d = (n) => String(n).padStart(2, '0'); return tx`${Math.floor(s / 60)}:${d(s % 60)} al ${manca.anno}`; }
 // Ogni 20 secondi si guarda che ora è nel mondo; nell'ultima ora dell'anno, ogni secondo
 let orologio = 0;
 function guarda() {
-  clearTimeout(orologio); if (!festeAccese()) { stato = { fuochi: [], drago: null }; manca = null; pulisci(); avvisa('feste'); return; } if (!prova) calcola(); if (stato.fuochi.length || stato.drago) vai();
+  clearTimeout(orologio); if (!festeAccese()) { stato = { fuochi: [], drago: null, altre: [] }; manca = null; pulisci(); avvisa('feste'); return; } if (!prova) calcola(); if (stato.fuochi.length || stato.drago || stato.altre.length) vai();
   const d = new Date(), a = d.getFullYear() + 1, z = new Date(a, 0, 1).getTime(), resta = z - Date.now(), c = resta > 0 && resta <= ORA; if (c && !manca) { manca = { a: z, anno: a }; avvisa('feste'); } const e = $('al-nuovo'); if (manca && e) e.textContent = testoManca();
   if (manca && Date.now() >= manca.a) { const n = manca.anno; manca = null; avvisa('feste'); if (Date.now() - new Date(n, 0, 1).getTime() < 18e4 && leggiLS('gev.brindisi', 0) !== n) { scriviLS('gev.brindisi', n); festeggia(n, 40); } }
   orologio = setTimeout(guarda, manca ? 1000 - (Date.now() % 1000) + 5 : Math.min(20000, Math.max(1000, resta - ORA > 0 ? resta - ORA : 20000)));
 }
 export function avviaFeste() { guarda(); document.addEventListener('visibilitychange', () => { if (!document.hidden) guarda(); }); }
 // Vederle in anticipo: tutto il giro delle mezzanotti in mezzo minuto, o il drago per un po'
+export const elencoFeste = () => FESTE.filter((f) => f.id !== 'cinese').map((f) => [f.id, f.n]);
 export function provaFesta(tipo) {
+  const altra = FESTE.find((f) => f.id === tipo); if (altra) { prepara(); razzi = []; grande = null; tela.classList.remove('davanti'); prova = { tipo, festa: altra, t0: performance.now(), dura: 14000, a: 0, b: 0 }; const q = altra.posti[0] || ['Roma', 12.5, 41.9]; vaiPunto(q[1], q[2], 2.6); calcola(); vai(); return; }
   prepara(); razzi = []; prossimo = 0; grande = null; tela.classList.remove('davanti'); const a = new Date().getFullYear() + (new Date().getMonth() > 5 ? 1 : 0), z = Date.UTC(a, 0, 1); prova = tipo === 'drago' ? { tipo, t0: performance.now(), dura: 20000, a: 0, b: 0 } : { tipo, anno: a, t0: performance.now(), dura: 34000, a: z - 14 * ORA, b: z + 11.6 * ORA };
   if (tipo === 'drago') vaiPunto(104, 33, 2.6); else tuttoIlMondo(); calcola(); vai();
 }
-function fineProva() { const p = prova; prova = null; stato = { fuochi: [], drago: null }; razzi = []; if (p.tipo === 'capodanno') festeggia(p.anno, 10); guarda(); avvisa('feste'); }
+function fineProva() { const p = prova; prova = null; stato = { fuochi: [], drago: null, altre: [] }; razzi = []; if (p.tipo === 'capodanno') festeggia(p.anno, 10); guarda(); avvisa('feste'); }

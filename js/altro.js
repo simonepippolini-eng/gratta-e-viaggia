@@ -1,5 +1,5 @@
 // Altro: account, poster, video, preferenze, dati.
-import { festeAccese, accendiFeste, provaFesta } from './feste.js';
+import { festeAccese, accendiFeste, provaFesta, elencoFeste } from './feste.js';
 import { dico, tx, LOC, LINGUA, cambiaLingua } from './lingua.js';
 import { scarica, oggi, plurale, dataLunga, leggiLS, scriviLS } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiTutti, avviso, conferma } from './fogli.js';
@@ -10,6 +10,7 @@ import { configurato, collegato, stato, entra, esci, sincronizzaConTocco, sincro
 import { preferenze, mettiPreferenza, vibra } from './grattata.js';
 import { svuotaFoto, mandaFoto } from './foto.js';
 import { svuotaPercorsi, quantiPercorsi, percorsiNelDrive } from './percorsi.js';
+import { svuotaSalute } from './salute.js';
 import { svuotaArchivio } from './archivio.js';
 import { mandaMappa } from './viaggi.js';
 import { cercaAggiornamenti, apriNovita, versionePronta, versioneMia } from './aggiornamenti.js';
@@ -68,7 +69,7 @@ function apriPreferenze() {
     const lin = h('select', { onchange: (e) => cambiaLingua(e.target.value) }, h('option', { value: 'it' }, 'Italiano'), h('option', { value: 'en' }, 'English')); lin.value = LINGUA;
     const sf = h('select', { onchange: (e) => { scriviLS('gev.sfondo2', applicaSfondo(e.target.value)); } }, Object.entries(SFONDI).map(([k, [n]]) => h('option', { value: k }, n))); sf.value = sfondoScelto();
     metti(c, [h('label.campo', h('span', 'Il tuo nome, per poster e viaggi condivisi'), h('input', { type: 'text', maxlength: 30, value: dati.nome, onchange: (e) => { if (e.target.value.trim() !== dati.nome) cambia({ t: 'nome', nome: e.target.value.trim() }); } })), h('label.campo', h('span', 'Dove vivi: non si ossida mai'), casa), h('label.campo', h('span', 'Sfondo'), sf), h('label.campo', h('span', 'Lingua'), lin),
-        h('div', { style: 'margin-top:10px' }, interruttore('Feste sulla mappa', festeAccese(), accendiFeste), h('p.piccolo-testo', 'I fuochi di Capodanno dove scatta la mezzanotte e il drago del Capodanno cinese.'), h('div.righe-bottoni', { style: 'margin-bottom:12px' }, bottone('.secondario', 'scintille', 'Prova i fuochi', () => { chiudiTutti(); provaFesta('capodanno'); }), bottone('.secondario', 'scintille', 'Prova il drago', () => { chiudiTutti(); provaFesta('drago'); })), interruttore('Suono mentre gratti', preferenze.suono, (v) => mettiPreferenza('suono', v)), navigator.vibrate ? interruttore('Vibrazione', preferenze.vibra, (v) => { mettiPreferenza('vibra', v); vibra(30); }) : null, interruttore('Proponi i posti nuovi quando apro l\'app', leggiLS('gev.posizione', false), (v) => { scriviLS('gev.posizione', v); if (v) import('./cronologia.js').then((m) => m.controllaPosizione(true)).catch(() => {}); }))]);
+        h('div', { style: 'margin-top:10px' }, interruttore('Feste sulla mappa', festeAccese(), accendiFeste), h('p.piccolo-testo', 'Capodanno, il drago cinese, Holi, Halloween, Diwali e le altre: ognuna si accende dove si festeggia, qui e sul widget.'), h('div.righe-bottoni', { style: 'margin-bottom:12px' }, bottone('.secondario', 'scintille', 'Prova i fuochi', () => { chiudiTutti(); provaFesta('capodanno'); }), bottone('.secondario', 'scintille', 'Prova il drago', () => { chiudiTutti(); provaFesta('drago'); })), h('label.campo', h('span', 'Prova le altre'), h('select', { onchange: (e) => { const v = e.target.value; if (v) { chiudiTutti(); provaFesta(v); } } }, h('option', { value: '' }, 'Scegli una festa'), elencoFeste().map(([k, n]) => h('option', { value: k }, n)))), interruttore('Suono mentre gratti', preferenze.suono, (v) => mettiPreferenza('suono', v)), navigator.vibrate ? interruttore('Vibrazione', preferenze.vibra, (v) => { mettiPreferenza('vibra', v); vibra(30); }) : null, interruttore('Proponi i posti nuovi quando apro l\'app', leggiLS('gev.posizione', false), (v) => { scriviLS('gev.posizione', v); if (v) import('./cronologia.js').then((m) => m.controllaPosizione(true)).catch(() => {}); }))]);
   } });
 }
 export function apriAltro() {
@@ -83,7 +84,7 @@ export function apriAltro() {
     } });
     const scelta = sceltaPosizione();
     metti(c, [sezioneOcchio(), sezioneAccount(f),
-      h('section.sezione.impostazioni', h('h3', h('span', icona('ingranaggio', 20), 'Impostazioni')), h('div.lista', riga('casa', 'La tua città', casaDetta(), () => scegliCasa(() => {})), riga('qui', app() ? 'Posizione, spostamenti e passi' : 'La posizione', app() ? 'Viaggi segnati da soli, messaggi e contapassi' : 'Per proporti i posti nuovi', () => apriPosizione())), scelta ? h('div.riga-livelli', h('b', 'Quanto ti seguo'), scelta) : null,
+      h('section.sezione.impostazioni', h('h3', h('span', icona('ingranaggio', 20), 'Impostazioni')), h('div.lista', riga('casa', 'La tua città', casaDetta(), () => scegliCasa(() => {})), riga('qui', app() ? 'Posizione, spostamenti e passi' : 'La posizione', app() ? 'Viaggi segnati da soli, messaggi e contapassi' : 'Per proporti i posti nuovi', () => apriPosizione()), riga('collega', 'Orologio e app della salute', 'Garmin, Samsung, Strava e le altre: si collegano una volta', () => carica('./fonti.js', (m) => m.apriFonti()))), scelta ? h('div.riga-livelli', h('b', 'Quanto ti seguo'), scelta) : null,
         h('div.lista', riga('strati', 'Aspetto, lingua e suoni', tx`Sfondo ${dico(SFONDI[sfondoScelto()] ? SFONDI[sfondoScelto()][0] : 'Nero').toLowerCase()}, ${LINGUA === 'en' ? 'English' : 'italiano'}`, () => apriPreferenze()))),
       sezioneVersione(riga),
       suAndroid() ? h('section.sezione', h('h3', 'Sul telefono'), h('div.lista', riga('mondo', 'Metti il mappamondo sulla Home', 'Un widget che gira da solo, con i tuoi paesi', apriApp))) : null,
@@ -93,7 +94,7 @@ export function apriAltro() {
         collegato() ? bottone('.testuale.pericolo', null, 'Esci da questo dispositivo', async () => {
           if (coda.length) await sincronizza();
           if (!await conferma({ titolo: 'Uscire?', testo: coda.length ? tx`${plurale(coda.length, 'modifica non è ancora salvata', 'modifiche non sono ancora salvate')} su Drive e ${coda.length === 1 ? 'andrà persa' : 'andranno perse'}.` : 'I viaggi restano nel tuo Drive e spariscono da questo dispositivo.', si: 'Esci', pericolo: true })) return;
-          esci(); await svuotaFoto(); await svuotaPercorsi(); await svuotaArchivio(); azzera(); chiudiTutti(); mettiCfg({ modo: 'locale' });
+          esci(); await svuotaFoto(); await svuotaPercorsi(); await svuotaSalute(); await svuotaArchivio(); azzera(); chiudiTutti(); mettiCfg({ modo: 'locale' });
         }) : null),
       h('p.piccolo-testo', { style: 'margin-top:26px' }, h('a', { href: 'privacy.html' }, 'Privacy: dove finiscono i tuoi dati')),
       h('p.piccolo-testo', { style: 'margin-top:10px' }, 'Confini, fiumi e strade: Natural Earth. Ricerca dei posti: OpenStreetMap, GeoNames e, per i comuni italiani, Istat. Stazioni: Trainline (ODbL). Meteo e quote delle città: Open-Meteo e Copernicus (CC BY 4.0). Mappe dei percorsi: OpenStreetMap. Dislivello delle uscite: Terrain Tiles di Mapzen (SRTM, EU-DEM e altri). Bandiere: Twemoji. Foto della Terra e rilievi: NASA. Carattere della carta antica: IM Fell English, di Igino Marini.')]);

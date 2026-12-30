@@ -81,7 +81,12 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `js/zona.js` | Casa, lavoro e posti di tutti i giorni: l'ellisse in cui i chilometri contano ma non sono viaggi |
 | `js/giorno.js` | La giornata vista da dentro: mappa, numeri, pezzi in fila; dettagli e correzioni di ogni pezzo |
 | `js/ritmo.js`, `dati/stazioni.json` | Falsi contatti, a piedi o su un mezzo, cambi in stazione, velocità e fermate |
-| `js/orologio.js` | Le attività dell'orologio dai file .fit, .gpx, .tcx e .zip |
+| `js/orologio.js` | Le attività dell'orologio: come si leggono i file .fit, .gpx, .tcx e .zip |
+| `js/collega.js` | Le fonti che scaricano da sole: Garmin (chiave personale) e Connessione Salute; cosa manca, storico all'indietro, doppioni |
+| `js/salute.js` | I dati del corpo giorno per giorno: dove stanno, che numero vale, quando due fonti non sono d'accordo |
+| `js/fonti.js` | La schermata «Orologio e app»: un marchio, un pulsante |
+| `js/corpo.js` | La schermata «Salute» e ogni numero aperto su settimana, mese, anno |
+| `js/feste-elenco.js`, `feste/` | Il calendario delle feste e le loro animazioni, gli stessi del widget. Li scrive `feste.py`, nei sorgenti dell'app |
 | `js/componi.js` | Un viaggio già fatto: paesi, regioni e città in una volta sola |
 | `js/altimetria.js` | Dentro un viaggio: passi, dislivello, mappa del percorso e altimetria che scorre di lato |
 | `js/viaggi.js`, `schede.js`, `grattata.js`, `ricordi.js`, `riepilogo.js`, `cronologia.js` | Le schermate |

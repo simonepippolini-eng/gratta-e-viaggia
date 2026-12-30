@@ -1,0 +1,22 @@
+// Il calendario delle feste, lo stesso del widget. Lo scrive feste.py: non si tocca a mano.
+// quando: fissa [mese, giorno, quanti giorni], pasqua [scarto, giorni], elenco [{ anno: mese-giorno }, giorni], shawwal [giorni], mezzanotte [mese, giorno]
+export const FESTE = [
+  {"id":"cinese","n":"Capodanno cinese","tipo":"lanterne","q":{"t":"elenco","v":[{"2027":"02-06","2028":"01-26","2029":"02-13","2030":"02-03","2031":"01-23","2032":"02-11","2033":"01-31","2034":"02-19","2035":"02-08","2036":"01-28"},3]},"posti":[["Pechino",116.4,39.9,"Asia/Shanghai"],["Shanghai",121.5,31.2,"Asia/Shanghai"],["Hong Kong",114.2,22.3,"Asia/Hong_Kong"]],"d":"In Cina si accendono le lanterne"},
+  {"id":"valentino","n":"San Valentino","tipo":"cuori","q":{"t":"fissa","v":[2,14,1]},"posti":[["Verona",10.99,45.44,"Europe/Rome"],["Parigi",2.35,48.9,"Europe/Paris"],["New York",-74,40.7,"America/New_York"]],"d":"A Verona, la città di Giulietta, è festa"},
+  {"id":"rio","n":"Carnevale di Rio","tipo":"coriandoli","q":{"t":"pasqua","v":[-51,5]},"posti":[["Rio de Janeiro",-43.2,-22.9,"America/Sao_Paulo"]],"d":"A Rio sfilano le scuole di samba"},
+  {"id":"venezia","n":"Carnevale di Venezia","tipo":"coriandoli","q":{"t":"pasqua","v":[-57,11]},"posti":[["Venezia",12.33,45.44,"Europe/Rome"]],"d":"A Venezia girano le maschere"},
+  {"id":"patrizio","n":"San Patrizio","tipo":"trifogli","q":{"t":"fissa","v":[3,17,1]},"posti":[["Dublino",-6.26,53.35,"Europe/Dublin"],["Chicago",-87.6,41.9,"America/Chicago"]],"d":"L’Irlanda si tinge di verde"},
+  {"id":"ramadan","n":"Fine del Ramadan","tipo":"mezzaluna","q":{"t":"shawwal","v":[2]},"posti":[["Istanbul",29,41,"Europe/Istanbul"],["Il Cairo",31.2,30,"Africa/Cairo"],["Giacarta",106.8,-6.2,"Asia/Jakarta"]],"d":"Da Istanbul a Giacarta si fa festa"},
+  {"id":"holi","n":"Holi","tipo":"polveri","q":{"t":"elenco","v":[{"2027":"03-22","2028":"03-11","2029":"03-01","2030":"03-20"},1]},"posti":[["Nuova Delhi",77.2,28.6,"Asia/Kolkata"],["Mumbai",72.9,19.1,"Asia/Kolkata"]],"d":"In India si lanciano polveri colorate"},
+  {"id":"hanami","n":"Hanami","tipo":"petali","q":{"t":"fissa","v":[3,25,12]},"posti":[["Tokyo",139.7,35.7,"Asia/Tokyo"],["Kyoto",135.8,35,"Asia/Tokyo"]],"d":"In Giappone fioriscono i ciliegi"},
+  {"id":"songkran","n":"Songkran","tipo":"schizzi","q":{"t":"fissa","v":[4,13,3]},"posti":[["Bangkok",100.5,13.8,"Asia/Bangkok"],["Chiang Mai",99,18.8,"Asia/Bangkok"]],"d":"La Thailandia festeggia l’anno nuovo a secchiate d’acqua"},
+  {"id":"repubblica","n":"Festa della Repubblica","tipo":"tricolore","q":{"t":"fissa","v":[6,2,1]},"posti":[["Roma",12.5,41.9,"Europe/Rome"]],"d":"A Roma passano le Frecce Tricolori"},
+  {"id":"quattro","n":"4 luglio","tipo":"fuochi","q":{"t":"fissa","v":[7,4,1]},"posti":[["Washington",-77,38.9,"America/New_York"],["New York",-74,40.7,"America/New_York"],["Los Angeles",-118.2,34,"America/Los_Angeles"]],"d":"Fuochi d’artificio in tutti gli Stati Uniti"},
+  {"id":"quattordici","n":"14 luglio","tipo":"fuochi","q":{"t":"fissa","v":[7,14,1]},"posti":[["Parigi",2.35,48.9,"Europe/Paris"]],"d":"A Parigi, fuochi sulla Torre Eiffel"},
+  {"id":"ferragosto","n":"Ferragosto","tipo":"fuochi","q":{"t":"fissa","v":[8,15,1]},"posti":[["Roma",12.5,41.9,"Europe/Rome"],["Napoli",14.3,40.8,"Europe/Rome"]],"d":"L’Italia è al mare"},
+  {"id":"halloween","n":"Halloween","tipo":"zucche","q":{"t":"fissa","v":[10,31,1]},"posti":[["New York",-74,40.7,"America/New_York"],["Dublino",-6.26,53.35,"Europe/Dublin"],["Los Angeles",-118.2,34,"America/Los_Angeles"]],"d":"È nata in Irlanda, con le rape al posto delle zucche"},
+  {"id":"muertos","n":"Día de Muertos","tipo":"fiori","q":{"t":"fissa","v":[11,1,2]},"posti":[["Città del Messico",-99.1,19.4,"America/Mexico_City"],["Oaxaca",-96.7,17.1,"America/Mexico_City"]],"d":"In Messico, altari e fiori arancioni"},
+  {"id":"diwali","n":"Diwali","tipo":"lumi","q":{"t":"elenco","v":[{"2027":"10-29","2028":"10-17","2029":"11-05","2030":"10-26"},1]},"posti":[["Nuova Delhi",77.2,28.6,"Asia/Kolkata"],["Mumbai",72.9,19.1,"Asia/Kolkata"],["Katmandu",85.3,27.7,"Asia/Kathmandu"]],"d":"La festa delle luci: in India si accende un lume per ogni soglia"},
+  {"id":"slitta","n":"Vigilia di Natale","tipo":"slitta","q":{"t":"mezzanotte","v":[12,25]},"posti":[],"d":"La slitta passa dove scocca la mezzanotte"},
+  {"id":"natale","n":"Natale","tipo":"neve","q":{"t":"fissa","v":[12,25,2]},"posti":[["Rovaniemi",25.7,66.5,"Europe/Helsinki"],["Londra",-0.1,51.5,"Europe/London"],["New York",-74,40.7,"America/New_York"]],"d":"In Lapponia riposa la slitta"},
+];

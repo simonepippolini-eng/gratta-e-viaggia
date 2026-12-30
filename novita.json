@@ -1,5 +1,25 @@
 [
   {
+    "v": "2.17",
+    "data": "2026-12-30",
+    "it": [
+      "Orologio e app si collegano una volta e poi scaricano da sole, senza file: Garmin col tuo accesso, Samsung, Strava, Fitbit, Xiaomi, Oura e le altre con un solo permesso.",
+      "La stessa corsa raccontata da due app conta una volta sola: tengo quella che ne sa di più e prendo dall'altra quello che le manca.",
+      "Salute: battito a riposo, sonno con le fasi, HRV, Body Battery, stress, ossigeno e altro in una schermata. Ogni numero si apre su settimana, mese e anno, con la tua media e chi lo dice.",
+      "Widget nuovo: la mappa in tempo reale, con la strada fatta oggi. Lo trovi in Impostazioni.",
+      "Sul widget del mappamondo tocca l'ora per l'orologio, il tempo per il meteo, i passi per le Attività.",
+      "Le feste del mondo, sulla mappa e sul widget: Holi, Halloween, Diwali, Hanami, Carnevale di Rio e altre, dove e quando si festeggiano davvero."
+    ],
+    "en": [
+      "Your watch and apps connect once and then download by themselves, no files: Garmin with your own sign-in, Samsung, Strava, Fitbit, Xiaomi, Oura and the others with one permission.",
+      "The same run told by two apps counts once: I keep the one that knows more and fill its gaps from the other.",
+      "Health: resting heart rate, sleep stages, HRV, Body Battery, stress, oxygen and more on one screen. Every number opens on week, month and year, with your average and who says so.",
+      "New widget: the live map, with the way you came today. You'll find it in Settings.",
+      "On the globe widget tap the time for the clock, the weather for the forecast, the steps for Activity.",
+      "Celebrations of the world, on the map and the widget: Holi, Halloween, Diwali, Hanami, Rio Carnival and more, where and when they really happen."
+    ]
+  },
+  {
     "v": "2.16.1",
     "data": "2026-12-30",
     "it": [

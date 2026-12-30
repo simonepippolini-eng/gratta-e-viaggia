@@ -29,7 +29,10 @@ function insieme(u, v) {
   const g = piuRicco(soloGoogle(u), soloGoogle(v)), d = piuRicco(soloTelefono(u), soloTelefono(v)); if (!g || !d) return g || d; if (d.r && quantiPunti(d) > quantiPunti(g) * 1.6 && coperto(d) >= coperto(g) * 0.8) return d; const t = finoA(g); // col percorso preciso il telefono ne sa più di Google if (t >= 1420) return g;
   const s = d.s.filter((q) => mezzo(q) >= t); return s.length ? { ...(g.r ? { r: g.r } : {}), s: [...g.s, ...s], f: [...g.f, ...d.f.filter((q) => q[3] > t + 10).map((q) => [q[0], q[1], Math.max(q[2], t), q[3]])], t } : g;
 }
-const conOrologio = (x, u, v) => { const m = new Map(); [u, v].forEach((z) => ((z && z.w) || []).forEach((a) => { const e = m.get(a.id); if (!e || (a.i || 0) > (e.i || 0)) m.set(a.id, a); })); const { w, ...resto } = x; return m.size ? { ...resto, w: [...m.values()].sort((a, b) => a.o - b.o) } : resto; };
+// La stessa attività da due app (Garmin e Strava, per dire): resta quella che ne sa di più, e prende la strada o il battito dall'altra se le mancano
+const ricca = (a) => (a.p ? 4 : 0) + (a.x && a.x.b ? 2 : 0) + (a.da === 'garmin' ? 1.5 : 0) + (a.x && a.x.q ? 0.5 : 0);
+function senzaDoppie(l) { const o = []; l.slice().sort((a, b) => ricca(b) - ricca(a)).forEach((a) => { const z = o.find((b) => Math.min(a.o + a.min, b.o + b.min) - Math.max(a.o, b.o) > 0.6 * Math.max(3, Math.min(a.min, b.min))); if (!z || z.id === a.id) { o.push(a); return; } if (!z.p && a.p) z.p = a.p; if (z.x && !z.x.b && a.x && a.x.b) { z.x = { ...z.x, b: a.x.b }; z.b = z.b || a.b; z.bm = z.bm || a.bm; } if (!z.cal && a.cal) z.cal = a.cal; }); return o; }
+const conOrologio = (x, u, v) => { const m = new Map(); [u, v].forEach((z) => ((z && z.w) || []).forEach((a) => { const e = m.get(a.id); if (!e || (a.i || 0) > (e.i || 0)) m.set(a.id, a); })); const { w, ...resto } = x; return m.size ? { ...resto, w: senzaDoppie([...m.values()].map((a) => ({ ...a }))).sort((a, b) => a.o - b.o) } : resto; };
 function unisci(q, g) { let n = 0; for (const [k, v] of Object.entries(g)) { const u = q.g[k], x = conOrologio(u ? insieme(u, v) : v, u, v); if (!u || JSON.stringify(x) !== JSON.stringify(u)) { q.g[k] = x; n++; } } return n; }
 export async function mettiPercorsi(giorni, diario = false) {
   const per = new Map(); for (const [g, v] of Object.entries(giorni)) { const a = g.slice(0, 4); if (!per.has(a)) per.set(a, {}); per.get(a)[g] = { ...v, ...(diario ? { d: 1 } : {}), ...(v.u ? {} : { r: LETTORE }) }; }
@@ -53,7 +56,7 @@ function fondi(l, w) {
     const A = a.o, B = a.o + a.min; o = o.flatMap((q) => {
       const x = q.o, y = q.o + q.min, dentro = Math.min(y, B) - Math.max(x, A); if (dentro <= 0) return [q]; if (dentro >= q.min * 0.7 || q.min < 6) return []; const pz = []; if (A - x > 2) pz.push(parte(q, 0, (A - x) / q.min)); if (y - B > 2) pz.push(parte(q, (B - x) / q.min, 1)); return pz.filter((z) => z.punti.length > 1 && z.km > 0.1);
     });
-    o.push({ m: a.t === 'bici' ? 'bici' : 'piedi', o: a.o, min: a.min, km: a.km, punti: decodifica(a.p), x: a.x, w: a });
+    o.push({ m: { bici: 'bici', altro: 'altro' }[a.t] || 'piedi', o: a.o, min: a.min, km: a.km, punti: decodifica(a.p), x: a.x, w: a });
   } return o.sort((a, b) => a.o - b.o);
 }
 // Una fetta di tratta, da una frazione all'altra del tempo: la strada segue la velocità, se si sa
