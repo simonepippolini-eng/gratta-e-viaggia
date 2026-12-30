@@ -16,7 +16,7 @@ export function aeroporti() { if (!lista) lista = fetch('dati/aeroporti.json').t
 export function vicinoA(l, p, km) { let m = km, o = null; for (const a of l) { if (Math.abs(a[3] - p[1]) > km / 111) continue; const d = distanzaKm([a[2], a[3]], p); if (d < m) { m = d; o = a; } } return o; }
 function mezzo(t) {
   t = String(t || '').toUpperCase().replace(/[\s-]+/g, '_');
-  if (/FLY|FLIGHT|PLANE/.test(t)) return 'aereo'; if (/TRAIN|SUBWAY|TRAM|RAIL|FUNICULAR|GONDOLA|CABLE|METRO/.test(t)) return 'treno'; if (/FERRY|BOAT|SAIL|KAYAK|ROWING/.test(t)) return 'nave';
+  if (/FLY|FLIGHT|PLANE/.test(t)) return 'aereo'; if (/SUBWAY|METRO|UNDERGROUND/.test(t)) return 'metro'; if (/TRAM|STREETCAR/.test(t)) return 'tram'; if (/TRAIN|RAIL|FUNICULAR|GONDOLA|CABLE/.test(t)) return 'treno'; if (/FERRY|BOAT|SAIL|KAYAK|ROWING/.test(t)) return 'nave';
   if (/MOTORCYCL|SCOOTER/.test(t)) return 'auto'; if (/_BUS|^BUS/.test(t)) return 'bus'; if (/CYCL/.test(t)) return 'bici'; if (/VEHICLE|DRIV|TAXI|_CAR$|^CAR$/.test(t)) return 'auto'; if (/WALK|RUN|HIK|FOOT/.test(t)) return 'piedi'; return 'altro';
 }
 // minuti di differenza dall'ora di Greenwich: dal testo della data, se c'è
@@ -116,7 +116,7 @@ export async function usciteDi({ visite, tratte }) {
 }
 // Il percorso di ogni giorno, da rivedere sulla mappa: { giorno: { s: [[mezzo, minuto di partenza, minuti, km, tracciato]], f: [[lat, lon, dal minuto, al minuto]] } }
 export function percorsiDi({ visite, tratte }) {
-  const o = {}; tratte.forEach((q) => { const { g, o: m } = locale(q.a, q.off), pt = q.m === 'aereo' ? [q.da, q.al] : pulisciVia([q.da, ...q.via, q.al]), km = q.km || lunghezza(pt); if (km < 0.05 || (q.m === 'altro' && km < 0.3)) return; (o[g] = o[g] || { s: [], f: [] }).s.push([q.m, m, Math.round((q.b - q.a) / 6e4), Math.round(km * 10) / 10, codifica(snellisci(pt, q.m === 'piedi' || q.m === 'bici' ? 0.00008 : 0.0004)), ...(q.x ? [q.x] : [])]); });
+  const o = {}; tratte.forEach((q) => { const { g, o: m } = locale(q.a, q.off), pt = q.m === 'aereo' && !q.vera ? [q.da, q.al] : pulisciVia([q.da, ...q.via, q.al]), km = q.km || lunghezza(pt); if (km < 0.05 || (q.m === 'altro' && km < 0.3)) return; (o[g] = o[g] || { s: [], f: [] }).s.push([q.m, m, Math.round((q.b - q.a) / 6e4), Math.round(km * 10) / 10, codifica(snellisci(pt, q.m === 'piedi' || q.m === 'bici' ? 0.00008 : 0.0004)), ...(q.x ? [q.x] : [])]); });
   visite.forEach((v) => { if (v.b - v.a < 6e5) return; const A = v.a + v.off * 6e4, B = v.b + v.off * 6e4; for (let d = Math.floor(A / G), n = 0; d * G < B && n < 400; d++, n++) { const q = o[new Date(d * G).toISOString().slice(0, 10)]; if (!q) continue; const a = Math.max(0, Math.round((A - d * G) / 6e4)), b = Math.min(1440, Math.round((B - d * G) / 6e4)), u = q.f[q.f.length - 1]; if (b - a < 10 || (u && a < u[3] - 5 && b <= u[3])) continue; q.f.push([Math.round(v.p[1] * 1e4) / 1e4, Math.round(v.p[0] * 1e4) / 1e4, a, b]); } });
   return o;
 }

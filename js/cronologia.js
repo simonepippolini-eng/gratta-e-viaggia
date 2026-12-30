@@ -82,7 +82,7 @@ async function daFile(file, detto) {
   detto(esito.intero ? '' : dico('Il file si interrompe a metà: forse l\'esportazione non era finita. Ho letto quello che c\'è.')); proponiTutto(st);
 }
 // Quando la lettura migliora si alza questo numero: l'app rilegge da sola la copia del file, una volta, e dice solo cosa ha trovato di nuovo
-const LETTURA = 'lettura-31'; let trovate = null, rilegge = false;
+const LETTURA = 'lettura-32'; let trovate = null, rilegge = false;
 export const novitaDalFile = () => trovate;
 export async function rileggi(detto = () => {}, chiesto = false) {
   if (rilegge || !dati.archivio) return false; rilegge = true;

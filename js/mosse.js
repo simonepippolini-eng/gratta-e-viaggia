@@ -1,8 +1,9 @@
 // Come ci si è mossi in un viaggio: tratte con mezzo, giorno, chilometri, minuti e tracciato compresso.
 import { distanzaKm } from './geo.js';
 
-export const MEZZI = { aereo: 'In aereo', treno: 'In treno', auto: 'In auto', bus: 'In bus', nave: 'In nave', bici: 'In bici', piedi: 'A piedi', altro: 'Altri mezzi' };
+export const MEZZI = { aereo: 'In aereo', treno: 'In treno', metro: 'In metro', tram: 'In tram', auto: 'In auto', bus: 'In bus', nave: 'In nave', bici: 'In bici', piedi: 'A piedi', altro: 'Altri mezzi' };
 export const MAX_TRATTE = 160;
+export const suRotaia = (m) => m === 'treno' || m === 'metro' || m === 'tram';
 // Tracciato in lettere (formato polyline, precisione di 11 metri): un viaggio intero pesa pochi KB
 export function codifica(pt) {
   let s = '', x = 0, y = 0; const num = (n) => { let v = n < 0 ? ~(n << 1) : n << 1; while (v >= 0x20) { s += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; } s += String.fromCharCode(v + 63); };

@@ -79,7 +79,7 @@ function ciclista() {
   for (const s of [-1, 1]) p.push(new Pezzo([-0.16, s * 0.12, 0.96], (t, g) => ({ asse: 1, angolo: -0.45 + Math.sin(g * 2.4 + (s > 0 ? Math.PI : 0)) * 0.42 })).box([0, 0, -0.3], [0.15, 0.13, 0.62], '#39424f').box([0.05, 0, -0.62], [0.26, 0.13, 0.08], BIANCO)); return p;
 }
 // Quanto è grande ognuno sullo schermo: pixel per unità del modello
-export const TAGLIA = { aereo: 150, treno: 70, auto: 84, bus: 82, nave: 104, bici: 92, piedi: 94 };
+export const TAGLIA = { aereo: 150, treno: 70, metro: 62, tram: 62, auto: 84, bus: 82, nave: 104, bici: 92, piedi: 94 };
 
 const VERT = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 c; uniform mat3 uR, uM; uniform vec3 uQ, uD; uniform float uL; out vec3 vP, vC;

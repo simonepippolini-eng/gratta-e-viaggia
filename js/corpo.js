@@ -1,7 +1,7 @@
 // Salute: la giornata in una schermata fitta, e ogni numero che si apre su settimana, mese e anno, con la propria media e chi l'ha detto.
 // Solo misure e confronti con se stessi: niente diagnosi.
 import { dico, tx, LOC } from './lingua.js';
-import { oggi, ascolta, limita } from './base.js';
+import { oggi, limita } from './base.js';
 import { h, metti, apriFoglio } from './fogli.js';
 import { icona } from './icone.js';
 import { VITALI, valore, discordi, solita, giornoSalute, caricaSalute, prendiSalute } from './salute.js';
@@ -19,9 +19,9 @@ function notte(g) {
   const d = giornoSalute(g), s = d && ((d.G && d.G.so) || (d.S && d.S.so)); if (!s) return null; const tot = s[2] + s[3] + s[4] + s[5], pu = valore('pu', g);
   return h('button.notte', { type: 'button', onclick: () => apriNumero('so', g) }, h('div.testa-notte', icona('luna', 20), h('b', ore(s[1])), h('span', `${ora(s[0])} – ${ora(s[6])}`), pu ? h('em', tx`punteggio ${pu}`) : null), tot > s[5] ? h('div.fasi', FASI.map(([i, , col]) => (s[i] ? h('i', { style: `flex:${s[i]};background:${col}` }) : null))) : null, tot > s[5] ? h('div.legenda', FASI.map(([i, n, col]) => (s[i] ? h('span', h('i', { style: `background:${col}` }), n, ' ', h('b', ore(s[i]))) : null))) : null);
 }
-export function apriCorpo({ giorno = '' } = {}) {
-  let g = giorno || oggi(), lascia = null; const f0 = apriFoglio({ nome: 'corpo', titolo: 'Salute', vivo: false, alChiudere: () => { if (lascia) lascia(); }, corpo: (c, f) => {
-    if (!lascia) lascia = ascolta('salute', () => { if (!f.chiuso) f.ridisegna(); }); const vai = (d) => { g = d > oggi() ? oggi() : d; f.ridisegna(); }, campo = h('input', { type: 'date', max: oggi(), value: g, tabindex: -1, 'aria-hidden': 'true', onchange: (e) => { if (e.target.value) vai(e.target.value); } });
+// La giornata di salute, dentro la linguetta di Attività. s: { g giorno }
+export function dentroSalute(c, f, s) {
+    const g = s.g, vai = (d) => { s.g = d > oggi() ? oggi() : d; f.ridisegna(); }, campo = h('input', { type: 'date', max: oggi(), value: g, tabindex: -1, 'aria-hidden': 'true', onchange: (e) => { if (e.target.value) vai(e.target.value); } });
     const naviga = h('div.naviga', h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Prima', onclick: () => vai(piu(g, -1)) }, icona('indietro', 20)), h('button.quando', { type: 'button', onclick: () => { try { campo.showPicker(); } catch (e) { campo.click(); } } }, h('span', g === oggi() ? dico('Oggi') : g === piu(oggi(), -1) ? dico('Ieri') : nome(g, { weekday: 'short', day: 'numeric', month: 'long' })), icona('calendario', 18), campo), h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Dopo', disabled: g >= oggi(), onclick: () => vai(piu(g, 1)) }, icona('avanti', 20)));
     const ks = ORDINE.filter((k) => k !== 'so' && (valore(k, g) != null || Array.from({ length: 14 }, (_, i) => valore(k, piu(g, -i))).some((v) => v != null))), n = notte(g);
     if (!ks.length && !n) { metti(c, [naviga, h('p.testo', { style: 'margin-top:18px' }, 'Per questo giorno non ho misure.'), h('div.righe-bottoni', h('button.primario', { type: 'button', onclick: () => import('./fonti.js').then((m) => m.apriFonti()) }, 'Collega orologio e app'))]); return; }
@@ -29,8 +29,8 @@ export function apriCorpo({ giorno = '' } = {}) {
     metti(c, [naviga, n || h('p.piccolo-testo', { style: 'margin-top:14px' }, 'Nessuna notte registrata.'),
       h('div.numeri', ks.map((k) => { const V = VITALI[k], v = valore(k, g), dis = discordi(k, g); return h('button', { type: 'button', onclick: () => apriNumero(k, g) }, h('span.che', icona(V.ico, 17), V.n), h('b', scritto(k, v), v != null && V.u ? h('small', ` ${V.u}`) : null), h('em', k === 'bb' && d.G && d.G.bb ? tx`da ${d.G.bb[0]} a ${d.G.bb[1]}` : k === 'hv' && hb && v ? (v < hb[0] ? tx`sotto la tua fascia, ${hb[0]}–${hb[1]}` : v > hb[1] ? tx`sopra la tua fascia, ${hb[0]}–${hb[1]}` : tx`nella tua fascia, ${hb[0]}–${hb[1]}`) : v == null ? dico('oggi non c’è') : rispetto(k, g)), scia(k, g), dis ? h('span.discordi', icona('avviso', 14), tx`le fonti dicono ${scritto(k, dis[0])} e ${scritto(k, dis[1])}`) : null); })),
       h('p.piccolo-testo', { style: 'margin-top:20px' }, '«Il solito» è la tua media degli ultimi 28 giorni. Sono le misure del tuo orologio, non un parere medico.')]);
-  } }); caricaSalute().then(() => { if (!f0.chiuso) f0.ridisegna(); }).catch(() => {}); prendiSalute(); return f0;
 }
+export const preparaSalute = () => { prendiSalute(); return caricaSalute(); };
 // ---------- Un numero solo ----------
 const PER = { settimana: ['Settimana', 7], mese: ['Mese', 30], tre: ['3 mesi', 91], anno: ['Anno', 365] };
 export function apriNumero(k, g0) {

@@ -2,7 +2,7 @@
 import { festeAccese, accendiFeste, provaFesta, elencoFeste } from './feste.js';
 import { dico, tx, LOC, LINGUA, cambiaLingua } from './lingua.js';
 import { scarica, oggi, plurale, dataLunga, leggiLS, scriviLS } from './base.js';
-import { h, metti, bottone, apriFoglio, chiudiTutti, avviso, conferma } from './fogli.js';
+import { h, metti, bottone, apriFoglio, chiudiTutti, avviso, conferma, riga } from './fogli.js';
 import { icona } from './icone.js';
 import { dati, cfg, coda, cambia, cambiaAnnullabile, normalizza, azzera, mettiCfg, haDati } from './dati.js';
 import { info, chiaviPaesi } from './geo.js';
@@ -12,7 +12,6 @@ import { svuotaFoto, mandaFoto } from './foto.js';
 import { svuotaPercorsi, quantiPercorsi, percorsiNelDrive } from './percorsi.js';
 import { svuotaSalute } from './salute.js';
 import { svuotaArchivio } from './archivio.js';
-import { mandaMappa } from './viaggi.js';
 import { cercaAggiornamenti, apriNovita, versionePronta, versioneMia } from './aggiornamenti.js';
 import { apriPosizione, scegliCasa, casaDetta, occhi, rimedia } from './posizione.js';
 import { mezziDaVedere, apriRevisione } from './tratte.js';
@@ -63,7 +62,7 @@ function sezioneVersione(riga) {
 }
 const interruttore = (t, v, fai) => h('label.interruttore', h('span', t), h('input', { type: 'checkbox', checked: v, onchange: (e) => fai(e.target.checked) }));
 // Nome, paese, sfondo, lingua, suoni
-function apriPreferenze() {
+export function apriPreferenze() {
   apriFoglio({ nome: 'preferenze', titolo: 'Aspetto, lingua e suoni', corpo: (c) => {
     const casa = h('select', { onchange: (e) => cambia({ t: 'casa', k: e.target.value }) }, h('option', { value: '' }, 'Non lo dico'), chiaviPaesi.map((k) => h('option', { value: k }, info(k).n))); casa.value = dati.casa;
     const lin = h('select', { onchange: (e) => cambiaLingua(e.target.value) }, h('option', { value: 'it' }, 'Italiano'), h('option', { value: 'en' }, 'English')); lin.value = LINGUA;
@@ -72,9 +71,39 @@ function apriPreferenze() {
         h('div', { style: 'margin-top:10px' }, interruttore('Feste sulla mappa', festeAccese(), accendiFeste), h('p.piccolo-testo', 'Capodanno, il drago cinese, Holi, Halloween, Diwali e le altre: ognuna si accende dove si festeggia, qui e sul widget.'), h('div.righe-bottoni', { style: 'margin-bottom:12px' }, bottone('.secondario', 'scintille', 'Prova i fuochi', () => { chiudiTutti(); provaFesta('capodanno'); }), bottone('.secondario', 'scintille', 'Prova il drago', () => { chiudiTutti(); provaFesta('drago'); })), h('label.campo', h('span', 'Prova le altre'), h('select', { onchange: (e) => { const v = e.target.value; if (v) { chiudiTutti(); provaFesta(v); } } }, h('option', { value: '' }, 'Scegli una festa'), elencoFeste().map(([k, n]) => h('option', { value: k }, n)))), interruttore('Suono mentre gratti', preferenze.suono, (v) => mettiPreferenza('suono', v)), navigator.vibrate ? interruttore('Vibrazione', preferenze.vibra, (v) => { mettiPreferenza('vibra', v); vibra(30); }) : null, interruttore('Proponi i posti nuovi quando apro l\'app', leggiLS('gev.posizione', false), (v) => { scriviLS('gev.posizione', v); if (v) import('./cronologia.js').then((m) => m.controllaPosizione(true)).catch(() => {}); }))]);
   } });
 }
+// La prima schermata ha poche voci, una per argomento. Tutto il resto sta dentro la sua.
 export function apriAltro() {
   apriFoglio({ nome: 'altro', titolo: 'Profilo e impostazioni', corpo: (c, f) => {
-    const riga = (ico, t, s, fai) => h('button.voce', { type: 'button', onclick: fai }, h('span.segno', icona(ico)), h('span.testi', h('b', t), s ? h('small', s) : null), icona('avanti', 18));
+    const scelta = sceltaPosizione(), v = versioneMia(), nuova = versionePronta(), widget = window.__gevApp && window.__gevApp.widget;
+    metti(c, [sezioneOcchio(), sezioneAccount(f), scelta ? h('div.riga-livelli', h('b', 'Quanto ti seguo'), scelta) : null,
+      h('section.sezione.impostazioni', h('div.lista',
+        riga('percorso', app() ? 'Posizione, spostamenti e passi' : 'La tua città e la posizione', [casaDetta(), dati.abituali.length ? tx`tutti i giorni ${dati.abituali.map((z) => z.n).join(', ')}` : ''].filter(Boolean).join(', '), () => apriPosizione()),
+        riga('collega', 'Orologio e app della salute', 'Garmin, Samsung, Strava e le altre', () => carica('./fonti.js', (m) => m.apriFonti())),
+        widget ? riga('mondo', 'Widget sulla Home', 'Il mappamondo e la mappa in tempo reale', apriWidget) : suAndroid() ? riga('mondo', 'Metti il mappamondo sulla Home', 'Un widget che gira da solo, con i tuoi paesi', apriApp) : null,
+        riga('strati', 'Aspetto, lingua, suoni e feste', tx`Sfondo ${dico(SFONDI[sfondoScelto()] ? SFONDI[sfondoScelto()][0] : 'Nero').toLowerCase()}, ${LINGUA === 'en' ? 'English' : 'italiano'}`, () => apriPreferenze()),
+        riga('copia', 'I tuoi dati', 'File di Google, copie, cancellare, uscire', apriDati1),
+        riga('aggiorna', nuova ? 'Aggiorna l\'app' : 'Versione e novità', nuova ? (nuova.v ? tx`È pronta la versione ${nuova.v}` : 'C\'è una versione nuova') : v ? tx`Hai la versione ${v.v} del ${dataLunga(v.data)}` : null, () => (nuova ? apriNovita() : apriVersione())),
+        riga('cerca', 'Dove trovo cosa', 'Tutto quello che l\'app sa fare, con una ricerca', () => carica('./funzioni.js', (m) => m.apriGuida())),
+        riga('stella', 'Informazioni e privacy', 'Dove finiscono i tuoi dati, e da dove vengono le mappe', apriInformazioni)))]);
+  } });
+}
+// I widget che l'app sa mettere: li chiede il telefono, qui si sceglie quale
+export function apriWidget() {
+  const w = window.__gevApp && window.__gevApp.widget; if (!w) { if (suAndroid()) apriApp(); else avviso('I widget ci sono nell\'app Android, aggiornata all\'ultima versione', { ms: 6000 }); return; }
+  apriFoglio({ nome: 'widget', titolo: 'Widget sulla Home', vivo: false, corpo: (c) => metti(c, [h('div.lista',
+    riga('mondo', 'Il mappamondo', 'Gira da solo, con ora, meteo, passi e i tuoi paesi', () => w('globo')),
+    riga('mappa', 'La mappa in tempo reale', 'In viaggio la strada del viaggio, gli altri giorni quella di oggi', () => w('mappa')),
+    riga('strati', 'Grafica e velocità del mappamondo', 'E lo giri con il dito', () => w('stile'))),
+    h('p.piccolo-testo', { style: 'margin-top:14px' }, 'Sul mappamondo ogni cosa si tocca: l\'ora apre l\'orologio, il tempo il meteo, i passi le tue attività.')]) });
+}
+function apriVersione() { apriFoglio({ nome: 'versione', titolo: 'Versione e novità', corpo: (c) => metti(c, [sezioneVersione(riga)]) }); }
+function apriInformazioni() {
+  apriFoglio({ nome: 'informazioni', titolo: 'Informazioni e privacy', vivo: false, corpo: (c) => metti(c, [h('p.testo', 'I tuoi viaggi stanno su questo dispositivo e, se entri con Google, in una cartella del tuo Drive. Nessun altro li vede: nemmeno chi fa l\'app.'), h('p.testo', { style: 'margin-top:12px' }, h('a', { href: 'privacy.html' }, 'Privacy: dove finiscono i tuoi dati')), h('h4', { style: 'margin-top:22px' }, 'Da dove vengono mappe e dati'),
+    h('p.piccolo-testo', 'Confini, fiumi e strade: Natural Earth. Ricerca dei posti: OpenStreetMap, GeoNames e, per i comuni italiani, Istat. Stazioni: Trainline (ODbL). Fermate della metro: OpenStreetMap (ODbL). Linee e orari: Transitous (transitous.org/sources). Numeri dei voli: adsbdb. Rotte dei voli: OpenSky Network. Meteo e quote delle città: Open-Meteo e Copernicus (CC BY 4.0). Mappe dei percorsi: OpenStreetMap. Dislivello delle uscite: Terrain Tiles di Mapzen (SRTM, EU-DEM e altri). Bandiere: Twemoji. Foto della Terra e rilievi: NASA. Carattere della carta antica: IM Fell English, di Igino Marini.')]) });
+}
+// Quello che entra, quello che esce, quello che si cancella
+export function apriDati1() {
+  apriFoglio({ nome: 'dati', titolo: 'I tuoi dati', corpo: (c, f) => {
     const imp = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
       const file = e.target.files[0]; e.target.value = ''; if (!file) return;
       let d; try { const j = JSON.parse(await file.text()); if (!j || typeof j !== 'object' || !j.paesi) throw new Error('no'); d = normalizza(j); } catch (er) { avviso('Questo file non è una copia dei tuoi viaggi'); return; }
@@ -82,21 +111,14 @@ export function apriAltro() {
       if (haDati() && !await conferma({ titolo: 'Ripristinare la copia?', testo: tx`La copia contiene ${cosa} e prende il posto di quello che c'è adesso.`, si: 'Ripristina', pericolo: true })) return;
       const an = cambiaAnnullabile({ t: 'tutto', dati: d }); avviso(tx`Ripristinati ${cosa}`, { azione: 'Annulla', fai: an });
     } });
-    const scelta = sceltaPosizione();
-    metti(c, [sezioneOcchio(), sezioneAccount(f),
-      h('section.sezione.impostazioni', h('h3', h('span', icona('ingranaggio', 20), 'Impostazioni')), h('div.lista', riga('casa', 'La tua città', casaDetta(), () => scegliCasa(() => {})), riga('qui', app() ? 'Posizione, spostamenti e passi' : 'La posizione', app() ? 'Viaggi segnati da soli, messaggi e contapassi' : 'Per proporti i posti nuovi', () => apriPosizione()), riga('collega', 'Orologio e app della salute', 'Garmin, Samsung, Strava e le altre: si collegano una volta', () => carica('./fonti.js', (m) => m.apriFonti()))), scelta ? h('div.riga-livelli', h('b', 'Quanto ti seguo'), scelta) : null,
-        h('div.lista', riga('strati', 'Aspetto, lingua e suoni', tx`Sfondo ${dico(SFONDI[sfondoScelto()] ? SFONDI[sfondoScelto()][0] : 'Nero').toLowerCase()}, ${LINGUA === 'en' ? 'English' : 'italiano'}`, () => apriPreferenze()))),
-      sezioneVersione(riga),
-      suAndroid() ? h('section.sezione', h('h3', 'Sul telefono'), h('div.lista', riga('mondo', 'Metti il mappamondo sulla Home', 'Un widget che gira da solo, con i tuoi paesi', apriApp))) : null,
-      h('section.sezione', h('h3', 'Da stampare e condividere'), h('div.lista', riga('quadro', 'Poster', 'Stampa, quadro o cornice Frameo', () => carica('./poster.js', (m) => m.apriPoster())), riga('video', 'Video della mappa', 'Il giro dei tuoi viaggi, per la cornice', () => carica('./video.js', (m) => m.apriVideoGiro())), riga('condividi', 'Manda la mia mappa', 'Per confrontarla con quella di un amico', mandaMappa), riga('mondo', 'Modalità cornice', 'La mappa gira da sola a tutto schermo', () => { location.hash = 'cornice'; location.reload(); }))),
-      h('section.sezione', h('h3', 'Aggiungi in blocco'), h('div.lista', riga('cronologia', 'Dagli Spostamenti di Google Maps', 'Paesi, viaggi, uscite e percorsi', () => carica('./cronologia.js', (m) => m.apriCronologia())), riga('matita', 'Correggi come ti sei mosso', 'Mezzi, tratte e tipo di ogni viaggio, quando vuoi', () => apriRevisione()))),
-      h('section.sezione', h('h3', 'I tuoi dati'), imp, h('div.lista', riga('scarica', 'Scarica una copia', 'Un file con paesi, viaggi e posti', () => scarica(new File([JSON.stringify(dati, null, 1)], `gratta-e-viaggia-${oggi()}.json`, { type: 'application/json' }))), riga('copia', 'Ripristina da una copia', '', () => imp.click()), riga('mappa', 'Cancella i percorsi', 'Le strade di ogni giorno, anche dal tuo Drive', async () => { const n = await quantiPercorsi(); if (!n && !(await percorsiNelDrive()).length) { avviso('Non ho nessun percorso salvato'); return; } if (await conferma({ titolo: 'Cancellare i percorsi?', testo: n ? tx`Spariscono le strade di ${plurale(n, 'giorno', 'giorni')} da questo dispositivo e dal tuo Drive. Viaggi, spostamenti e chilometri restano.` : 'Spariscono le strade salvate nel tuo Drive. Viaggi, spostamenti e chilometri restano.', si: 'Cancella', pericolo: true })) { await svuotaPercorsi(true); avviso('Percorsi cancellati'); } })),
+    metti(c, [imp, h('section.sezione', { style: 'margin-top:0' }, h('h3', 'Fai entrare'), h('div.lista', riga('cronologia', 'Gli Spostamenti di Google Maps', 'Paesi, viaggi, uscite e percorsi degli anni passati', () => carica('./cronologia.js', (m) => m.apriCronologia())), riga('scarica', 'Ripristina da una copia', 'Il file che avevi scaricato da qui', () => imp.click()))),
+      h('section.sezione', h('h3', 'Correggi'), h('div.lista', riga('matita', 'Come ti sei mosso', 'Mezzi, tratte e tipo di ogni viaggio, anno per anno', () => apriRevisione()))),
+      h('section.sezione', h('h3', 'Tieni al sicuro'), h('div.lista', riga('copia', 'Scarica una copia', 'Un file con paesi, viaggi e posti', () => scarica(new File([JSON.stringify(dati, null, 1)], `gratta-e-viaggia-${oggi()}.json`, { type: 'application/json' }))))),
+      h('section.sezione', h('h3', 'Cancella'), h('div.lista', riga('cestino', 'Cancella i percorsi', 'Le strade di ogni giorno, anche dal tuo Drive', async () => { const n = await quantiPercorsi(); if (!n && !(await percorsiNelDrive()).length) { avviso('Non ho nessun percorso salvato'); return; } if (await conferma({ titolo: 'Cancellare i percorsi?', testo: n ? tx`Spariscono le strade di ${plurale(n, 'giorno', 'giorni')} da questo dispositivo e dal tuo Drive. Viaggi, spostamenti e chilometri restano.` : 'Spariscono le strade salvate nel tuo Drive. Viaggi, spostamenti e chilometri restano.', si: 'Cancella', pericolo: true })) { await svuotaPercorsi(true); avviso('Percorsi cancellati'); } })),
         collegato() ? bottone('.testuale.pericolo', null, 'Esci da questo dispositivo', async () => {
           if (coda.length) await sincronizza();
           if (!await conferma({ titolo: 'Uscire?', testo: coda.length ? tx`${plurale(coda.length, 'modifica non è ancora salvata', 'modifiche non sono ancora salvate')} su Drive e ${coda.length === 1 ? 'andrà persa' : 'andranno perse'}.` : 'I viaggi restano nel tuo Drive e spariscono da questo dispositivo.', si: 'Esci', pericolo: true })) return;
           esci(); await svuotaFoto(); await svuotaPercorsi(); await svuotaSalute(); await svuotaArchivio(); azzera(); chiudiTutti(); mettiCfg({ modo: 'locale' });
-        }) : null),
-      h('p.piccolo-testo', { style: 'margin-top:26px' }, h('a', { href: 'privacy.html' }, 'Privacy: dove finiscono i tuoi dati')),
-      h('p.piccolo-testo', { style: 'margin-top:10px' }, 'Confini, fiumi e strade: Natural Earth. Ricerca dei posti: OpenStreetMap, GeoNames e, per i comuni italiani, Istat. Stazioni: Trainline (ODbL). Meteo e quote delle città: Open-Meteo e Copernicus (CC BY 4.0). Mappe dei percorsi: OpenStreetMap. Dislivello delle uscite: Terrain Tiles di Mapzen (SRTM, EU-DEM e altri). Bandiere: Twemoji. Foto della Terra e rilievi: NASA. Carattere della carta antica: IM Fell English, di Igino Marini.')]);
+        }) : null)]);
   } });
 }

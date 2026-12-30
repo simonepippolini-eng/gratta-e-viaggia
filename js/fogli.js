@@ -25,6 +25,11 @@ export function h(sel, attr, ...figli) {
 export function metti(e, figli) { figli.flat(3).forEach((f) => { if (f != null && f !== false && f !== '') e.append(f instanceof Node ? f : document.createTextNode(dico(String(f)))); }); return e; }
 export const bottone = (cls, ico, testo, onclick, attr = {}) => h('button' + cls, { type: 'button', onclick, ...attr }, ico ? icona(ico, 20) : null, testo ? h('span', testo) : null);
 
+// Le linguette in cima a ogni sezione: sempre lo stesso posto, sempre lo stesso gesto. voci: { chiave: nome o [nome, numero] }
+export const linguette = (voci, ora, fai, etichetta = 'Cosa guardare') => { const k = Object.keys(voci); return h('div.periodi.schede', { role: 'tablist', 'aria-label': etichetta, style: `grid-template-columns:repeat(${k.length},1fr)` }, k.map((c) => { const [t, n] = Array.isArray(voci[c]) ? voci[c] : [voci[c]]; return h('button', { type: 'button', role: 'tab', 'aria-selected': String(c === ora), onclick: () => { if (c !== ora) fai(c); } }, h('span', t), n ? h('i.quanti', String(n)) : null); })); };
+// Una riga che porta altrove
+export const riga = (ico, t, sotto, fai, fine = null) => h('button.voce', { type: 'button', onclick: fai }, h('span.segno', ico instanceof Node ? ico : icona(ico)), h('span.testi', h('b', t), sotto ? h('small', sotto) : null), fine, icona('avanti', 18));
+
 const pila = [];
 let altroIndietro = null; // cosa fa «indietro» quando non ci sono pannelli (es. uscire dalla mappa di un paese)
 // Una voce di cronologia per ogni cosa da chiudere, messa quando si apre: il browser salta quelle aggiunte senza un tocco, e premendo «indietro» due volte di fila si usciva.

@@ -1,5 +1,5 @@
 // Il viaggio in corso: il telefono si accorge che sei lontano da casa, l'app te lo dice e chiede se è un viaggio. Se dici di sì lo crea subito e lo tiene aggiornato finché non torni.
-import { dico, tx } from './lingua.js';
+import { dico, tx, LOC } from './lingua.js';
 import { leggiLS, scriviLS, avvisa, oggi, dataLunga, isoDi, periodo } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, chiudiTutti, avviso, foglioAperto, conferma } from './fogli.js';
 import { icona } from './icone.js';
@@ -12,11 +12,13 @@ import { caricaLuoghi, luogo } from './luoghi.js';
 import { sceltaTipo, tipoViaggio } from './tipi.js';
 import { interruttorePreciso } from './preciso.js';
 import { giornoNoto } from './colma.js';
+import { trovaConfini, ritaglia, apriConfini, ore } from './confini.js';
 import { abituale, aggiungiAbituale } from './zona.js';
 import { stimaSalite } from './altezza.js';
 import { apriViaggio, numeriViaggio, durataViaggio, tappe } from './viaggi.js';
 
-// La risposta: { dal, r: 'si' | 'no' | 'fine', id viaggio, nato: l'ha creato l'app, mezzo, tp: il tipo messo dall'app, visto: fino a quando il telefono aveva guardato }
+// La risposta: { dal, r: 'si' | 'no' | 'fine', id viaggio, nato: l'ha creato l'app, mezzo, tp: il tipo messo dall'app, visto: fino a quando il telefono aveva guardato,
+// salta: la sosta a casa che per la persona non chiude il viaggio, chiuso: l'ha chiuso lei mentre era ancora via }
 const K = 'gev.corso', G = 864e5, LONTANO = 60, giorniFra = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / G);
 const risposta = () => leggiLS(K, null), segna = (c) => scriviLS(K, c);
 let ora = null; // { q viaggio trovato, dal, qui, citta, ultimo, fresco, v viaggio della mappa }
@@ -39,14 +41,14 @@ const metti1 = (ops) => { if (ops) cambia({ t: 'insieme', ops }); };
 export async function guardaCorso(tutti, l) {
   const n = l.length, casa = dati.zona && [dati.zona.lon, dati.zona.lat]; if (!n || !casa) { ora = null; return tutti.filter((q) => q.finito); }
   let c = risposta(), ult = { t: 0 }; for (let i = 0; i + 3 < n; i += 4) if (l[i] >= ult.t) ult = { t: l[i], p: [l[i + 1] / 1e5, l[i + 2] / 1e5] };
-  const via = new Set(), rientro = daPunti(l).visite.filter((v) => distanzaKm(casa, v.p) < 40).reduce((t, v) => Math.max(t, v.b), 0), quando = rientro ? isoDi(new Date(rientro)) : '', tornato = !!c && rientro > (c.visto || 0); // l'ultima volta che era a casa
+  const via = new Set(), aCasa = daPunti(l).visite.filter((v) => { const d = distanzaKm(casa, v.p); return (d < 15 || (d < 40 && v.b - v.a >= 3 * 36e5)) && !(c && c.salta && v.a <= c.salta + 9e5); }) /* una cena in città prima di rientrare non è ancora casa */, rientro = aCasa.reduce((t, v) => Math.max(t, v.b), 0), quando = rientro ? isoDi(new Date(rientro)) : '', tornato = !!c && rientro > (c.visto || 0); // l'ultima volta che era a casa
   const q = distanzaKm(casa, ult.p) > LONTANO && !abituale(ult.p) ? tutti.filter((x) => !x.finito).sort((x, y) => y.al.localeCompare(x.al) || y.dal.localeCompare(x.dal))[0] || null : null;
   if (c && c.r === 'si') {
     if (!viaggioDi(c.id)) c = { ...c, r: 'no' }; // l'ha tolto dai viaggi: non era un viaggio
     else {
       const d = dateViaggio(viaggioDi(c.id)), pezzi = tutti.filter((x) => x.dal <= (viaggioDi(c.id).gd || d.al) && x.al >= d.dal && !(tornato && x === q) || (!tornato && x === q)).sort((x, y) => x.dal.localeCompare(y.dal));
       pezzi.forEach((x) => { via.add(x); metti1(allunga(viaggioDi(c.id), { ...x, finito: tornato }, c, pezzi.length === 1)); });
-      if (tornato) { const { gd, gn, ...senza } = viaggioDi(c.id); if (gd) cambia({ t: 'viaggio', v: senza }); }
+      if (tornato) c.quando = await tornaACasa(c.id, aCasa.find((v) => v.b > (c.visto || 0)));
       c = { ...c, r: tornato ? 'fine' : 'si', visto: Math.max(c.visto || 0, ult.t) };
     }
     segna(c);
@@ -63,10 +65,19 @@ export async function guardaCorso(tutti, l) {
   if (v && !c && !v.gd && dateViaggio(v).al >= oggi()) { c = { dal, r: 'si', id: v.id, mezzo: '', tp: '', visto: ult.t }; metti1(allunga(v, q, c)); segna(c); } // l'aveva già segnato lui per questi giorni
   return tutti.filter((x) => x.finito && !via.has(x));
 }
+// È rientrato: il viaggio finisce nel momento in cui è arrivato a casa. Il percorso di quel giorno lo sa al minuto, i punti radi a grandi linee
+async function tornaACasa(id, sosta) {
+  const { gd, gn, ...senza } = viaggioDi(id), t = new Date(sosta ? sosta.a : Date.now()), g = isoDi(t), d = dateViaggio(senza), v = { ...senza, al: d.dal && g < d.dal ? d.dal : g };
+  const q = await trovaConfini(v).catch(() => null), nuovo = { ...v, ...(q && q.parte ? { parte: q.parte } : {}), torna: q && q.torna ? q.torna : { g: v.al, o: v.al === g ? t.getHours() * 60 + t.getMinutes() : 1439 } }, r = await ritaglia(nuovo); if (r.tolte.length) nuovo.mosse = r.mosse; cambia({ t: 'viaggio', v: nuovo }); return sosta ? sosta.a : Date.now();
+}
+// «No, continua»: quella sosta a casa non conta, il viaggio resta aperto finché non torna un'altra volta
+function continuaViaggio() { const c = risposta(), v = mio(); if (!v) return; const { torna, ...senza } = v; cambia({ t: 'viaggio', v: { ...senza, gd: dateViaggio(v).al } }); segna({ ...c, r: 'si', salta: c.quando || Date.now() }); avvisa('diario'); }
+// «È finito»: l'ha detto lui. Se è ancora lontano da casa quello che fa da adesso sono attività, e non glielo chiedo di nuovo
+export function finito1(v) { apriConfini(v.id, { solo: 'fine', fatto: () => { const c = risposta(); if (c && c.id === v.id) segna(ora ? { dal: ora.dal, r: 'no', chiuso: v.id, visto: ora.ultimo } : null); if (foglioAperto() && foglioAperto().nome === 'corso') chiudiFoglio(foglioAperto()); } }); }
 // Cosa c'è da dire: 'chiedi' | 'si' | 'no' | 'casa' (è in una casa di prima) | 'fine' (è tornato) | ''
 export function stato() {
   const c = risposta(); if (c && c.r === 'fine' && viaggioDi(c.id)) return 'fine'; if (c && c.r === 'si' && viaggioDi(c.id)) return ora || dateViaggio(viaggioDi(c.id)).al >= isoDi(new Date(Date.now() - 2 * G)) ? 'si' : '';
-  if (!ora) return ''; if (c && c.r === 'no') return 'no'; return ora.q.tipo === 'casa' ? 'casa' : 'chiedi';
+  if (!ora || (c && c.chiuso)) return ''; if (c && c.r === 'no') return 'no'; return ora.q.tipo === 'casa' ? 'casa' : 'chiedi';
 }
 export const daRispondere = () => stato() === 'chiedi' && ora.fresco;
 const mio = () => { const c = risposta(); return c && viaggioDi(c.id); };
@@ -97,7 +108,7 @@ function mezzo(m) {
 export function rigaCorso() {
   const s = stato(); if (!s) return null; const v = mio(), apri = () => apriCorso();
   if (s === 'chiedi') return h('section.corso.chiede', h('h3', icona('viaggi', 22), h('span', 'Sei in viaggio?')), h('p', racconto()), h('div.righe-bottoni', bottone('.primario', null, 'Sì, sono in viaggio', () => { si(); apriCorso(); }), bottone('.secondario', null, 'No, ti sbagli', () => { no(); apriCorso(); })));
-  const [ico, t, d] = s === 'si' ? ['viaggi', tx`In viaggio: ${v.nome}`, [tx`giorno ${giornoNumero(v)}`, ora && ora.qui ? tx`adesso a ${ora.qui}` : ''].filter(Boolean).join(', ')] : s === 'fine' ? ['fatto', tx`Bentornato da ${v.nome}`, dico('Guarda com\'è andata')] : s === 'casa' ? ['casa', tx`Sei a ${ora.qui} ${daQuando(ora.dal)}`, dico('Per me è casa, non un viaggio')] : ['qui', tx`Fuori casa ${daQuando(ora.dal)}`, dico('Non lo conto come viaggio')];
+  const [ico, t, d] = s === 'si' ? ['viaggi', tx`In viaggio: ${v.nome}`, [tx`giorno ${giornoNumero(v)}`, ora && ora.qui ? tx`adesso a ${ora.qui}` : ''].filter(Boolean).join(', ')] : s === 'fine' ? ['fatto', tx`Bentornato da ${v.nome}`, v.torna ? tx`Finito alle ${ore(v.torna.o)}, giusto?` : dico('Guarda com\'è andata')] : s === 'casa' ? ['casa', tx`Sei a ${ora.qui} ${daQuando(ora.dal)}`, dico('Per me è casa, non un viaggio')] : ['qui', tx`Fuori casa ${daQuando(ora.dal)}`, dico('Non lo conto come viaggio')];
   return h(`button.corso.voce.c-${s}`, { type: 'button', onclick: apri }, h('span.segno', icona(ico)), h('span.testi', h('b', t), h('small', d)), icona('avanti', 18));
 }
 const racconto = () => { const l = ora.citta.filter((x) => x !== ora.qui); return [ora.qui ? tx`Ho notato che sei fuori casa ${daQuando(ora.dal)}, adesso a ${ora.qui}.` : tx`Ho notato che sei fuori casa ${daQuando(ora.dal)}.`, l.length ? tx`Sei passato da ${l.join(', ')}.` : '', ora.v ? tx`Nella mappa c'è già «${ora.v.nome}»: continua ancora?` : '', ora.fresco ? '' : tx`L'ultima posizione è del ${dataLunga(isoDi(new Date(ora.ultimo)))}.`].filter(Boolean).join(' '); };
@@ -114,11 +125,11 @@ export function apriCorso() {
         bottone('.testuale', 'viaggi', 'Ho cambiato idea, è un viaggio', rifai(si))]); return;
     }
     const ap = bottone('.primario', 'viaggi', 'Apri il viaggio', () => { chiudiFoglio(f); apriViaggio(v.id); }), senza = (v.mosse || []).some((x) => x.m === 'altro' && !x.c), num = numeriViaggio(v, tappe(v.id), durataViaggio(v)); stimaSalite(v).then((ok) => { if (ok && c.isConnected) f.ridisegna(); }).catch(() => {});
-    metti(c, [s === 'si' ? h('p.testo', ora && ora.qui ? tx`Adesso sei a ${ora.qui}. ` : '', 'Lo tengo aggiornato io: al ritorno lo chiudo e ti faccio il riassunto.') : h('p.testo', 'Ho chiuso il viaggio. Ecco com\'è andata.'), num,
-      s === 'si' || senza ? [h('h4', s === 'si' ? 'Come ti stai muovendo?' : 'Con che mezzo?'), h('div.etichette', { role: 'group', 'aria-label': 'Mezzo' }, ['auto', 'treno', 'bus', 'nave'].map((m) => h('button.etichetta', { type: 'button', 'aria-pressed': String(r.mezzo === m), onclick: rifai(() => mezzo(m)) }, icona(m, 18), MEZZI[m]))), h('p.piccolo-testo', { style: 'margin-top:8px' }, 'I voli li riconosco da solo. Le singole tratte le correggi nel viaggio.')] : null,
+    metti(c, [s === 'si' ? h('p.testo', ora && ora.qui ? tx`Adesso sei a ${ora.qui}. ` : '', 'Lo tengo aggiornato io e lo chiudo quando torni a casa. Se finisce prima, dimmelo tu.') : h('div', h('p.testo', v.torna ? [v.torna.g === oggi() ? tx`Sei tornato a casa alle ${ore(v.torna.o)}` : tx`Sei tornato a casa ${new Date(v.torna.g + 'T12:00:00').toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long' })} alle ${ore(v.torna.o)}`, dico(': per me il viaggio finisce lì. Quello che fai dopo resta in Attività.')].join('') : dico('Ho chiuso il viaggio. Ecco com\'è andata.')), h('div.righe-bottoni', bottone('.primario', 'fatto', 'Sì, è finito', () => chiudiFoglio(f)), bottone('.secondario', 'cronologia', 'Cambia l\'ora', () => apriConfini(v.id, { solo: 'fine', fatto: () => f.ridisegna() }))), bottone('.testuale', 'viaggi', 'No, sono ancora in viaggio', () => { continuaViaggio(); f.ridisegna(); })), num,
+      s === 'si' || senza ? [h('h4', s === 'si' ? 'Come ti stai muovendo?' : 'Con che mezzo?'), h('div.etichette', { role: 'group', 'aria-label': 'Mezzo' }, ['auto', 'treno', 'metro', 'bus', 'nave'].map((m) => h('button.etichetta', { type: 'button', 'aria-pressed': String(r.mezzo === m), onclick: rifai(() => mezzo(m)) }, icona(m, 18), MEZZI[m]))), h('p.piccolo-testo', { style: 'margin-top:8px' }, 'I voli li riconosco da solo. Le singole tratte le correggi nel viaggio.')] : null,
       s === 'si' ? interruttorePreciso() : null,
       h('h4', 'Che viaggio è?'), sceltaTipo(tipoViaggio(v), (tipo) => { cambia({ t: 'viaggio', v: { ...viaggioDi(v.id), tipo } }); }),
-      h('div.righe-bottoni', ap, s === 'si' ? bottone('.secondario', null, 'Non è un viaggio', rifai(no)) : bottone('.secondario', null, 'Va bene così', () => chiudiFoglio(f)))]);
+      h('div.righe-bottoni', s === 'si' ? bottone('.primario', 'casa', 'Il viaggio è finito', () => finito1(v)) : null, s === 'si' ? bottone('.secondario', 'viaggi', 'Apri il viaggio', () => { chiudiFoglio(f); apriViaggio(v.id); }) : ap), s === 'si' ? bottone('.testuale', null, 'Non è un viaggio', rifai(no)) : null]);
   } });
 }
 // La prima volta che se ne accorge, e quando torna, l'app lo dice da sola. Una volta per viaggio.

@@ -1,7 +1,7 @@
 // Avvio dell'app e comandi principali.
 import { dico, tx, preparaLingua, LINGUA, cambiaLingua } from './lingua.js';
 import { $, ascolta, avvisa, oggi, plurale, leggiLS, scriviLS } from './base.js';
-import { h, metti, apriFoglio, chiudiFoglio, chiudiTutti, avviso, alCambioFogli, nomeFoglio, bottone, foglioAperto } from './fogli.js';
+import { h, metti, apriFoglio, chiudiFoglio, chiudiTutti, avviso, alCambioFogli, nomeFoglio, bottone, foglioAperto, riga } from './fogli.js';
 import { icona } from './icone.js';
 import { caricaMondo, daAlpha2, info } from './geo.js';
 import { scordaLarghezze } from './dettagli.js';
@@ -40,14 +40,14 @@ applicaSfondo(sfondoScelto());
 
 function comandi() {
   const v = (id, ico, t, fai) => h(`button#b-${id}`, { type: 'button', onclick: fai }, icona(ico, 24), h('span', t));
-  metti($('barra'), [v('mappa', 'mappa', 'Mappa', () => { chiudiTutti(); if (!nomeFoglio()) centra(); }), v('viaggi', 'viaggi', 'Viaggi', apriViaggi), h('button#moneta', { type: 'button', 'aria-label': 'Gratta un paese o aggiungi un posto', onclick: () => apriCerca() }, icona('piu', 34)), v('attivita', 'attivita', 'Attività', () => apriAttivita()), v('ricordi', 'ricordi', 'Ricordi', apriRicordi)]);
-  $('cerca').addEventListener('click', () => apriCerca());
+  metti($('barra'), [v('mappa', 'mappa', 'Mappa', () => { chiudiTutti(); if (!nomeFoglio()) centra(); }), v('viaggi', 'viaggi', 'Viaggi', () => apriViaggi()), h('button#moneta', { type: 'button', 'aria-label': 'Aggiungi un paese, un posto o un viaggio', onclick: () => apriCerca() }, icona('piu', 34)), v('attivita', 'attivita', 'Attività', () => apriAttivita()), v('ricordi', 'ricordi', 'Ricordi', () => apriRicordi())]);
+  $('cerca').addEventListener('click', () => apriCerca({ tutto: true }));
   $('conto').addEventListener('click', () => { apriAltro(); if (collegato() && (stato.s === 'accesso' || stato.s === 'errore' || stato.s === 'offline')) { avviso(stato.t); sincronizzaConTocco().then((ok) => { if (ok) { avviso('Tutto salvato nel tuo Drive'); mandaFoto(); } }); } });
   metti($('lato'), [h('button#legenda', { type: 'button', 'aria-label': 'Cosa vogliono dire i metalli', onclick: apriLegenda }, METALLI.map((_, i) => h('i', { style: `background:${css({ liv: i, oss: 0 })}` }))),
     h('button#retro.tondo', { type: 'button', 'aria-label': 'Gira la mappa: legenda e luoghi', hidden: true, onclick: () => leggenda((m) => m.apriRetro()) }, icona('gira')), h('button#vedute.tondo', { type: 'button', 'aria-label': 'Cambia vista: stile e globo', onclick: apriVedute }, icona('strati')),
     h('button.tondo.solo-mouse', { type: 'button', 'aria-label': 'Ingrandisci', onclick: () => zoom(1.8) }, icona('piu')), h('button.tondo.solo-mouse', { type: 'button', 'aria-label': 'Rimpicciolisci', onclick: () => zoom(1 / 1.8) }, icona('meno')),
     h('button#centra.tondo', { type: 'button', 'aria-label': 'I miei viaggi', onclick: centra }, icona('casa')),
-    h('button#passi-qui', { type: 'button', hidden: true, onclick: () => apriAttivita({ periodo: 'giorno' }) })]);
+    h('button#passi-qui', { type: 'button', hidden: true, onclick: () => apriAttivita({ periodo: 'giorno', giorno: oggi() }) })]);
 }
 const nuvolaDi = () => ({ ok: 'nuvola_ok', attesa: 'nuvola_su', offline: 'nuvola_no', accesso: 'nuvola_no', errore: 'nuvola_no' })[stato.s] || 'nuvola_no';
 function mostraConto() {
@@ -75,8 +75,8 @@ function pillole() {
   if (corso) l.push(h('button.pillola.calda', { type: 'button', onclick: () => (statoCorso() === 'si' ? apriCorso() : apriViaggio(corso.id)) }, icona('viaggi', 18), tx`${corso.nome}, giorno ${giornoNumero(corso)}`));
   else if (pr && tra(pr.d.dal) <= 120) l.push(h('button.pillola.calda', { type: 'button', onclick: () => apriViaggio(pr.v.id) }, `${pr.v.nome} ${nomeTra(tra(pr.d.dal))}`));
   if (ieri && nascosto !== oggi()) l.push(h('button.pillola', { type: 'button', onclick: () => { nascosto = oggi(); scriviLS('gev.ricordo-visto', nascosto); ieri.apri(); pillole(); } }, icona('cronologia', 18), h('span', `${ieri.quando}: `, h('b', ieri.cosa))));
-  if (s.paesi) l.push(h('button.pillola', { type: 'button', onclick: apriRicordi }, h('span', h('b', plurale(s.paesi, 'paese', 'paesi')), tx` su ${mondoS ? mondoS.paesi.size : 240}`)));
-  $('pillole').replaceChildren(...l);
+  if (s.paesi) l.push(h('button.pillola', { type: 'button', onclick: () => apriRicordi({ parte: 'collezione' }) }, h('span', h('b', plurale(s.paesi, 'paese', 'paesi')), tx` su ${mondoS ? mondoS.paesi.size : 240}`)));
+  $('pillole').replaceChildren(...l.slice(0, 2)); // due al massimo, dalla più urgente: la mappa resta libera
   // i passi restano sempre in vista, piccoli, nell'angolo in basso a destra
   const p = $('passi-qui'), n = quanti(passiOggi()); p.hidden = !siVede(); p.setAttribute('aria-label', haPassi() ? dico('Attività: ') + n + dico(' passi oggi') : dico('Attività')); p.replaceChildren(icona(haPassi() ? 'scarpa' : 'attivita', 15), haPassi() ? n : dico('Attività'));
 }
@@ -91,6 +91,14 @@ function benvenuto() {
     h('div', { style: 'text-align:center;margin-top:10px' }, h('button.testuale', { type: 'button', lang: LINGUA === 'en' ? 'it' : 'en', onclick: () => cambiaLingua(LINGUA === 'en' ? 'it' : 'en') }, LINGUA === 'en' ? 'Italiano' : 'English')),
   ]) });
 }
+// Chi usava l'app da prima trova le cose spostate: glielo si dice una volta sola, con i posti nuovi a un tocco
+function spiegaRiordino(poi) {
+  if (leggiLS('gev.riordino', 0) >= 1) return false; scriviLS('gev.riordino', 1); if (!dati.viaggi.length) return false;
+  const vai = (fai) => () => { chiudiTutti(); fai(); };
+  apriFoglio({ nome: 'riordino', titolo: 'Ho rimesso in ordine', vivo: false, alChiudere: poi, corpo: (c, f) => metti(c, [h('p.testo', 'Ogni sezione adesso risponde a una domanda sola.'), h('div.lista', { style: 'margin-top:8px' },
+    riga('viaggi', 'Viaggi', 'Da quando esci di casa a quando ci torni. Poi il viaggio è chiuso.', vai(() => apriViaggi())), riga('attivita', 'Attività', 'Quello che fai ogni giorno: strada, passi, uscite, salute.', vai(() => apriAttivita())), riga('ricordi', 'Ricordi', 'Racconto, film, traguardi e tutto quello che si stampa o si manda.', vai(() => apriRicordi())), riga('cerca', 'La ricerca in alto', 'Scrivi cosa vuoi fare, per esempio «film» o «garmin», e ti ci porta.', vai(() => apriCerca({ tutto: true })))),
+    h('div.righe-bottoni', bottone('.primario', null, 'Ho capito', () => chiudiFoglio(f)))]) }); return true;
+}
 async function daLink() {
   if (!/^#(viaggio|mappa)=/.test(location.hash)) return false;
   const hash = location.hash;
@@ -103,7 +111,7 @@ async function daLink() {
 const riepilogo = (fai) => import('./riepilogo.js').then(fai).catch(() => avviso('Non riesco a caricare il riepilogo: controlla la connessione'));
 function daIcona() {
   const via = location.hash.slice(1), par = new URLSearchParams(location.search), ricevuto = ['link', 'testo', 'titolo'].map((k) => par.get(k)).filter(Boolean).join(' ');
-  if (!['gratta', 'viaggi', 'anno', 'corso', 'attivita', 'oggi', 'salute', 'fonti'].includes(via) && !ricevuto) return false;
+  if (!['gratta', 'viaggi', 'viaggio', 'anno', 'corso', 'volo', 'attivita', 'oggi', 'salute', 'fonti'].includes(via) && !ricevuto) return false;
   history.replaceState(history.state, '', location.pathname); if (!cfg) mettiCfg({ modo: 'locale' }); chiudiTutti();
   const anno = anniConDati()[0];
   if (ricevuto) {
@@ -111,7 +119,7 @@ function daIcona() {
     if (!id) avviso('Qui puoi mandare solo la musica di Spotify, per il riepilogo dell\'anno', { ms: 6000 }); else if (!anno) avviso('Prima segna un viaggio con la data: poi la musica va nel suo riepilogo', { ms: 6000 });
     else riepilogo((m) => { const annulla = m.mettiCanzone(anno, id); avviso(tx`Ora è la musica del ${anno}`, { azione: 'Annulla', fai: annulla, ms: 8000 }); return m.apriRiepilogo(anno); });
   } else if (via === 'corso') dilloCorso(true); // dalla notifica: se il diario non è ancora letto, si apre appena lo è
-  else if (via === 'gratta') apriCerca(); else if (via === 'viaggi') apriViaggi(); else if (via === 'attivita') apriAttivita(); else if (via === 'oggi') { apriAttivita({ periodo: 'giorno' }); percorsoDi(oggi()).then((v) => { if (v && (v.s.length || (v.w || []).length)) import('./giorno.js').then((m) => m.apriGiorno(oggi())); }).catch(() => {}); } else if (via === 'salute') import('./corpo.js').then((m) => m.apriCorpo()); else if (via === 'fonti') import('./fonti.js').then((m) => m.apriFonti()); else if (anno) riepilogo((m) => m.apriRiepilogo(anno)); else apriRicordi();
+  else if (via === 'volo') import('./voli.js').then((m) => { scriviLS('gev.voli-chiesti', null); return m.dilloVolo(); }).then((ok) => { if (!ok) apriAttivita({ periodo: 'giorno' }); }); else if (via === 'gratta') apriCerca(); else if (via === 'viaggi') apriViaggi(); else if (via === 'viaggio') { const c = leggiLS('gev.corso', null), v = (c && c.r === 'si' && dati.viaggi.find((x) => x.id === c.id)) || viaggioInCorso(); if (v) apriViaggio(v.id); else apriAttivita({ periodo: 'giorno' }); } else if (via === 'attivita') apriAttivita(); else if (via === 'oggi') { apriAttivita({ periodo: 'giorno' }); percorsoDi(oggi()).then((v) => { if (v && (v.s.length || (v.w || []).length)) import('./giorno.js').then((m) => m.apriGiorno(oggi())); }).catch(() => {}); } else if (via === 'salute') apriAttivita({ parte: 'salute' }); else if (via === 'fonti') import('./fonti.js').then((m) => m.apriFonti()); else if (anno) riepilogo((m) => m.apriRiepilogo(anno)); else apriRicordi();
   return true;
 }
 
@@ -141,7 +149,7 @@ async function avvia() {
   ascolta('diario', () => { pillole(); const f = foglioAperto(); if (f && (f.nome === 'viaggi' || f.nome === 'attivita')) f.ridisegna(); }); ascolta('permessi', () => { occhio(); pillole(); if (nomeFoglio() === 'altro') foglioAperto().ridisegna(); }); occhio();
   ascolta('sincronizzato', () => { mandaFoto(); mandaPercorsi(); mandaArchivio(); if (!toccata() && !foglioAperto()) casa(); });
   ascolta('memoria-piena', () => avviso('Il dispositivo non ha più spazio per i dati del sito: libera memoria o collega Google.', { ms: 8000 }));
-  alCambioFogli((f) => { margini(); const n = f ? f.nome : ''; const dove = f ? foglioAperto().sezione || n : 'mappa', q = ['viaggi', 'attivita', 'ricordi'].includes(dove) ? dove : n === 'viaggio' || n === 'giorno' ? 'viaggi' : n ? '' : 'mappa'; for (const id of ['mappa', 'viaggi', 'attivita', 'ricordi']) $('b-' + id).setAttribute('aria-current', String(q === id)); });
+  alCambioFogli((f) => { margini(); const n = f ? f.nome : ''; const dove = f ? foglioAperto().sezione || n : 'mappa', q = ['viaggi', 'attivita', 'ricordi'].includes(dove) ? dove : n === 'viaggio' ? 'viaggi' : n === 'giorno' || n === 'giri' || n === 'numero' ? 'attivita' : n ? '' : 'mappa'; for (const id of ['mappa', 'viaggi', 'attivita', 'ricordi']) $('b-' + id).setAttribute('aria-current', String(q === id)); });
   $('b-mappa').setAttribute('aria-current', 'true');
   controllaTraguardi(true); primo = false;
   if (cfg && cfg.modo === 'github') import('./da-github.js').then((m) => m.lasciaGithub()).then((ok) => { if (ok) { mostraConto(); if (configurato()) avviso('Ora i viaggi vanno nel tuo Google Drive', { azione: 'Collega', fai: apriAltro, ms: 12000 }); } }).catch(() => {});
@@ -159,10 +167,11 @@ async function avvia() {
   if (!link) setTimeout(() => raddrizzaViaggi().then((n) => { if (n) avvisa('diario'); }).catch((e) => console.warn('capi', e)), 3500);
   aspettaApp().then(async (a) => {
     // una cosa per volta: prima i permessi che mancano, poi la città di casa, poi i mezzi da ricontrollare
-    const inFila = [(poi) => proponiPermessi(poi), proponiCasa, proponiRevisione], prossima = () => { while (inFila.length && !foglioAperto()) if (inFila.shift()(() => setTimeout(prossima, 600))) return; };
+    const chiedi = () => { if (!dilloCorso()) import('./voli.js').then((m) => m.dilloVolo()).catch(() => {}); };
+    const inFila = [spiegaRiordino, (poi) => proponiPermessi(poi), proponiCasa, proponiRevisione], prossima = () => { while (inFila.length && !foglioAperto()) if (inFila.shift()(() => setTimeout(prossima, 600))) return; if (a && !foglioAperto()) chiedi(); }; // per ultima la domanda sul viaggio o sul volo, se nel frattempo il diario è stato letto
     if (a) await guardaPermessi(); if (!link && cfg && haDati()) setTimeout(prossima, 2200);
     if (!a) return; let ultimo = 0;
-    const guarda = () => { if (document.visibilityState !== 'visible') return; guardaPermessi().then(tieniAccesa).catch(() => {}); if (Date.now() - ultimo < 6e4) return; ultimo = Date.now(); leggiPassi(a).catch(() => {}).then(pillole).catch(() => {}).then(aggiornaDiario).then(() => setTimeout(dilloCorso, 900)).catch(() => {}).then(() => scaricaFonti()).then((n) => { if (n > 0) { pillole(); avviso(tx`${plurale(n, 'attività nuova', 'attività nuove')} dalle app collegate`, { azione: 'Vedi', fai: () => apriAttivita(), ms: 6000 }); } }).catch((e) => console.warn('fonti', e)); };
+    const guarda = () => { if (document.visibilityState !== 'visible') return; guardaPermessi().then(tieniAccesa).catch(() => {}); if (Date.now() - ultimo < 6e4) return; ultimo = Date.now(); leggiPassi(a).catch(() => {}).then(pillole).catch(() => {}).then(aggiornaDiario).then(() => setTimeout(chiedi, 900)).catch(() => {}).then(() => scaricaFonti()).then((n) => { if (n > 0) { pillole(); avviso(tx`${plurale(n, 'attività nuova', 'attività nuove')} dalle app collegate`, { azione: 'Vedi', fai: () => apriAttivita({ parte: 'uscite' }), ms: 6000 }); } }).catch((e) => console.warn('fonti', e)); };
     guarda(); document.addEventListener('visibilitychange', guarda);
   });
 }

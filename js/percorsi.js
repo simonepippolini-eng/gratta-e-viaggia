@@ -21,7 +21,7 @@ const conR = (v) => (v.r ? { r: v.r } : {});
 const soloGoogle = (v) => (v.d ? null : v.t === undefined ? v : { ...conR(v), s: v.s.filter((q) => mezzo(q) < v.t), f: v.f.filter((q) => q[2] < v.t) });
 const soloTelefono = (v) => (v.d ? v : v.t === undefined ? null : { ...conR(v), d: 1, s: v.s.filter((q) => mezzo(q) >= v.t), f: v.f.filter((q) => q[2] >= v.t) });
 // Una lettura nuova batte la vecchia (r: con che versione è stata letta), purché racconti almeno la stessa parte di giornata
-export const LETTORE = 31; const coperto = (v) => v.s.reduce((t, q) => t + q[2], 0) + v.f.reduce((t, q) => t + q[3] - q[2], 0);
+export const LETTORE = 32; const coperto = (v) => v.s.reduce((t, q) => t + q[2], 0) + v.f.reduce((t, q) => t + q[3] - q[2], 0);
 const piuRicco = (a, b) => { if (!a || !b) return a || b; const ra = a.r || 0, rb = b.r || 0; if (ra !== rb) { const [n, w] = ra > rb ? [a, b] : [b, a]; if (coperto(n) >= coperto(w) * 0.7) return n; } return peso(b) > peso(a) ? b : a; };
 const quantiPunti = (v) => v.s.reduce((t, q) => t + q[4].length, 0);
 function insieme(u, v) {
@@ -32,7 +32,7 @@ function insieme(u, v) {
 // La stessa attività da due app (Garmin e Strava, per dire): resta quella che ne sa di più, e prende la strada o il battito dall'altra se le mancano
 const ricca = (a) => (a.p ? 4 : 0) + (a.x && a.x.b ? 2 : 0) + (a.da === 'garmin' ? 1.5 : 0) + (a.x && a.x.q ? 0.5 : 0);
 function senzaDoppie(l) { const o = []; l.slice().sort((a, b) => ricca(b) - ricca(a)).forEach((a) => { const z = o.find((b) => Math.min(a.o + a.min, b.o + b.min) - Math.max(a.o, b.o) > 0.6 * Math.max(3, Math.min(a.min, b.min))); if (!z || z.id === a.id) { o.push(a); return; } if (!z.p && a.p) z.p = a.p; if (z.x && !z.x.b && a.x && a.x.b) { z.x = { ...z.x, b: a.x.b }; z.b = z.b || a.b; z.bm = z.bm || a.bm; } if (!z.cal && a.cal) z.cal = a.cal; }); return o; }
-const conOrologio = (x, u, v) => { const m = new Map(); [u, v].forEach((z) => ((z && z.w) || []).forEach((a) => { const e = m.get(a.id); if (!e || (a.i || 0) > (e.i || 0)) m.set(a.id, a); })); const { w, ...resto } = x; return m.size ? { ...resto, w: senzaDoppie([...m.values()].map((a) => ({ ...a }))).sort((a, b) => a.o - b.o) } : resto; };
+const volo = (a) => a.t === 'aereo', linea = (a) => a.t === 'linea', orologio = (a) => !volo(a) && !linea(a), conOrologio = (x, u, v) => { const m = new Map(); [u, v].forEach((z) => ((z && z.w) || []).forEach((a) => { const e = m.get(a.id); if (!e || (a.i || 0) > (e.i || 0)) m.set(a.id, a); })); const { w, ...resto } = x, l = [...m.values()].map((a) => ({ ...a })); return m.size ? { ...resto, w: [...l.filter((a) => !orologio(a)), ...senzaDoppie(l.filter(orologio))].sort((a, b) => a.o - b.o) } : resto; };
 function unisci(q, g) { let n = 0; for (const [k, v] of Object.entries(g)) { const u = q.g[k], x = conOrologio(u ? insieme(u, v) : v, u, v); if (!u || JSON.stringify(x) !== JSON.stringify(u)) { q.g[k] = x; n++; } } return n; }
 export async function mettiPercorsi(giorni, diario = false) {
   const per = new Map(); for (const [g, v] of Object.entries(giorni)) { const a = g.slice(0, 4); if (!per.has(a)) per.set(a, {}); per.get(a)[g] = { ...v, ...(diario ? { d: 1 } : {}), ...(v.u ? {} : { r: LETTORE }) }; }
@@ -48,15 +48,22 @@ export async function percorsoDi(g) {
   try { const l = await cercaFile(`percorsi-${a}`); if (l.length && unisci(q, pulisci(JSON.parse(await leggiFileDrive(l[0].id))).g)) await scrivi(a); } catch (e) { cercati.delete(a); } return q.g[g] || null;
 }
 export async function giorniConPercorso(a) { return new Set(Object.keys((await leggi(a)).g)); }
-export const tratteDelGiorno = (v) => { const l = v.s.map(([m, o, min, km, p, x]) => ({ m, o, min, km, punti: decodifica(p), ...(x && Array.isArray(x.v) ? { x } : {}) })).sort((a, b) => a.o - b.o); return fondi(v.u ? l : raddrizza(v.d && !v.r ? l.map(guarisci) : l), (v.w || []).filter((a) => a.p && !(v.u > (a.i || 0)))); };
+// Decine di chilometri «fatti» da un posto allo stesso posto, senza nemmeno un punto di strada: era il telefono, fermo, che saltava da una cella all'altra
+const fantasma = (q) => q.m !== 'piedi' && q.m !== 'bici' && q.km > 1 && q.punti.length <= 2 && (q.punti.length < 2 || distanzaKm(q.punti[0], q.punti[1]) < Math.min(0.6, q.km * 0.2));
+export const tratteDelGiorno = (v) => { const l = v.s.map(([m, o, min, km, p, x]) => ({ m, o, min, km, punti: decodifica(p), ...(x && Array.isArray(x.v) ? { x } : {}) })).filter((q) => !fantasma(q)).sort((a, b) => a.o - b.o); return fondi(v.u ? l : raddrizza(v.d && !v.r ? l.map(guarisci) : l), (v.w || []).filter((a) => a.p && !a.via && !linea(a) && (volo(a) || !(v.u > (a.i || 0)))), v.u ? (v.w || []).filter((a) => a.p && orologio(a) && v.u > (a.i || 0)) : []).map((q) => conCorsa(q, v.w)); };
+// La corsa del treno o della metro, trovata negli orari: dice la linea e il verso, e sottoterra anche la strada
+function conCorsa(q, w) { const a = !q.w && (w || []).find((c) => linea(c) && !c.via && Math.min(q.o + q.min, c.o + c.min) - Math.max(q.o, c.o) >= 0.6 * Math.max(1, Math.max(q.min, c.min))); return a ? { ...q, m: a.m, w: a, ...(a.usa && a.p ? { punti: decodifica(a.p), km: a.km } : {}) } : q; }
 // Le fonti insieme: dove c'era l'orologio vale lui. Quello che Google o il telefono dicono di quelle ore si toglie, o si accorcia se ne racconta anche prima o dopo
-function fondi(l, w) {
+// gia: le attività di un giorno corretto a mano, che nelle tratte ci sono già: lì si rimette solo quello che sapeva l'orologio
+function fondi(l, w, gia = []) {
+  gia.forEach((a) => { const t = l.find((q) => !q.w && Math.abs(q.o - a.o) <= 2 && Math.abs(q.min - a.min) <= 3); if (t) { t.w = a; t.x = t.x || a.x; } });
   if (!w.length) return l; let o = l;
   for (const a of w) {
-    const A = a.o, B = a.o + a.min; o = o.flatMap((q) => {
+    const A = a.o, B = a.o + a.min, P = volo(a) ? decodifica(a.p) : null; o = o.flatMap((q) => {
+      if (P) { const capi = q.punti.length > 1 && a.km > 150 && distanzaKm(q.punti[0], P[0]) < 90 && distanzaKm(q.punti[q.punti.length - 1], P[P.length - 1]) < 90; if (capi || (q.m === 'aereo' && !a.circa && Math.min(q.o + q.min, B) > Math.max(q.o, A))) return []; if (a.circa) return [q]; } // lo stesso volo, visto dal telefono o da Google
       const x = q.o, y = q.o + q.min, dentro = Math.min(y, B) - Math.max(x, A); if (dentro <= 0) return [q]; if (dentro >= q.min * 0.7 || q.min < 6) return []; const pz = []; if (A - x > 2) pz.push(parte(q, 0, (A - x) / q.min)); if (y - B > 2) pz.push(parte(q, (B - x) / q.min, 1)); return pz.filter((z) => z.punti.length > 1 && z.km > 0.1);
     });
-    o.push({ m: { bici: 'bici', altro: 'altro' }[a.t] || 'piedi', o: a.o, min: a.min, km: a.km, punti: decodifica(a.p), x: a.x, w: a });
+    o.push({ m: { bici: 'bici', altro: 'altro', aereo: 'aereo' }[a.t] || 'piedi', o: a.o, min: a.min, km: a.km, punti: decodifica(a.p), x: a.x, w: a });
   } return o.sort((a, b) => a.o - b.o);
 }
 // Una fetta di tratta, da una frazione all'altra del tempo: la strada segue la velocità, se si sa
@@ -66,7 +73,9 @@ function parte(q, u0, u1) {
 }
 // Le attività dell'orologio, nel giorno in cui sono state fatte
 export async function mettiOrologio(l) { const per = new Map(); l.forEach((a) => { const y = a.g.slice(0, 4); if (!per.has(y)) per.set(y, []); per.get(y).push(a); }); for (const [y, q0] of per) { const q = await leggi(y); q0.forEach((a) => { const u = q.g[a.g] || { s: [], f: [] }; q.g[a.g] = conOrologio(u, u, { w: [a] }); }); q.sporco = true; await scrivi(y); } avvisa('percorsi'); mandaPercorsi(); }
-export async function tutteOrologio() { const o = []; for (const a of (await conDb('readonly', (s) => s.getAllKeys()).catch(() => [])) || []) for (const [, v] of Object.entries((await leggi(a)).g)) if (v.w) o.push(...v.w); return o.sort((a, b) => (b.g + String(b.o).padStart(4, '0')).localeCompare(a.g + String(a.o).padStart(4, '0'))); }
+export async function tutteOrologio() { const o = []; for (const a of (await conDb('readonly', (s) => s.getAllKeys()).catch(() => [])) || []) for (const [, v] of Object.entries((await leggi(a)).g)) if (v.w) o.push(...v.w.filter(orologio)); return o.sort((a, b) => (b.g + String(b.o).padStart(4, '0')).localeCompare(a.g + String(a.o).padStart(4, '0'))); }
+// I voli stanno accanto alle attività dell'orologio: { t: 'aereo', id, i, g, o, min, km, p, x, n numero, ... }. Così si salvano, si uniscono e vanno nel Drive allo stesso modo. via: tolto dalla persona
+export async function tuttiVoli() { const o = []; for (const a of (await conDb('readonly', (s) => s.getAllKeys()).catch(() => [])) || []) for (const [g, v] of Object.entries((await leggi(a)).g)) if (v.w) o.push(...v.w.filter((q) => volo(q) && !q.via).map((q) => ({ ...q, g }))); return o.sort((a, b) => b.g.localeCompare(a.g) || b.o - a.o); }
 // Un giorno del telefono letto prima della 2.16 può avere dentro falsi contatti: via le punte, e i km sono quelli della strada che resta
 const guarisci = (q) => { if (q.m === 'aereo' || q.punti.length < 4) return q; const l = q.punti; let p = l.filter((x, i) => !i || i === l.length - 1 || distanzaKm(l[i - 1], x) < 15 || distanzaKm(l[i - 1], x) + distanzaKm(x, l[i + 1]) <= 1.6 * distanzaKm(l[i - 1], l[i + 1]) + 6); const km = lunghezza(p); return q.km > km * 1.15 || p.length < l.length ? { ...q, punti: p, km: Math.round(km * 10) / 10 } : q; };
 // Salva nel Drive gli anni cambiati, unendo quello che c'è già

@@ -57,12 +57,14 @@ function pulisciPosto(d, p) {
   return o;
 }
 const postoValido = (p) => p && p.lat != null && p.lon != null && isFinite(+p.lat) && isFinite(+p.lon) && Math.abs(+p.lat) <= 90 && Math.abs(+p.lon) <= 180;
-// come ci si è mossi: tratte { m mezzo, g giorno, km, min, p tracciato, c guardata dalla persona }
+// come ci si è mossi: tratte { m mezzo, g giorno, o minuto di partenza se si sa, km, min, p tracciato, c guardata dalla persona }
 export function pulisciMosse(l) {
-  return (Array.isArray(l) ? l : []).filter((q) => q && MEZZI[q.m] && +q.km > 0 && +q.km < 45000).slice(0, MAX_TRATTE).map((q) => ({ m: q.m, g: data(q.g), km: Math.round(+q.km * 10) / 10, min: Math.max(0, Math.min(99999, Math.round(+q.min) || 0)), ...(q.p && tracciatoBuono(q.p) ? { p: q.p } : {}), ...(q.c ? { c: 1 } : {}) }));
+  return (Array.isArray(l) ? l : []).filter((q) => q && MEZZI[q.m] && +q.km > 0 && +q.km < 45000).slice(0, MAX_TRATTE).map((q) => ({ m: q.m, g: data(q.g), km: Math.round(+q.km * 10) / 10, min: Math.max(0, Math.min(99999, Math.round(+q.min) || 0)), ...(q.p && tracciatoBuono(q.p) ? { p: q.p } : {}), ...(q.c ? { c: 1 } : {}), ...(q.o != null && +q.o >= 0 && +q.o < 1440 ? { o: Math.round(+q.o) } : {}) }));
 }
 // il tempo che faceva: [giorno, codice, massima, minima, millimetri, città]
 const pulisciMeteo = (l) => (Array.isArray(l) ? l : []).filter((q) => Array.isArray(q) && data(q[0]) && [1, 2, 3, 4].every((i) => typeof q[i] === 'number' && isFinite(q[i]) && Math.abs(q[i]) < 3000)).slice(0, 62).map((q) => [q[0], Math.round(q[1]), Math.round(q[2]), Math.round(q[3]), Math.round(q[4] * 10) / 10, testo(q[5], 80)]);
+// L'ora della partenza e quella del ritorno: { g giorno, o minuto, f quanta parte dei passi di quel giorno è del viaggio, e l'ha detto il contapassi, c l'ha detto la persona }
+const pulisciOra = (q) => (q && data(q.g) && +q.o >= 0 && +q.o <= 1440 ? { g: q.g, o: Math.round(+q.o), ...(q.f != null && +q.f >= 0 && +q.f <= 1 ? { f: Math.round(+q.f * 1e3) / 1e3 } : {}), ...(q.e ? { e: 1 } : {}), ...(q.c ? { c: 1 } : {}) } : null);
 function pulisciViaggio(v) {
   const o = {
     id: testo(v.id, 80) || uid('v'), nome: testo(v.nome, 60).trim() || 'Viaggio', dal: data(v.dal), al: data(v.al), nota: testo(v.nota, 2000),
@@ -79,6 +81,7 @@ function pulisciViaggio(v) {
   if (data(v.gd)) { o.gd = v.gd; if (v.gn) o.gn = testo(v.gn, 60).trim(); } // nel file di Google questo viaggio era ancora in corso: qui si fermava
   if (TIPO.test(v.tipo)) o.tipo = v.tipo;
   if ((v.circa === 'a' || v.circa === 'm') && o.dal) o.circa = v.circa; // si ricorda solo l'anno, o il mese
+  for (const k of ['parte', 'torna']) { const q = pulisciOra(v[k]); if (q) o[k] = q; }
   if (v.mano) o.mano = true; // spostamenti corretti a mano: un nuovo file di Google non li tocca
   return o;
 }
@@ -318,6 +321,14 @@ export function dateViaggio(v) {
   const ds = ps;
   return { dal: v.dal || piuVecchia(...ds), al: v.al || piuRecente(...ds, v.dal) };
 }
+// Un viaggio va da quando si esce di casa a quando ci si rientra. Quello che si fa prima e dopo, anche lo stesso giorno, è un'attività di tutti i giorni.
+const vale = (v, k, g) => (v && v[k] && v[k].g === g ? v[k] : null);
+export function orario(v, g) { const d = dateViaggio(v), a = g === d.dal && vale(v, 'parte', g), b = g === d.al && vale(v, 'torna', g); return [a ? a.o : 0, b ? b.o : 1440]; }
+export const nelViaggio = (v, g, o, min = 0) => { const [a, b] = orario(v, g), m = o + min / 2; return m >= a && m <= b; };
+export const giornoIntero = (v, g) => { const [a, b] = orario(v, g); return a <= 0 && b >= 1440; };
+// Quanta parte dei passi e delle salite di quel giorno appartiene al viaggio
+export function quotaDi(v, g) { const d = dateViaggio(v), b = g === d.al && vale(v, 'torna', g), a = g === d.dal && vale(v, 'parte', g), q = b || a; return q && q.f != null ? q.f : 1; }
+export function finito(v) { const d = dateViaggio(v), q = vale(v, 'torna', d.al), t = new Date(); return !!d.al && ((d.al < oggi() && (!v.gd || !!q)) || (!!q && d.al === oggi() && q.o <= t.getHours() * 60 + t.getMinutes())); }
 // Le tappe che cadono nei giorni del viaggio; i posti aggiunti con una data di anni prima o dopo non raccontano il giro
 export function tappeNeiGiorni(v) {
   const d = dateViaggio(v), l = postiDelViaggio(v.id); if (!d.dal) return l; const a = Date.parse(d.dal) - 3 * 864e5, b = Date.parse(d.al || d.dal) + 3 * 864e5, o = l.filter((p) => !p.data || (Date.parse(p.data) >= a && Date.parse(p.data) <= b)); return o.length ? o : l;

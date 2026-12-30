@@ -56,7 +56,7 @@ export async function apriPosizione({ primo = false, alChiudere = () => {} } = {
       s && s.salitaPuo ? passo('salita', 'Leggo il dislivello', s.salita ? (Object.keys(dati.salite).length ? 'Acceso. Lo trovi in ogni viaggio e in Attività.' : s.barometro ? 'Acceso. Se nessuna app della salute misura le salite, le misuro io col barometro del telefono quando accendi il percorso preciso.' : 'Acceso. Per ora nessuna app della salute ha registrato salite.') : s.barometro ? 'I metri che sali: li prendo da un\'app della salute, se ne hai una. Senza, li misuro io col barometro del telefono quando accendi il percorso preciso.' : 'I metri che sali, se un\'app della salute come Samsung Health o Google Health li registra.', s.salita,
         s.salita ? null : h('div.righe-bottoni', bottone('.primario', null, 'Accendi', async () => { await chiedi('salita'); if (s.salita) { await leggiPassi(a).catch(() => {}); f.ridisegna(); } }))) : null,
       s ? passoMessaggi(s) : null,
-      !s && /Android/i.test(navigator.userAgent) ? h('p.piccolo-testo', { style: 'margin-top:16px' }, 'Con l\'app Android la mappa segna da sola i viaggi e conta i passi. La trovi in Altro.') : null,
+      !s && /Android/i.test(navigator.userAgent) ? h('p.piccolo-testo', { style: 'margin-top:16px' }, 'Con l\'app Android la mappa segna da sola i viaggi e conta i passi. La trovi nel tuo profilo.') : null,
       primo ? h('div.righe-bottoni', h('button.secondario', { type: 'button', onclick: () => chiudiFoglio(f) }, 'Vai alla mappa')) : null]);
   } });
 }

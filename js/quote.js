@@ -27,9 +27,10 @@ export function dislivello(l, soglia = 10) {
   if (verso > 0) su += cima - da; if (verso < 0) giu += da - cima; return { su: Math.round(su), giu: Math.round(giu) };
 }
 // Il profilo di un percorso: un punto ogni 60 metri circa, con la distanza
-export async function profilo(pt) {
-  if (pt.length < 2) return null; const f = [pt[0]], km = [0]; let tot = 0; for (let i = 1; i < pt.length; i++) { const d = distanzaKm(pt[i - 1], pt[i]), n = Math.max(1, Math.min(60, Math.round(d / 0.06))); for (let k = 1; k <= n; k++) { f.push([pt[i - 1][0] + ((pt[i][0] - pt[i - 1][0]) * k) / n, pt[i - 1][1] + ((pt[i][1] - pt[i - 1][1]) * k) / n]); km.push(tot + (d * k) / n); } tot += d; }
-  const veri = await quoteDi(pt), q = await quoteDi(f); // il dislivello si conta solo sui punti veri: fra due punti lontani la linea dritta taglia creste e valli
+// Per i tragitti lunghi bastano riquadri più grandi: meno da scaricare, e una collina resta una collina
+export async function profilo(pt, z = 12, passo = 0.06) {
+  if (pt.length < 2) return null; const f = [pt[0]], km = [0]; let tot = 0; for (let i = 1; i < pt.length; i++) { const d = distanzaKm(pt[i - 1], pt[i]), n = Math.max(1, Math.min(60, Math.round(d / passo))); for (let k = 1; k <= n; k++) { f.push([pt[i - 1][0] + ((pt[i][0] - pt[i - 1][0]) * k) / n, pt[i - 1][1] + ((pt[i][1] - pt[i - 1][1]) * k) / n]); km.push(tot + (d * k) / n); } tot += d; }
+  const veri = await quoteDi(pt, z), q = await quoteDi(f, z); // il dislivello si conta solo sui punti veri: fra due punti lontani la linea dritta taglia creste e valli
   const min = Math.min(...veri), max = Math.max(...veri); // in pianura i palazzi e il rumore del modello sembrano salite: lì conta solo quello che supera i 25 metri
   return { km, q, ...dislivello(veri.length > 40 ? q : veri, max - min >= 120 ? 10 : 25), min: Math.round(min), max: Math.round(max) };
 }

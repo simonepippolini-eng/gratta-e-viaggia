@@ -1,6 +1,6 @@
 // Quello che il telefono e Google sanno di ogni giorno finisce nel viaggio di quel giorno, da solo. Si aggiunge e basta: le tratte corrette a mano restano, quelle tolte non tornano.
 import { leggiLS, scriviLS, oggi } from './base.js';
-import { dati, cambia, dateViaggio, viaggioVero } from './dati.js';
+import { dati, cambia, dateViaggio, viaggioVero, nelViaggio } from './dati.js';
 import { percorsoDi, tratteDelGiorno } from './percorsi.js';
 import { codifica, decodifica, lunghezza, raddrizza, snellisci, MAX_TRATTE } from './mosse.js';
 import { distanzaKm } from './geo.js';
@@ -14,7 +14,7 @@ export const giornoNoto = (g) => noti.get(g) || '';
 export async function guardaGiorni() { const m = new Map(); for (let i = 0, g = oggi(); i < GIORNI; i++, g = piu(g, -1)) { const p = await percorsoDi(g).catch(() => null); if (p && (p.s.length || (p.w || []).length)) m.set(g, p.d ? 'd' : 'g'); } noti = m; }
 function tratta(q, g, mezzo, attaccata = false) { // attaccata: il primo o l'ultimo pezzo, fra casa e la stazione, fa parte del viaggio
   const c = casa(), a = q.punti[0], b = q.punti[q.punti.length - 1]; if (q.km < 0.8 || (!attaccata && c && distanzaKm(c, a) < VICINO && distanzaKm(c, b) < VICINO)) return null;
-  const pt = q.m === 'aereo' ? [a, b] : snellisci(q.punti.filter((p) => !c || distanzaKm(c, p) > 1.5), 0.0004); return { m: q.m === 'altro' && mezzo ? mezzo : q.m, g, km: Math.round(q.km * 10) / 10, min: Math.round(q.min), ...(pt.length > 1 ? { p: codifica(pt) } : {}) };
+  const pt = q.m === 'aereo' ? [a, b] : snellisci(q.punti.filter((p) => !c || distanzaKm(c, p) > 1.5), 0.0004); return { m: q.m === 'altro' && mezzo ? mezzo : q.m, g, o: Math.round(q.o), km: Math.round(q.km * 10) / 10, min: Math.round(q.min), ...(pt.length > 1 ? { p: codifica(pt) } : {}) };
 }
 // Le tratte salvate prima della 2.15 con la partenza o l'arrivo nella città sbagliata
 export async function raddrizzaViaggi() {
@@ -43,9 +43,20 @@ export async function ritornoMancante(v) {
 export function mettiRitorno(v, r) { const ops = [{ t: 'fatto', cosa: `rit|${v.id}`.slice(0, 30) }]; if (r) ops.push({ t: 'viaggio', v: { ...v, mosse: [...v.mosse, { m: 'aereo', g: r.g, km: r.km, min: Math.round((r.km / 750) * 60 + 20), p: r.p, c: 1 }] } }); cambia({ t: 'insieme', ops }); }
 const fonteDi = (p) => (p.u ? `u${p.u}` : (p.d ? 'd' : `g${p.t ?? ''}`) + (p.r ? `.${p.r}` : '') + (p.w ? `w${p.w.length}` : ''));
 // La persona ha corretto la giornata: il viaggio la prende così com'è
+const sueDel = (v, g, p) => tratteDelGiorno(p).filter((q) => q.punti.length > 1 && nelViaggio(v, g, q.o, q.min)); // quello che si fa prima di partire o dopo il ritorno non è del viaggio
+export function riscritte(v, g, p) { const l = sueDel(v, g, p), vicine = attaccate(l); return l.map((q) => tratta(q, g, '', vicine.has(q))).filter(Boolean); }
+// Segna che quel giorno è già dentro il viaggio, così non si aggiunge una seconda volta
+export function segnaMesse(id, g, p, v) { const tutte = leggiLS(LS, {}) || {}; (tutte[id] = tutte[id] || {})[g] = { f: fonteDi(p), t: sueDel(v, g, p).map((q) => [Math.round(q.o), Math.round(q.km * 10) / 10]) }; scriviLS(LS, tutte); }
 export function riscriviGiorno(v, g, p) {
-  const l = tratteDelGiorno(p).filter((q) => q.punti.length > 1), vicine = attaccate(l), nuove = l.map((q) => tratta(q, g, '', vicine.has(q))).filter(Boolean).map((q) => ({ ...q, c: 1 })), altre = (v.mosse || []).filter((q) => q.g !== g), tutte = leggiLS(LS, {}) || {};
-  (tutte[v.id] = tutte[v.id] || {})[g] = { f: fonteDi(p), t: l.map((q) => [Math.round(q.o), Math.round(q.km * 10) / 10]) }; scriviLS(LS, tutte); cambia({ t: 'viaggio', v: { ...v, mosse: [...altre, ...nuove].sort((x, y) => String(x.g).localeCompare(String(y.g))).slice(0, MAX_TRATTE), mano: true } });
+  const nuove = riscritte(v, g, p).map((q) => ({ ...q, c: 1 })), altre = (v.mosse || []).filter((q) => q.g !== g); segnaMesse(v.id, g, p, v);
+  cambia({ t: 'viaggio', v: { ...v, mosse: [...altre, ...nuove].sort((x, y) => String(x.g).localeCompare(String(y.g))).slice(0, MAX_TRATTE), mano: true } });
+}
+// Cambia una tratta sola di un giorno (un volo messo o corretto): via dal viaggio quelle che non ci sono più, dentro quelle nuove. Il resto, anche messo a mano, non si tocca
+export function aggiornaGiorno(v, g, prima, dopo) {
+  const stessa = (a, b) => a.m === b.m && Math.abs(a.o - b.o) <= 1 && Math.abs(a.km - b.km) < 0.06, via = prima.filter((a) => !dopo.some((b) => stessa(a, b))), nuove = dopo.filter((b) => !prima.some((a) => stessa(a, b)) && b.punti.length > 1 && nelViaggio(v, g, b.o, b.min)); if (!via.length && !nuove.length) return false;
+  let mosse = (v.mosse || []).slice(); via.forEach((a) => { const i = mosse.findIndex((q) => q.g === g && Math.abs(q.km - a.km) <= Math.max(0.3, a.km * 0.02)); if (i >= 0) mosse.splice(i, 1); });
+  nuove.forEach((b) => { if (b.m === 'aereo') mosse = mosse.filter((q) => { if (q.m !== 'aereo' || !q.p || Math.abs(Date.parse(q.g || g) - Date.parse(g)) > 864e5) return true; const p = decodifica(q.p); return distanzaKm(p[0], b.punti[0]) > 90 || distanzaKm(p[p.length - 1], b.punti[b.punti.length - 1]) > 90; }); const z = tratta(b, g, ''); if (z) mosse.push({ ...z, c: 1 }); }); // lo stesso volo c'era già, visto da Google o messo a mano
+  percorsoDi(g).then((p) => { if (p) segnaMesse(v.id, g, p, v); }).catch(() => {}); cambia({ t: 'viaggio', v: { ...v, mosse: mosse.sort((x, y) => String(x.g).localeCompare(String(y.g))).slice(0, MAX_TRATTE) } }); return true;
 }
 export async function colmaViaggi() {
   const tutte = leggiLS(LS, {}) || {}, corso = leggiLS('gev.corso', null), dalGiorno = piu(oggi(), -GIORNI), ora = new Date().getHours() * 60 + new Date().getMinutes(), ops = []; let daSalvare = false;
@@ -56,7 +67,7 @@ export async function colmaViaggi() {
       const p = await percorsoDi(g).catch(() => null); if (!p || !(p.s.length || (p.w || []).length)) continue; const fonte = fonteDi(p), era = segni[g], sue = mosse.filter((q) => q.g === g), resto = sue.slice();
       if (!era && sue.length && (g !== oggi() || sue.some((q) => q.c))) continue; // quel giorno lo racconta già qualcun altro
       const tolte = []; if (era) era.t.forEach(([o, km]) => { const i = resto.findIndex((q) => !q.c && Math.abs(q.km - km) < 0.05); if (i < 0) tolte.push(o); else resto.splice(i, 1); }); // delle nostre, quelle che la persona ha tolto o corretto
-      const cambia1 = !era || era.f !== fonte, tutte1 = tratteDelGiorno(p).filter((q) => q.punti.length > 1);
+      const cambia1 = !era || era.f !== fonte, tutte1 = sueDel(v, g, p);
       if (era && cambia1 && resto.some((q) => !q.c)) { segni[g] = { f: fonte, t: tutte1.map((q) => [Math.round(q.o), -1]) }; segnato = true; continue; } // il giorno è stato riscritto dal file: va bene così
       const messe = cambia1 ? [] : era.t.slice(), nuove = [], vicine = attaccate(tutte1);
       for (const q of tutte1) { if (messe.some(([o]) => Math.abs(o - q.o) <= 12) || (cambia1 && tolte.some((o) => Math.abs(o - q.o) <= 40)) || (g === oggi() && p.d && ora - (q.o + q.min) < 20)) continue; const z = tratta(q, g, mezzo, vicine.has(q)); if (z) { nuove.push(z); messe.push([Math.round(q.o), z.km]); } } // quella ancora in corso si mette quando è finita

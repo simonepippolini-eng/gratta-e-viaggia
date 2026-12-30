@@ -4,7 +4,7 @@ import { oggi, dataLunga, plurale, leggiLS, scriviLS, ascolta } from './base.js'
 import { h } from './fogli.js';
 import { info } from './geo.js';
 import { icona } from './icone.js';
-import { dati, cambia, dateViaggio, tappeNeiGiorni, viaggioVero } from './dati.js';
+import { dati, cambia, dateViaggio, tappeNeiGiorni, viaggioVero, quotaDi } from './dati.js';
 
 export const haPassi = () => Object.keys(dati.passi).length > 0;
 export const quanti = (n) => Math.round(n).toLocaleString(LOC, { useGrouping: 'always' }); // 6.904, come sul widget
@@ -39,6 +39,8 @@ const PASSO = 0.0007, diGoogle = (g) => (dati.moto[g] || [0])[0], daiPassi = (g)
 export const kmPiedi = (g) => Math.max(diGoogle(g), daiPassi(g));
 export const kmStimati = (g) => daiPassi(g) > diGoogle(g);
 export const kmPiediDi = (anno) => [...new Set([...Object.keys(dati.moto), ...Object.keys(dati.passi)])].filter((g) => g.startsWith(anno)).reduce((a, g) => a + kmPiedi(g), 0);
+// I km a piedi di un viaggio intero
+export function kmPiediViaggio(v) { const d = dateViaggio(v); let s = 0; if (d.dal) for (let t = Date.parse(d.dal + 'T12:00:00Z'), k = 0; k < 400; t += 864e5, k++) { const g = new Date(t).toISOString().slice(0, 10); if (g > (d.al || d.dal) || g > oggi()) break; s += kmPiedi(g) * quotaDi(v, g); } return s; }
 // Il paese in cui eri quel giorno: l'ultima tappa raggiunta
 function paeseNelGiorno(v, g) { const l = tappeNeiGiorni(v).filter((p) => p.paese && p.data).sort((a, b) => a.data.localeCompare(b.data)), p = l.filter((q) => q.data <= g).pop() || l[0]; return p ? p.paese : v.paesi[0] || ''; }
 const casaK = () => dati.casa || (dati.zona && dati.zona.k) || '';
@@ -48,8 +50,8 @@ function dividi(tutti, anno) {
   dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).filter((q) => q.d.dal && q.d.dal <= oggi() && viaggioVero(q.v)).sort((a, b) => Date.parse(b.d.al) - Date.parse(b.d.dal) - (Date.parse(a.d.al) - Date.parse(a.d.dal))) // il più corto per ultimo: vale lui
     .forEach(({ v, d }) => { const t = new Date(d.dal + 'T12:00:00Z'); for (let i = 0; i < 400; i++) { const g = t.toISOString().slice(0, 10); if (g > d.al) break; dove.set(g, v); t.setUTCDate(t.getUTCDate() + 1); } });
   giorni.forEach(([g, n]) => {
-    tot += n; if (!record || n > record.n) record = { g, n }; const v = dove.get(g), k = v ? paeseNelGiorno(v, g) || casaK() : casaK();
-    if (k) paesi.set(k, (paesi.get(k) || 0) + n); if (v) { fuori += n; const z = viaggi.get(v.id) || { v, n: 0, giorni: 0 }; z.n += n; z.giorni++; viaggi.set(v.id, z); }
+    tot += n; if (!record || n > record.n) record = { g, n }; const v = dove.get(g), suoi = v ? Math.round(n * quotaDi(v, g)) : 0, k = v ? paeseNelGiorno(v, g) || casaK() : ''; // il giorno del ritorno, dopo che si è a casa, i passi non sono più del viaggio
+    if (k && suoi) paesi.set(k, (paesi.get(k) || 0) + suoi); if (casaK() && n > suoi) paesi.set(casaK(), (paesi.get(casaK()) || 0) + n - suoi); if (v) { fuori += suoi; const z = viaggi.get(v.id) || { v, n: 0, giorni: 0 }; z.n += suoi; z.giorni++; viaggi.set(v.id, z); }
   });
   const ordina = (m) => [...m].sort((a, b) => b.n - a.n);
   return { tot, fuori, giorni: giorni.length, record, paesi: ordina([...paesi].map(([k, n]) => ({ k, n }))), viaggi: ordina(viaggi.values()) };

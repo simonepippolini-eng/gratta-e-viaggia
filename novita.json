@@ -1,5 +1,29 @@
 [
   {
+    "v": "2.18",
+    "data": "2026-12-30",
+    "it": [
+      "Un viaggio finisce quando torni a casa, o quando lo dici tu. Quello che fai dopo resta in Attività e non entra più nel viaggio, nemmeno nei vecchi.",
+      "Ogni spostamento ha la sua schermata: solo la sua strada, col grafico della velocità sopra la mappa. Scorri col dito e il punto si muove; tocca la strada e il grafico va lì.",
+      "In auto punta, quote e quanto tempo a ogni velocità. A piedi passi, passo, battito e chilometro per chilometro. In treno i posti attraversati.",
+      "Voli: basta il numero per sapere compagnia e tratta. Quando atterri te lo chiedo io, e lo puoi mettere anche nei viaggi di anni fa. Con un account OpenSky gratuito arriva la rotta vera, con decollo, quota e atterraggio.",
+      "Treni, metro, tram e bus: trovo la corsa da solo negli orari pubblici, in tutto il mondo, con linea, verso, fermate e ritardo. La metro adesso è un mezzo.",
+      "Il film: scegli tu gli spostamenti da mettere. I chilometri sono gli stessi dappertutto.",
+      "Tutto rimesso in ordine: Viaggi, Attività e Ricordi con poche linguette, e una ricerca in alto che trova anche le funzioni.",
+      "Widget con la mappa: in viaggio mostra il viaggio, gli altri giorni quello che hai fatto oggi."
+    ],
+    "en": [
+      "A trip ends when you get home, or when you say so. What you do afterwards stays in Activity and no longer enters the trip, not even in old ones.",
+      "Every leg has its own screen: just its route, with the speed chart on top of the map. Slide your finger and the dot moves; tap the road and the chart jumps there.",
+      "By car: top speed, altitude and time at each speed. On foot: steps, pace, heart rate and kilometre by kilometre. By train: the places you passed.",
+      "Flights: the number is enough to know the airline and route. I ask when you land, and you can add it to trips from years ago too. With a free OpenSky account you get the actual path, with take-off, altitude and landing.",
+      "Trains, metro, trams and buses: I find the service in public timetables, anywhere in the world, with line, direction, stops and delay. The metro is now a means of transport.",
+      "The film: you choose which legs go in. Kilometres are the same everywhere.",
+      "Everything tidied up: Trips, Activity and Memories with a few tabs, and a search at the top that finds features too.",
+      "Map widget: it shows the trip when you're travelling, and what you did today otherwise."
+    ]
+  },
+  {
     "v": "2.17",
     "data": "2026-12-30",
     "it": [

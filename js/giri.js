@@ -5,7 +5,7 @@ import { $, periodo, plurale, oggi, uid } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, chiudiTutti, avviso } from './fogli.js';
 import { icona } from './icone.js';
 import { info, distanzaKm } from './geo.js';
-import { dati, visto, cambia, cambiaAnnullabile, dateViaggio, tappeNeiGiorni, viaggioVero } from './dati.js';
+import { dati, visto, cambia, cambiaAnnullabile, dateViaggio, tappeNeiGiorni, viaggioVero, orario } from './dati.js';
 import { MEZZI, tratteDi, kmMosse, perMezzo, codifica } from './mosse.js';
 import { unisciVicine, aeroporti, vicinoA } from './spostamenti.js';
 import { apriViaggio, modificaViaggio, puntiPercorso, tempo, invitoFilm } from './viaggi.js';
@@ -14,11 +14,12 @@ import { quanti } from './passi.js';
 import { TIPI, tipoDi, tipoViaggio, sceltaTipo, filtroTipi } from './tipi.js';
 import { diRoutine, kmRoutine } from './zona.js';
 import { mostraPercorso, chiudiSopra } from './vista.js';
+import { conto } from './conti.js';
 export { aeroporti, vicinoA };
 
 const p2 = (z) => [z.lon, z.lat], G = 864e5, giorni = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / G);
 // La casa di quel periodo: chi ha traslocato non è sempre partito da dove vive adesso
-function casaAl(g) {
+export function casaAl(g) {
   const z = dati.zona; if (!g || !z) return z; let m = 1e9, o = null; dati.tragitti.forEach((t) => [t.da, t.a].forEach((q) => { if (q.h !== 1) return; const d = Math.abs(giorni(t.g, g)); if (d < m) { m = d; o = q; } })); return o && m < 400 ? o : z;
 }
 // Le fermate di un viaggio: casa, gli aeroporti di passaggio, le mete, casa
@@ -64,12 +65,14 @@ function conScali(c, k) {
   if (c.some((q) => q.scalo)) return c; const mete = k.map((q, i) => (q.scalo || q.casa ? -1 : i)).filter((i) => i >= 0); if (!mete.length || c.length < 3 || !c[0].casa) return c; const su = k.slice(0, mete[0]).filter((q) => q.scalo), giu = k.slice(mete[mete.length - 1] + 1).filter((q) => q.scalo);
   return [c[0], ...su, ...c.slice(1, -1), ...(c[c.length - 1].casa ? [...giu, c[c.length - 1]] : [c[c.length - 1], ...giu])];
 }
+// Uscito di nuovo dopo il ritorno, o tornato prima della partenza: è un altro giro, anche se il giorno è lo stesso
+const fuoriOrario = (v, dal, al, g) => { if (!g.t) return false; const a = g.t[0], b = g.t[g.t.length - 1]; return (a.g === al && a.o >= orario(v, al)[1] - 5) || (b.g === dal && b.o + b.min <= orario(v, dal)[0] + 5); };
 // Tutti i giri di un anno (anno vuoto: tutti), dal primo all'ultimo
 export function giriDi(anno = '', aer = []) {
   const reg = giriDa(dati.tragitti.filter((t) => !diRoutine(t))), veri = dati.viaggi.map((v) => ({ v, d: dateViaggio(v) })).filter((q) => q.d.dal && q.d.dal <= oggi() && viaggioVero(q.v)), presi = new Set();
   // un giro che cade dentro un viaggio segnato è quel viaggio: nome, foto e mezzi sono i suoi
   veri.forEach((q) => {
-    const al = q.d.al || q.d.dal, dentro = reg.filter((g) => !g.v && g.dal <= al && g.al >= q.d.dal && giorni(q.d.dal, g.dal) >= -2 && giorni(al, g.al) <= 2); if (!dentro.length) return; presi.add(q.v.id);
+    const al = q.d.al || q.d.dal, dentro = reg.filter((g) => !g.v && !fuoriOrario(q.v, q.d.dal, al, g) && g.dal <= al && g.al >= q.d.dal && giorni(q.d.dal, g.dal) >= -2 && giorni(al, g.al) <= 2); if (!dentro.length) return; presi.add(q.v.id);
     const g = dentro.sort((a, b) => giorni(b.dal, b.al) - giorni(a.dal, a.al) || b.km - a.km)[0]; g.v = q.v; g.d = q.d; g.c = conScali(g.c, catena(q.v, aer)); if (kmMosse(q.v) > 1) g.km = kmMosse(q.v); if (q.d.dal < g.dal) g.dal = q.d.dal; if (al > g.al) g.al = al;
     // le mete delle giornate fatte da lì entrano nel giro
     const gia = new Set(g.c.map((x) => x.nome)), altre = dentro.filter((x) => x !== g).sort((a, b) => a.dal.localeCompare(b.dal)).flatMap(mete).filter((x) => !gia.has(x.nome) && gia.add(x.nome)); if (altre.length) g.c = g.c.length > 1 && g.c[g.c.length - 1].casa ? [...g.c.slice(0, -1), ...altre, g.c[g.c.length - 1]] : [...g.c, ...altre];
@@ -111,11 +114,11 @@ export async function apriGiri(anno) {
   const aer = await aeroporti(), tutti = giriDi('', aer), anni = [...new Set(tutti.map((g) => g.dal.slice(0, 4)))].sort().reverse(); if (!anno) [anno] = anni; let tipo = '', solo = '';
   apriFoglio({ nome: 'giri', titolo: 'I tuoi spostamenti', corpo: (c, f) => {
     if (!anno) { metti(c, [h('p.vuoto', 'Segna un viaggio con la data e qui vedi il giro che hai fatto.'), daGoogle()]); return; }
-    const l = giriDi(anno, aer), km = l.reduce((s, q) => s + q.km, 0), tipi = l.map(tipoGiro); if (tipo && !tipi.includes(tipo)) tipo = '';
+    const l = giriDi(anno, aer), km = conto(anno, { aer }).sui, tipi = l.map(tipoGiro); if (tipo && !tipi.includes(tipo)) tipo = '';
     const perTipo = l.filter((g, i) => !tipo || tipi[i] === tipo), ct = citta(perTipo).filter((q) => q.volte > 1); if (solo && !ct.some((q) => q.n === solo)) solo = '';
     const mostra = solo ? perTipo.filter((g) => mete(g).some((q) => q.nome === solo)) : perTipo, mesi = [...new Set(mostra.map((g) => g.dal.slice(0, 7)))];
     metti(c, [anni.length > 1 ? h('div.etichette.anni', { role: 'group', 'aria-label': 'Anno' }, anni.map((a) => h('button.etichetta', { type: 'button', 'aria-pressed': String(a === anno), onclick: () => { anno = a; solo = ''; tipo = ''; f.ridisegna(); } }, a))) : null,
-      h('p.testo', { style: 'margin-top:14px' }, tx`Nel ${anno}: ${plurale(l.length, 'giro', 'giri')}, ${quantiKm(km)}.`), kmRoutine(anno).n ? h('p.piccolo-testo', tx`Più ${quantiKm(kmRoutine(anno).km)} fra casa e lavoro, che non contano come viaggi.`) : null,
+      h('p.testo', { style: 'margin-top:14px' }, tx`Nel ${anno}: ${plurale(l.length, 'giro', 'giri')}, ${quantiKm(km)} sui mezzi.`), kmRoutine(anno).n ? h('p.piccolo-testo', tx`Più ${quantiKm(kmRoutine(anno).km)} fra casa e lavoro, che non contano come viaggi.`) : null,
       l.length ? bottone('.primario', 'percorso', 'Vedi tutto sulla mappa', () => { chiudiTutti(); tuttiSullaMappa(anno, mostra, mostra.reduce((s, q) => s + q.km, 0)); }) : null,
       l.length ? invitoFilm({ anno }, tx`Il film del ${anno}`, 'Tutti gli spostamenti visti dal satellite') : null,
       filtroTipi(tipi, tipo, (t) => { tipo = t; solo = ''; f.ridisegna(); }),
@@ -124,7 +127,7 @@ export async function apriGiri(anno) {
       h('section.sezione', h('h3', 'Manca qualcosa?'), h('div.lista', h('button.voce', { type: 'button', onclick: () => modificaViaggio(null) }, h('span.segno', icona('piu')), h('span.testi', h('b', 'Aggiungi un giro a mano'), h('small', 'Un viaggio con la data e le tappe')), icona('avanti', 18)),
         h('button.voce', { type: 'button', onclick: () => import('./tratte.js').then((m) => m.apriRevisione()) }, h('span.segno', icona('matita')), h('span.testi', h('b', 'Correggi mezzi e tratte'), h('small', 'Tutti gli spostamenti, anno per anno')), icona('avanti', 18)))),
       dati.tragitti.some((t) => t.f === 'g') ? null : daGoogle(),
-      dati.zona ? null : h('p.piccolo-testo', { style: 'margin-top:14px' }, 'Dimmi in che città vivi, in Altro: i giri partiranno da lì.')]);
+      dati.zona ? null : h('p.piccolo-testo', { style: 'margin-top:14px' }, 'Dimmi in che città vivi, nel tuo profilo: i giri partiranno da lì.')]);
   } });
 }
 const daGoogle = () => h('div.nota-strana', { style: 'margin-top:20px' }, h('p.testo', 'Qui ci sono solo i viaggi e i posti che hai segnato. Per vedere anche le giornate e i giri brevi dammi il file degli Spostamenti di Google.'), bottone('.secondario', 'cronologia', 'Scegli il file', () => import('./cronologia.js').then((m) => m.apriCronologia())));

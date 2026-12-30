@@ -3,7 +3,7 @@ import { dico, tx, LOC } from './lingua.js';
 import { oggi, dataLunga, leggiLS, scriviLS, limita, movimentoRidotto } from './base.js';
 import { h, metti } from './fogli.js';
 import { icona } from './icone.js';
-import { dati, dateViaggio, viaggioVero } from './dati.js';
+import { dati, dateViaggio, viaggioVero, nelViaggio, quotaDi } from './dati.js';
 import { distanzaKm } from './geo.js';
 import { MEZZI, decodifica } from './mosse.js';
 import { percorsoDi, tratteDelGiorno } from './percorsi.js';
@@ -19,7 +19,7 @@ function giorni(v) { const d = dateViaggio(v), o = []; if (!d.dal || !viaggioVer
 // Le tratte di ogni giorno: il percorso vero, o quelle del viaggio messe in fila se il percorso non c'è
 async function tratte(v, l) {
   const o = []; for (const g of l) {
-    const p = await percorsoDi(g).catch(() => null); let t = p ? tratteDelGiorno(p).filter((q) => q.punti.length > 1) : [];
+    const p = await percorsoDi(g).catch(() => null); let t = p ? tratteDelGiorno(p).filter((q) => q.punti.length > 1 && nelViaggio(v, g, q.o, q.min)) : [];
     if (!t.length) { let m = 540; t = (v.mosse || []).filter((q) => q.g === g && q.p).map((q) => { const min = q.min || Math.max(20, q.km * (q.m === 'piedi' ? 13 : q.m === 'aereo' ? 0.15 : 1)), z = { m: q.m, o: m, min, km: q.km, punti: decodifica(q.p), circa: true }; m += min + 30; return z; }); }
     o.push({ g, t: t.sort((a, b) => a.o - b.o) });
   } return o;
@@ -27,7 +27,7 @@ async function tratte(v, l) {
 // ---------- Le quote ----------
 // Un giorno: [[minuto, quota, mezzo, lon, lat]…]. Restano su questo dispositivo, così la volta dopo si vedono subito.
 const LS = 'gev.profili', peso = (d) => d.t.reduce((s, q) => s + q.punti.length * 7 + Math.round(q.km), 1);
-const lettere = Object.keys(MEZZI);
+const lettere = ['aereo', 'treno', 'auto', 'bus', 'nave', 'bici', 'piedi', 'altro', 'metro', 'tram']; // l'ordine è quello dei profili già salvati: i mezzi nuovi vanno in fondo
 function campioni(t) { // punti a distanza uguale lungo la tratta
   const a = t.punti, l = [0]; for (let i = 1; i < a.length; i++) l.push(l[i - 1] + distanzaKm(a[i - 1], a[i])); const tot = l[l.length - 1]; if (!(tot > 0.02)) return [];
   const n = Math.round(t.m === 'piedi' || t.m === 'bici' ? limita(tot / 0.08, 6, 110) : limita(tot / 2, 10, 60)), o = []; for (let k = 0, i = 1; k <= n; k++) { const d = (tot * k) / n; while (i < l.length - 1 && l[i] < d) i++; const u = limita((d - l[i - 1]) / Math.max(1e-9, l[i] - l[i - 1]), 0, 1); o.push([a[i - 1][0] + (a[i][0] - a[i - 1][0]) * u, a[i - 1][1] + (a[i][1] - a[i - 1][1]) * u, k / n]); } return o;
@@ -72,15 +72,15 @@ function striscia(l, { segna, giorno }) {
   const el = h('div.altimetria', h('div.quadro', scala, scorre), dice); el.vaiGiorno = (g) => { const i = l.findIndex((d) => d.g === g); if (i < 0) return; sopra = g; muta = true; scorre.scrollTo({ left: i * L - Math.max(0, (scorre.clientWidth - L) / 2), behavior: movimentoRidotto() ? 'auto' : 'smooth' }); setTimeout(() => { muta = false; }, 700); const suoi = punti.filter((p) => p.g === g); if (suoi.length) mostra(suoi.reduce((m, p) => (p.q > m.q ? p : m)).x); }; el.alta = alta; el.bassa = bassa; return el;
 }
 // ---------- La sezione ----------
-const firma = (v) => JSON.stringify([v.dal, v.al, (v.mosse || []).map((q) => [q.m, q.g, q.km])]);
+const firma = (v) => JSON.stringify([v.dal, v.al, v.parte, v.torna, (v.mosse || []).map((q) => [q.m, q.g, q.km])]);
 const fatte = new WeakMap(); // foglio → sezione: ridisegnando la pagina mappa e scorrimento restano dove sono
 export function sezioneAttivita(v, f) {
   const era = fatte.get(f); if (era && era.id === v.id && era.firma === firma(v)) { era.numeri(); return era.el; }
   const gs = giorni(v); if (!gs.length) return null; const uscite = () => dati.uscite.filter((u) => !u.x && u.g >= gs[0] && u.g <= gs[gs.length - 1]);
   const el = h('section.sezione.attivita-viaggio'), sopra = h('div'), sotto = h('div'), us = h('div'); el.append(sopra, sotto, us); let scelta = '', profilo = null, mappa = null;
   const numeri = () => {
-    const ms = Object.keys(MISURE).filter((m) => gs.some(MISURE[m][2])), tot = Object.fromEntries(ms.map((m) => [m, gs.reduce((s, g) => s + MISURE[m][2](g), 0)])), ul = uscite(); if (!ms.includes(scelta)) [scelta = ''] = ms; el.hidden = !ms.length && !profilo && !mappa;
-    const col = scelta ? gs.map(MISURE[scelta][2]) : [], max = Math.max(1e-9, ...col), tante = gs.length > 14;
+    const ms = Object.keys(MISURE).filter((m) => gs.some(MISURE[m][2])), tot = Object.fromEntries(ms.map((m) => [m, gs.reduce((s, g) => s + MISURE[m][2](g) * quotaDi(v, g), 0)])), ul = uscite().filter((u) => nelViaggio(v, u.g, u.o, u.min || 0)); if (!ms.includes(scelta)) [scelta = ''] = ms; el.hidden = !ms.length && !profilo && !mappa;
+    const col = scelta ? gs.map((g) => MISURE[scelta][2](g) * quotaDi(v, g)) : [], max = Math.max(1e-9, ...col), tante = gs.length > 14;
     metti((sopra.replaceChildren(), sopra), [h('h3', 'Attività del viaggio'),
       ms.length ? h('div.misure', { role: 'group', 'aria-label': 'Cosa guardare' }, ms.map((m) => h('button', { type: 'button', 'aria-pressed': String(m === scelta), onclick: () => { scelta = m; numeri(); } }, icona(MISURE[m][0], 20), h('b', MISURE[m][3](tot[m])), h('span', MISURE[m][1], m === 'salita' && gs.some(salitaStimata) ? h('small', 'stimato') : null))),
         profilo ? h('div', icona('vetta', 20), h('b', `${quanti(profilo.alta)} m`), h('span', 'Punto più alto')) : null) : null,

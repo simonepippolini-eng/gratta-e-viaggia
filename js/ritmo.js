@@ -11,8 +11,9 @@ export function senzaSalti(P) {
   for (let j = 0; j < n; j++) { s[j] = 1; for (let i = j - 1; i >= 0 && i >= j - 60; i--) { const v = s[i] + 1 - costo(P[i], P[j]); if (v > s[j]) { s[j] = v; da[j] = i; } } if (s[j] >= s[fine]) fine = j; }
   const o = []; for (let k = fine; k >= 0; k = da[k]) o.push(P[k]); o.reverse();
   // Con un punto ogni venti minuti la velocità non basta: un punto solo, lontano, in mezzo a una sosta nello stesso posto non è un viaggio finché un secondo punto non lo conferma
-  const fermo = (a, b) => a && b && distanzaKm(a.p, b.p) < 0.35;
-  return o.filter((q, i) => { const a = o[i - 1], b = o[i + 1]; return !(i > 1 && i < o.length - 2 && distanzaKm(a.p, q.p) > 1.5 && fermo(a, b) && b.t - a.t < 75 * MIN && fermo(o[i - 2], a) && fermo(b, o[i + 2])); });
+  // Le celle possono alternarsi più volte di fila (casa, lontano, casa, lontano): basta che attorno, prima e dopo, ci siano altri punti nello stesso posto
+  const fermo = (a, b, km) => distanzaKm(a.p, b.p) < Math.max(0.35, Math.min(1.2, km * 0.2)), attorno = (i, passo, km) => { let n = 0; for (let k = 1; k <= 6; k++) { const z = o[i + passo * k]; if (!z || Math.abs(z.t - o[i].t) > 12 * ORA) break; if (fermo(o[i], z, km)) n++; } return n; };
+  return o.filter((q, i) => { const a = o[i - 1], b = o[i + 1]; if (!a || !b || b.t - a.t >= 75 * MIN) return true; const km = distanzaKm(a.p, q.p); return !(km > 1.5 && fermo(a, b, km) && attorno(i - 1, -1, km) && attorno(i + 1, 1, km)); });
 }
 // ---------- A piedi o su un mezzo ----------
 const strada = (P, a, b) => { let k = 0; for (let i = a + 1; i <= b; i++) k += distanzaKm(P[i - 1].p, P[i].p); return k; };
@@ -31,12 +32,24 @@ export function pezzi(P) {
   }); unisci(); return l;
 }
 // ---------- Le stazioni ----------
-let griglia = null, lista = null;
-export function caricaStazioni() {
-  if (!lista) lista = fetch('dati/stazioni.json').then((r) => (r.ok ? r.json() : Promise.reject(new Error('stazioni')))).then((d) => { const g = new Map(), nomi = d.n.split('\n'); let la = 0, lo = 0; nomi.forEach((n, i) => { la += d.la[i]; lo += d.lo[i]; const s = { n, p: [lo / 1e3, la / 1e3] }, k = `${Math.floor(la / 100)}|${Math.floor(lo / 100)}`; if (!g.has(k)) g.set(k, []); g.get(k).push(s); }); griglia = g; }).catch(() => { lista = null; });
-  return lista;
+// Un elenco di fermate diviso in caselle di un decimo di grado. Il file si scarica una volta sola, quando serve
+function fermate(file) {
+  let griglia = null, lista = null;
+  const carica = () => { if (!lista) lista = fetch(file).then((r) => (r.ok ? r.json() : Promise.reject(new Error('stazioni')))).then((d) => { const g = new Map(), nomi = d.n.split('\n'); let la = 0, lo = 0; nomi.forEach((n, i) => { la += d.la[i]; lo += d.lo[i]; const s = { n, p: [lo / 1e3, la / 1e3] }, k = `${Math.floor(la / 100)}|${Math.floor(lo / 100)}`; if (!g.has(k)) g.set(k, []); g.get(k).push(s); }); griglia = g; }).catch(() => { lista = null; }); return lista; };
+  const cerca = (p, km = 0.5) => { if (!griglia) return null; const la = Math.floor(p[1] * 10), lo = Math.floor(p[0] * 10); let m = km, o = null; for (let a = la - 1; a <= la + 1; a++) for (let b = lo - 1; b <= lo + 1; b++) for (const s of griglia.get(`${a}|${b}`) || []) { const d = distanzaKm(s.p, p); if (d < m) { m = d; o = s; } } return o; };
+  return [carica, cerca];
 }
-export function stazione(p, km = 0.5) { if (!griglia) return null; const la = Math.floor(p[1] * 10), lo = Math.floor(p[0] * 10); let m = km, o = null; for (let a = la - 1; a <= la + 1; a++) for (let b = lo - 1; b <= lo + 1; b++) for (const s of griglia.get(`${a}|${b}`) || []) { const d = distanzaKm(s.p, p); if (d < m) { m = d; o = s; } } return o; }
+export const [caricaStazioni, stazione] = fermate('dati/stazioni.json');
+export const [caricaMetro, fermataMetro] = fermate('dati/metro.json'); // le fermate della metropolitana di tutto il mondo, da OpenStreetMap
+// Si è entrati in una fermata della metro e usciti da un'altra: poteva essere la metro. { da, a } o null
+export function forseMetro(punti, min) {
+  const a = fermataMetro(punti[0], 0.28), b = fermataMetro(punti[punti.length - 1], 0.28); if (!a || !b || a.n === b.n) return null; const km = distanzaKm(a.p, b.p), v = km / Math.max(min / 60, 1 / 60); return km >= 0.5 && km <= 45 && v > 7 && v < 75 ? { da: a, a: b } : null;
+}
+// Era la metro davvero? Sottoterra il GPS sparisce e ricompare alle fermate; in auto i punti ci sono per tutta la strada
+export function inMetro(P) {
+  const n = P.length, tot = P[n - 1].t - P[0].t; if (n < 2 || !(tot > 0) || !forseMetro(P.map((q) => q.p), tot / MIN)) return false; let buio = 0; for (let i = 1; i < n; i++) if (P[i].t - P[i - 1].t >= 100e3 && distanzaKm(P[i - 1].p, P[i].p) > 0.35) buio += P[i].t - P[i - 1].t;
+  if (buio >= tot * 0.5) return true; const viste = P.map((q) => fermataMetro(q.p, 0.16)), nomi = new Set(viste.filter(Boolean).map((s) => s.n)); return nomi.size >= 3 && viste.filter(Boolean).length >= n * 0.8;
+}
 // Un tratto su un mezzo, visto dal telefono: si taglia dove si è cambiato, cioè nelle soste in stazione, e si capisce se era un treno
 export function cambi(P) {
   const n = P.length, tagli = []; for (let i = 0; i < n - 1;) { let j = i; while (j + 1 < n && distanzaKm(P[i].p, P[j + 1].p) < 0.3) j++; const s = P[j].t - P[i].t >= 2.4 * MIN && i > 0 && j < n - 1 && stazione(P[i].p, 0.6); if (s) { tagli.push({ i, j, min: (P[j].t - P[i].t) / MIN }); i = j + 1; } else i++; }
@@ -60,7 +73,7 @@ export function dividiTratta(q, pt) {
 // { v: velocità in km/h a tempi uguali, s: [[quando 0-1000, minuti fermo, dove 0-1000]] }. Pesa poche decine di lettere e resta insieme al percorso.
 export function andamento(P, m) {
   const n = P.length, T0 = P[0].t, tot = P[n - 1].t - T0; if (n < 5 || tot < 4 * MIN) return null; const c = [0]; for (let i = 1; i < n; i++) c.push(c[i - 1] + distanzaKm(P[i - 1].p, P[i].p)); const km = c[n - 1]; if (!(km > 0.2)) return null;
-  const a = (t) => { let i = 1; while (i < n - 1 && P[i].t < t) i++; const u = (t - P[i - 1].t) / Math.max(1, P[i].t - P[i - 1].t); return c[i - 1] + (c[i] - c[i - 1]) * Math.max(0, Math.min(1, u)); }, k = Math.max(6, Math.min(48, Math.round(tot / MIN / 2), n)), v = []; for (let i = 0; i < k; i++) v.push(Math.round((a(T0 + (tot * (i + 1)) / k) - a(T0 + (tot * i) / k)) / (tot / k / ORA)));
+  const a = (t) => { let i = 1; while (i < n - 1 && P[i].t < t) i++; const u = (t - P[i - 1].t) / Math.max(1, P[i].t - P[i - 1].t); return c[i - 1] + (c[i] - c[i - 1]) * Math.max(0, Math.min(1, u)); }, k = Math.max(6, Math.min(120, Math.round(tot / MIN / (tot < 60 * MIN ? 1 : 2)), n)), v = []; for (let i = 0; i < k; i++) v.push(Math.round((a(T0 + (tot * (i + 1)) / k) - a(T0 + (tot * i) / k)) / (tot / k / ORA)));
   // fermo, o quasi: almeno cinque minuti sotto i 4 km/h su un mezzo, lontano da partenza e arrivo
   const s = []; if (m !== 'piedi' && m !== 'bici' && m !== 'aereo') for (let i = 0; i < n - 1;) { let j = i; while (j + 1 < n && distanzaKm(P[i].p, P[j + 1].p) < 0.35) j++; const min = (P[j].t - P[i].t) / MIN; if (min >= 5 && c[i] > km * 0.02 && c[j] < km * 0.98) { s.push([Math.round(((P[i].t - T0) / tot) * 1000), Math.round(min), Math.round((c[i] / km) * 1000)]); i = j + 1; } else i++; }
   return { v, ...(s.length ? { s: s.sort((x, y) => y[1] - x[1]).slice(0, 6).sort((x, y) => x[0] - y[0]) } : {}) };

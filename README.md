@@ -17,21 +17,21 @@ La mappa del mondo da grattare, con i posti dove sei stato e con chi c'eri.
 - **Da Google Maps.** Legge sul dispositivo il file degli Spostamenti esportato dal telefono (Google non li dà alle app in nessun altro modo) e propone paesi, regioni, viaggi, uscite e tutti gli spostamenti: date, tappe con il nome del comune, scali aerei, mezzi, chilometri e percorso vero sulla mappa. Prima di aggiungere fa qualche domanda, una scheda alla volta (era un trekking? era lavoro? con che mezzo?), e dice quante ne mancano. Del file tiene una copia compressa, sul dispositivo e nel Drive (si può spegnere e cancellare): quando la lettura migliora se lo rilegge da sola. Se vuoi, propone anche il posto dove sei ora.
 - **Da stampare e condividere.** Poster in PDF, SVG e immagine (da A4 ad A0, quadri, cornici Frameo), video della grattata, adesivo trasparente, video del giro per la cornice.
 - **Modalità cornice.** Con `#cornice` alla fine dell'indirizzo la mappa gira da sola a tutto schermo.
-- **Si aggiorna.** A ogni apertura cerca una versione nuova e la propone con l'elenco delle novità. Da «Altro» si può cercare a mano. La cornice si aggiorna da sola.
+- **Si aggiorna.** A ogni apertura cerca una versione nuova e la propone con l'elenco delle novità. Dal profilo si può cercare a mano. La cornice si aggiorna da sola.
 - **I tuoi spostamenti.** Tutti i giri di un anno, anche in giornata, da casa alle mete e ritorno, con le città e quante volte, i mezzi (si correggono) e tutto l'anno sulla mappa. Vengono dal file di Google, dal diario dell'app Android, dai viaggi e dai posti con la data. Contano le zone: posti a meno di 40 km fra loro sono una tappa sola, e i giri attorno a casa non sono viaggi.
 - **Attività.** I passi di oggi stanno sulla mappa, anche piccoli in basso a destra; un tocco apre la sezione del fitness: giorno, settimana, mese, anno o sempre, con passi, dislivello, chilometri a piedi e in bici. Di ogni giorno si vedono le uscite (camminata, trekking, corsa, bici), il percorso sulla mappa, il profilo del terreno e le soste con gli orari. Oggi, nell'app Android, c'è anche «Altezza adesso», che si muove mentre sali le scale.
 - **Il viaggio in corso.** Quando sei fuori casa l'app lo nota, lo dice e chiede se ha ragione; confermato, lo tiene aggiornato in cima ad Attività e al ritorno lo chiude con il riassunto.
 - **Indietro di un passo alla volta**, dai pannelli fino alla mappa; nell'app si esce con due tocchi.
 - **Il dislivello delle uscite** si ricava dal percorso e dalle quote del terreno, quando il telefono non l'ha misurato.
 - **Che viaggio era.** Vacanza, weekend, gita, camminata, lavoro o ritorno a casa: lo riconosce da giorni feriali, feste, notti e chilometri a piedi, e si cambia con un tocco.
-- **App Android.** Si scarica dal sito: Altro, «Metti il mappamondo sulla Home». Apre questo stesso sito e aggiunge quello che un sito non può fare:
+- **App Android.** Si scarica dal sito: profilo, «Metti il mappamondo sulla Home». Apre questo stesso sito e aggiunge quello che un sito non può fare:
   - **cinque widget** a sfondo trasparente con il mappamondo che gira: 2×2 e 3×3, oppure con ora e luogo sotto (2×3) o a destra (3×2 e 5×3). Ognuno si compone da sé: sei mappamondi e cinque orologi, da abbinare come si vuole. «Dal vivo» è la Terra com'è in quel momento, con giorno, notte e luci delle città. Se si vuole, le girano attorno il Sole e la Luna, sopra il punto della Terra in cui adesso sono a picco e con la Luna nella sua fase (le distanze non sono in scala); il mondo resta grande uguale, sono loro a uscire dai bordi o a passare sopra l'orologio. Ogni pezzo si accende e si spegne da «Componi»: orario, data, posto, meteo con i gradi, passi, altezza a cui sei adesso, bandierine dei paesi visitati (montate come i nastrini di una divisa) e una bandierina in rilievo nel punto dove sei. Toccando il mappamondo, questo cresce a tutto schermo con la Home in trasparenza dietro e si gira con il dito; dopo qualche secondo torna al suo posto;
   - **i viaggi segnati da soli**: il telefono annota dove si trova e al rientro propone il viaggio da confermare;
   - **la posizione a tre livelli**: Spenta, Normale (un punto ogni venti minuti circa, senza GPS apposta) e Precisa (GPS, un punto ogni mezzo minuto mentre ti muovi). La Precisa la accendi tu o il messaggio che arriva in viaggio, e resta accesa finché non la spegni; con poca batteria si passa a Normale e si riaccende riaprendo l'app. Se manca un pezzo di registrazione l'app lo dice e lo recupera da un file nuovo di Google. I punti non passano mai 1 MB;
   - **i messaggi**: «Ho visto che sei in viaggio», un paese nuovo da grattare, il bentornato e qualche battuta. Al massimo due al giorno, mai di notte né mentre ti muovi;
   - **i passi**, per anno, paese e viaggio, con i loro traguardi: li conta il telefono, senza Google Fit né altre app; e **il dislivello**, da un'app della salute se c'è, altrimenti dal barometro con il percorso preciso acceso, scale comprese (ascensore e auto no);
   - **l'altezza di adesso**, in metri sul mare: la base è il terreno nel punto in cui sei, poi il barometro segue scale e salite finché l'app è aperta o il percorso preciso è acceso. Ad app chiusa si aggiorna con la posizione, ogni venti minuti circa.
-  I permessi si chiedono tutti insieme prima di entrare; se ne manca uno, un triangolo rosso sulla mappa e su «Altro» dice cosa l'app non può fare.
+  I permessi si chiedono tutti insieme prima di entrare; se ne manca uno, un triangolo rosso sulla mappa e sul profilo dice cosa l'app non può fare.
 - **Italiano e inglese**, installabile come app, funziona anche senza rete. Tenendo premuta l'icona si va dritti a «Gratta», «Il mio anno» o «Viaggi».
 
 ## Dati e privacy
@@ -79,7 +79,14 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `js/feste.js` | I fuochi di Capodanno che seguono la mezzanotte e il drago del Capodanno cinese |
 | `js/colma.js` | Mette nei viaggi gli spostamenti di ogni giorno presi dai percorsi, senza toccare le correzioni |
 | `js/zona.js` | Casa, lavoro e posti di tutti i giorni: l'ellisse in cui i chilometri contano ma non sono viaggi |
-| `js/giorno.js` | La giornata vista da dentro: mappa, numeri, pezzi in fila; dettagli e correzioni di ogni pezzo |
+| `js/giorno.js` | La giornata vista da dentro: mappa, numeri, pezzi in fila |
+| `js/tratta.js` | Uno spostamento solo a tutta schermata: grafico sopra la mappa, numeri secondo il mezzo, momenti, correzioni (mezzo, dividere, unire, togliere) |
+| `js/marcia.js` | Velocità e quota misurate dal telefono: punta vera, volo visto dal finestrino, decollo e atterraggio |
+| `js/voli.js`, `dati/icao.json` | I voli: dal numero alla compagnia (adsbdb), la rotta vera (OpenSky, con la chiave della persona, o un file KML/CSV), la domanda all'atterraggio |
+| `js/corse.js`, `dati/metro.json` | Che treno, metro, tram o bus era: la corsa trovata negli orari di Transitous; fermate della metro di tutto il mondo |
+| `js/confini.js` | Dove comincia e dove finisce un viaggio, al minuto; quello che sta fuori resta in Attività |
+| `js/conti.js`, `montaggio.js` | I conti dell'anno, in un posto solo; cosa mettere nel film |
+| `js/funzioni.js` | L'elenco di tutto quello che l'app sa fare, per la ricerca e «Dove trovo cosa» |
 | `js/ritmo.js`, `dati/stazioni.json` | Falsi contatti, a piedi o su un mezzo, cambi in stazione, velocità e fermate |
 | `js/orologio.js` | Le attività dell'orologio: come si leggono i file .fit, .gpx, .tcx e .zip |
 | `js/collega.js` | Le fonti che scaricano da sole: Garmin (chiave personale) e Connessione Salute; cosa manca, storico all'indietro, doppioni |
@@ -110,6 +117,8 @@ A ogni rilascio, insieme: si aumenta la versione della cache in `sw.js` (è quel
 
 ## Crediti
 
-Stazioni ferroviarie: [trainline-eu/stations](https://github.com/trainline-eu/stations), licenza ODbL 1.0.
+Stazioni ferroviarie: [trainline-eu/stations](https://github.com/trainline-eu/stations), licenza ODbL 1.0. Fermate della metropolitana: © OpenStreetMap contributors, licenza ODbL 1.0, estratte da [voronoi-subway-map](https://github.com/hashier/voronoi-subway-map).
+
+Linee e orari di treni, metro, tram e bus: [Transitous](https://transitous.org/sources/), gratuito solo per progetti aperti e senza scopo di lucro. Numeri dei voli: [adsbdb](https://www.adsbdb.com/). Rotte dei voli: [OpenSky Network](https://opensky-network.org/), solo per uso non commerciale. Prima di pubblicare l'app sul Play Store, o di farla pagare, serve il loro consenso o un'altra fonte.
 
 Musica del riepilogo: «Giro del mondo», scritta per quest'app; suoni di FluidR3 GM e MuseScore General (licenza MIT). Confini, regioni, fiumi, monti e nomi: Natural Earth (pubblico dominio). Aeroporti: OurAirports (pubblico dominio). Meteo e quote delle città: [Open-Meteo](https://open-meteo.com/) e Copernicus DEM (CC BY 4.0). Dislivello delle uscite: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) di Mapzen (SRTM, EU-DEM e altre fonti). Mappe dei percorsi: © OpenStreetMap. Bandierine del widget: flag-icons (licenza MIT). Ricerca dei posti: OpenStreetMap Nominatim; città: GeoNames (CC BY 4.0), con i nomi ufficiali dei comuni italiani dell'Istat (CC BY 3.0 IT). Foto della Terra: NASA Blue Marble e NASA GIBS; film degli spostamenti: [Sentinel-2 cloudless](https://s2maps.eu) di EOX IT Services GmbH (contiene dati Copernicus Sentinel modificati 2016 e 2017, CC BY 4.0); luci delle città nel mappamondo «Dal vivo»: NASA Black Marble. Bandiere: Twemoji Country Flags (codice MIT, disegni CC-BY 4.0). Caratteri: Onest, Unbounded e IM Fell English di Igino Marini (OFL). Video: mp4-muxer e webm-muxer (MIT). PDF: jsPDF e svg2pdf.js (MIT). Incisioni, pergamena e mappamondo della carta antica sono originali.

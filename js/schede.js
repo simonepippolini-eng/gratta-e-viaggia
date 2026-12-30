@@ -1,9 +1,10 @@
 // Schede di paesi, regioni e posti; ricerca; legenda.
 import { LINGUA, dico, tx } from './lingua.js';
-import { semplifica, oggi, dataLunga, dataBreve, plurale, bandieraDa, uid } from './base.js';
+import { semplifica, oggi, dataLunga, dataBreve, periodo, plurale, bandieraDa, uid } from './base.js';
+import { cercaFunzioni, apriGuida } from './funzioni.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, chiudiTutti, avviso, conferma } from './fogli.js';
 import { icona } from './icone.js';
-import { dati, cambia, cambiaAnnullabile, visto, vistaR, volteDi, volteR, postiDi, viaggioDi, regioneDiPosto, ultimaPaese, ultimaRegione, aspettoPaese, aspettoRegione, regioniGrattate, compagniIn, paesiDelViaggio, visiteInPiu, metaVicina } from './dati.js';
+import { dati, cambia, cambiaAnnullabile, visto, vistaR, volteDi, volteR, postiDi, viaggioDi, regioneDiPosto, ultimaPaese, ultimaRegione, aspettoPaese, aspettoRegione, regioniGrattate, compagniIn, paesiDelViaggio, dateViaggio, visiteInPiu, metaVicina } from './dati.js';
 import { info, CONTINENTI, caricaRegioni, regioniDi, infoRegione, regioneDi, paeseDi, daAlpha2, cercaPaesi, chiaviPaesi } from './geo.js';
 import { nomeRegione } from './nomi.js';
 import { css, descrivi, METALLI, ETICHETTE_VOLTE, RAME, tinte } from './metalli.js';
@@ -206,10 +207,11 @@ export function cittaVicina(l, lon, lat, km, k = '') {
   v.sort((a, b) => a[0] - b[0]);
   return ((k && v.slice(0, 40).find((z) => paeseDi(z[1].lon, z[1].lat, 15) === k)) || v[0] || [0, null])[1];
 }
-export function apriCerca({ soloPosti = false, paese = '', titolo = '', scelto = null } = {}) {
+// tutto: la ricerca in alto sulla mappa, che trova anche le funzioni dell'app; il pulsante dorato serve invece ad aggiungere
+export function apriCerca({ soloPosti = false, paese = '', titolo = '', scelto = null, tutto = false } = {}) {
   let turno = 0, online = null;
-  apriFoglio({ nome: 'cerca', classe: 'alto', titolo: titolo || 'Dove sei stato?', vivo: false, corpo: (c, f) => {
-    const campo = h('input', { type: 'search', enterkeyhint: 'search', placeholder: soloPosti ? 'Città, monumento, indirizzo' : 'Un paese, una città, un viaggio, una persona', 'aria-label': 'Cerca', autocomplete: 'off', spellcheck: 'false', autofocus: true }), lista = h('div', { 'aria-live': 'polite' });
+  apriFoglio({ nome: 'cerca', classe: 'alto', titolo: titolo || (tutto ? 'Cerca' : 'Cosa aggiungi?'), vivo: false, corpo: (c, f) => {
+    const campo = h('input', { type: 'search', enterkeyhint: 'search', placeholder: soloPosti ? 'Città, monumento, indirizzo' : tutto ? 'Un posto, un viaggio, o cosa vuoi fare' : 'Un paese o una città', 'aria-label': 'Cerca', autocomplete: 'off', spellcheck: 'false', autofocus: true }), lista = h('div', { 'aria-live': 'polite' });
     const prendi = (s, qui = false) => { const q = conPaese(s); if (scelto) { chiudiFoglio(f); scelto(q); } else if (qui || soloPosti) apriPosto({ scelta: q }); else apriCitta(q); };
     const voce = (segno, b, s, fai, fine) => h('button.voce', { type: 'button', onclick: fai }, h('span.segno', segno), h('span.testi', h('b', b), s ? h('small', s) : null), fine || null);
     const vocePaese = (k) => voce(info(k).f, info(k).n, CONTINENTI[info(k).c], () => { if (visto(k)) apriPaese(k); else { chiudiTutti(); vaiPaese(k); apriGrattata({ k }, { dopo: dopoPaese }); } }, h('span.fine' + (visto(k) ? '' : '.oro'), visto(k) ? nVisite(volteDi(k)) : 'Da grattare'));
@@ -217,8 +219,9 @@ export function apriCerca({ soloPosti = false, paese = '', titolo = '', scelto =
     const inizio = () => {
       const qui = voce(icona('qui'), 'Sono qui adesso', 'Usa la posizione del dispositivo', async (e) => { const b = e.currentTarget; b.disabled = true; avviso('Cerco dove sei…'); try { prendi(await doveSono(), true); } catch (er) { avviso(er.message, { ms: 5000 }); } b.disabled = false; });
       if (soloPosti) { lista.replaceChildren(sez('', [qui])); return; }
+      if (tutto) { const v = dati.viaggi.map((x) => ({ x, d: dateViaggio(x) })).filter((q) => q.d.dal && q.d.dal <= oggi()).sort((a, b) => b.d.dal.localeCompare(a.d.dal)).slice(0, 3); lista.replaceChildren(...[sez('Gli ultimi viaggi', v.map(({ x, d }) => voce(icona('viaggi'), x.nome, periodo(d.dal, d.al), () => apriViaggio(x.id)))), sez('Vai a', [...['film', 'garmin', 'oggi', 'widget'].flatMap((q) => cercaFunzioni(q, 1)), voce(icona('cerca'), 'Dove trovo cosa', 'Tutto quello che l\'app sa fare', apriGuida, icona('avanti', 18))])].filter(Boolean)); return; }
       const des = dati.desideri.filter((k) => !visto(k)), daV = [...new Set(dati.viaggi.filter((v) => !v.dal || v.dal <= oggi()).flatMap(paesiDelViaggio))].filter((k) => !visto(k));
-      lista.replaceChildren(...[sez('', [qui, voce(icona('monete'), 'Un viaggio già fatto', 'Paesi, regioni e città tutti insieme', () => import('./componi.js').then((m) => m.apriComponi())), voce(icona('calendario'), 'Un viaggio da fare', 'Le date e il conto alla rovescia', () => modificaViaggio(null))]), sez('Da grattare, dai tuoi viaggi', daV.map(vocePaese)), sez('Dove vuoi andare', [...dati.mete.map(rigaMeta), ...des.filter((k) => !dati.mete.some((p) => p.paese === k)).map(vocePaese)]), sez('Tutti i paesi', chiaviPaesi.map(vocePaese))].filter(Boolean));
+      lista.replaceChildren(...[sez('', [qui, voce(icona('monete'), 'Un viaggio già fatto', 'Paesi, regioni e città tutti insieme', () => import('./componi.js').then((m) => m.apriComponi())), voce(icona('calendario'), 'Un viaggio da fare', 'Le date e il conto alla rovescia', () => modificaViaggio(null)), voce(icona('aereo'), 'Un volo che hai preso', 'Basta il numero', () => import('./voli.js').then((m) => m.apriVolo({})))]), sez('Da grattare, dai tuoi viaggi', daV.map(vocePaese)), sez('Dove vuoi andare', [...dati.mete.map(rigaMeta), ...des.filter((k) => !dati.mete.some((p) => p.paese === k)).map(vocePaese)]), sez('Tutti i paesi', chiaviPaesi.map(vocePaese))].filter(Boolean));
     };
     const aggiorna = async () => {
       const q = campo.value, s = semplifica(q), mio = ++turno;
@@ -233,6 +236,7 @@ export function apriCerca({ soloPosti = false, paese = '', titolo = '', scelto =
         parti.push(sez('Paesi', cercaPaesi(q, 6).map(vocePaese)));
         parti.push(sez('I tuoi viaggi', dati.viaggi.filter((v) => dentro(semplifica(v.nome)) < 9).slice(0, 5).map((v) => voce(icona('viaggi'), v.nome, dataBreve(v.dal), () => apriViaggio(v.id)))));
         parti.push(sez('I tuoi posti', dati.posti.filter((p) => dentro(semplifica(p.nome)) < 9 || (s.length > 3 && semplifica(p.nota).includes(s))).slice(0, 6).map((p) => rigaPosto(p))));
+        const fz = cercaFunzioni(q); if (fz.length) parti.push(sez('Nell\'app', fz));
         parti.push(sez('Persone', dati.persone.filter((p) => dentro(semplifica(p.nome)) < 9).map((p) => voce(icona('persona'), p.nome, '', () => apriPersona(p.id)))));
       }
       parti.push(sez(soloPosti ? '' : 'Città', cit.map((x) => voce(info(x.k).f, x.n, info(x.k).n, () => prendi({ lat: x.lat, lon: x.lon, nome: x.n, desc: info(x.k).n, paese: x.k })))));
