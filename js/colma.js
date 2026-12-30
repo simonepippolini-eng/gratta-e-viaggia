@@ -1,7 +1,7 @@
 // Quello che il telefono e Google sanno di ogni giorno finisce nel viaggio di quel giorno, da solo. Si aggiunge e basta: le tratte corrette a mano restano, quelle tolte non tornano.
 import { leggiLS, scriviLS, oggi } from './base.js';
 import { dati, cambia, dateViaggio, viaggioVero, nelViaggio } from './dati.js';
-import { percorsoDi, tratteDelGiorno } from './percorsi.js';
+import { percorsoDi, tratteDelGiorno, tuttiVoli } from './percorsi.js';
 import { codifica, decodifica, lunghezza, raddrizza, snellisci, MAX_TRATTE } from './mosse.js';
 import { distanzaKm } from './geo.js';
 import { aeroporti, vicinoA } from './spostamenti.js';
@@ -14,7 +14,7 @@ export const giornoNoto = (g) => noti.get(g) || '';
 export async function guardaGiorni() { const m = new Map(); for (let i = 0, g = oggi(); i < GIORNI; i++, g = piu(g, -1)) { const p = await percorsoDi(g).catch(() => null); if (p && (p.s.length || (p.w || []).length)) m.set(g, p.d ? 'd' : 'g'); } noti = m; }
 function tratta(q, g, mezzo, attaccata = false) { // attaccata: il primo o l'ultimo pezzo, fra casa e la stazione, fa parte del viaggio
   const c = casa(), a = q.punti[0], b = q.punti[q.punti.length - 1]; if (q.km < 0.8 || (!attaccata && c && distanzaKm(c, a) < VICINO && distanzaKm(c, b) < VICINO)) return null;
-  const pt = q.m === 'aereo' ? [a, b] : snellisci(q.punti.filter((p) => !c || distanzaKm(c, p) > 1.5), 0.0004); return { m: q.m === 'altro' && mezzo ? mezzo : q.m, g, o: Math.round(q.o), km: Math.round(q.km * 10) / 10, min: Math.round(q.min), ...(pt.length > 1 ? { p: codifica(pt) } : {}) };
+  const vera = q.m === 'aereo' && q.punti.length > 4 && !!(q.w && q.w.vera), pt = vera ? snellisci(q.punti, 0.02) : q.m === 'aereo' ? [a, b] : snellisci(q.punti.filter((p) => !c || distanzaKm(c, p) > 1.5), 0.0004); return { m: q.m === 'altro' && mezzo ? mezzo : q.m, g, o: Math.round(q.o), km: Math.round(q.km * 10) / 10, min: Math.round(q.min), ...(pt.length > 1 ? { p: codifica(pt) } : {}), ...(vera ? { vera: 1 } : {}) };
 }
 // Le tratte salvate prima della 2.15 con la partenza o l'arrivo nella città sbagliata
 export async function raddrizzaViaggi() {
@@ -51,11 +51,30 @@ export function riscriviGiorno(v, g, p) {
   const nuove = riscritte(v, g, p).map((q) => ({ ...q, c: 1 })), altre = (v.mosse || []).filter((q) => q.g !== g); segnaMesse(v.id, g, p, v);
   cambia({ t: 'viaggio', v: { ...v, mosse: [...altre, ...nuove].sort((x, y) => String(x.g).localeCompare(String(y.g))).slice(0, MAX_TRATTE), mano: true } });
 }
+// Un volo va fra chi arriva all'aeroporto e chi ne riparte. Molte tratte di un viaggio non hanno l'ora: il posto giusto lo dice la strada, cioè dove finisce quella prima e dove comincia quella dopo
+const capiDi = (q) => { if (!q || !q.p) return null; const p = decodifica(q.p); return p.length ? [p[0], p[p.length - 1]] : null; };
+function quantoStona(l, i, z) { // l senza il volo z, messo prima della tratta i: chilometri che non tornano
+  const c = capiDi(z); if (!c) return 0; let a = i - 1, b = i; while (a >= 0 && !l[a].p) a--; while (b < l.length && !l[b].p) b++; const u = capiDi(l[a]), d = capiDi(l[b]);
+  const ore = l.reduce((s, q, k) => (q.g === z.g && q.o != null && z.o != null && (k < i ? q.o > z.o + 5 : q.o < z.o - 5) ? s + 400 : s), 0); return (u ? distanzaKm(u[1], c[0]) : 60) + (d ? distanzaKm(c[1], d[0]) : 60) + ore;
+}
+function alSuoPosto(mosse, z) {
+  const l = mosse.slice().sort((x, y) => String(x.g).localeCompare(String(y.g))); let da = l.findIndex((q) => String(q.g) >= z.g), a = l.length; if (da < 0) da = l.length; for (let i = da; i < l.length; i++) if (String(l[i].g) > z.g) { a = i; break; }
+  let m = a, meno = Infinity; for (let i = da; i <= a; i++) { const k = quantoStona(l, i, z); if (k < meno - 0.5) { meno = k; m = i; } } l.splice(m, 0, z); return l;
+}
+// I voli dei viaggi che stanno fuori posto, o che hanno ancora la linea dritta mentre la rotta vera si sa: si sistemano a ogni apertura
+export async function rimettiVoli() {
+  const voli = await tuttiVoli().catch(() => []), ops = []; for (const v of dati.viaggi) {
+    let l = v.mosse || [], cambiato = false; if (!l.some((q) => q.m === 'aereo' && q.p)) continue;
+    l = l.map((q) => { if (q.m !== 'aereo' || !q.p || q.vera) return q; const c = capiDi(q), w = voli.find((x) => x.vera && Math.abs(Date.parse(x.g) - Date.parse(q.g)) <= 864e5 && distanzaKm(x.da.p, c[0]) < 90 && distanzaKm(x.a.p, c[1]) < 90), p = w && decodifica(w.p); if (!p || p.length < 5) return q; cambiato = true; return { ...q, g: w.g, o: Math.round(w.o), km: Math.round(w.km * 10) / 10, min: Math.round(w.min), p: codifica(snellisci(p, 0.02)), vera: 1 }; });
+    for (const z of l.filter((q) => q.m === 'aereo' && q.p)) { const i = l.indexOf(z), senza = l.filter((q) => q !== z), n = alSuoPosto(senza, z); if (n.indexOf(z) !== i && quantoStona(senza, i, z) > quantoStona(senza, n.indexOf(z), z) + 60) { l = n; cambiato = true; } }
+    if (cambiato) ops.push({ t: 'viaggio', v: { ...v, mosse: l } });
+  } if (ops.length) cambia(ops.length === 1 ? ops[0] : { t: 'insieme', ops }); return ops.length;
+}
 // Cambia una tratta sola di un giorno (un volo messo o corretto): via dal viaggio quelle che non ci sono più, dentro quelle nuove. Il resto, anche messo a mano, non si tocca
 export function aggiornaGiorno(v, g, prima, dopo) {
   const stessa = (a, b) => a.m === b.m && Math.abs(a.o - b.o) <= 1 && Math.abs(a.km - b.km) < 0.06, via = prima.filter((a) => !dopo.some((b) => stessa(a, b))), nuove = dopo.filter((b) => !prima.some((a) => stessa(a, b)) && b.punti.length > 1 && nelViaggio(v, g, b.o, b.min)); if (!via.length && !nuove.length) return false;
   let mosse = (v.mosse || []).slice(); via.forEach((a) => { const i = mosse.findIndex((q) => q.g === g && Math.abs(q.km - a.km) <= Math.max(0.3, a.km * 0.02)); if (i >= 0) mosse.splice(i, 1); });
-  nuove.forEach((b) => { if (b.m === 'aereo') mosse = mosse.filter((q) => { if (q.m !== 'aereo' || !q.p || Math.abs(Date.parse(q.g || g) - Date.parse(g)) > 864e5) return true; const p = decodifica(q.p); return distanzaKm(p[0], b.punti[0]) > 90 || distanzaKm(p[p.length - 1], b.punti[b.punti.length - 1]) > 90; }); const z = tratta(b, g, ''); if (z) mosse.push({ ...z, c: 1 }); }); // lo stesso volo c'era già, visto da Google o messo a mano
+  nuove.forEach((b) => { if (b.m === 'aereo') mosse = mosse.filter((q) => { if (q.m !== 'aereo' || !q.p || Math.abs(Date.parse(q.g || g) - Date.parse(g)) > 864e5) return true; const p = decodifica(q.p); return distanzaKm(p[0], b.punti[0]) > 90 || distanzaKm(p[p.length - 1], b.punti[b.punti.length - 1]) > 90; }); const z = tratta(b, g, ''); if (z) mosse = alSuoPosto(mosse, { ...z, c: 1 }); }); // lo stesso volo c'era già, visto da Google o messo a mano
   percorsoDi(g).then((p) => { if (p) segnaMesse(v.id, g, p, v); }).catch(() => {}); cambia({ t: 'viaggio', v: { ...v, mosse: mosse.sort((x, y) => String(x.g).localeCompare(String(y.g))).slice(0, MAX_TRATTE) } }); return true;
 }
 export async function colmaViaggi() {

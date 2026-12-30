@@ -30,7 +30,7 @@ export function pacchettoViaggio(id, { note = false, strada = false } = {}) {
   const o = { v: 2, i: v.condiviso || v.id, n: v.nome, d: [d.dal, d.al], m: dati.nome || '', k: paesiDelViaggio(v), c: v.con.map(personaDi).filter(Boolean).map((q) => q.nome),
     p: posti.map((p) => [p.id, p.nome, c5(p.lat), c5(p.lon), p.paese, regioneDiPosto(p), p.data, ...(note && p.nota ? [p.nota] : [])]), r: regs.map((r) => [r, nomeRegione(r)]) };
   if (note && v.nota) o.x = v.nota;
-  if (v.mosse) o.y = strada ? v.mosse.map((q) => [q.m, q.g, q.km, q.min, ...(q.p ? [q.p] : [])]) : perMezzo(v.mosse).map((q) => [q.m, d.dal, Math.round(q.km), q.min]);
+  if (v.mosse) o.y = strada ? v.mosse.map((q) => [q.m, q.g, q.km, q.min, ...(q.p ? [q.p, ...(q.vera ? [1] : [])] : [])]) : perMezzo(v.mosse).map((q) => [q.m, d.dal, Math.round(q.km), q.min]);
   return o;
 }
 export const linkViaggio = async (id, opz) => base() + '#viaggio=' + await impacca(pacchettoViaggio(id, opz));
@@ -46,7 +46,7 @@ export function controllaViaggio(o) {
     posti: l(o.p).slice(0, 400).filter((p) => Array.isArray(p) && isFinite(+p[2]) && isFinite(+p[3]) && Math.abs(p[2]) <= 90 && Math.abs(p[3]) <= 180)
       .map((p) => ({ id: t(p[0], 60) || uid(), nome: t(p[1], 80) || 'Posto', lat: +p[2], lon: +p[3], paese: paeseEsiste(String(p[4])) ? String(p[4]) : '', regione: t(p[5], 60), data: dataOk(p[6]) ? p[6] : '', nota: t(p[7], 500) })),
     regioni: Object.fromEntries(l(o.r).filter(Array.isArray).map((r) => [t(r[0], 60), t(r[1], 80)])),
-    mosse: pulisciMosse(l(o.y).filter(Array.isArray).map((q) => ({ m: q[0], g: q[1], km: q[2], min: q[3], p: q[4] }))),
+    mosse: pulisciMosse(l(o.y).filter(Array.isArray).map((q) => ({ m: q[0], g: q[1], km: q[2], min: q[3], p: q[4], vera: q[5] }))),
     foto: l(o.f).filter((f) => typeof f === 'string' && /^data:image\/jpeg;base64,[\w+/=]+$/.test(f) && f.length < 3e6).slice(0, 5),
   };
 }

@@ -26,7 +26,7 @@ export function capiGiusti(pt, prima, dopo) {
 export const raddrizza = (l) => l.map((q, i) => { if (q.m === 'aereo' || !q.punti || q.punti.length < 3) return q; const u = l[i - 1], d = l[i + 1], fine = (z) => z && z.punti && z.punti.length ? z.punti : null, p = capiGiusti(q.punti, fine(u) && u.punti[u.punti.length - 1], fine(d) && d.punti[0]); return p === q.punti ? q : { ...q, punti: p, km: Math.round(lunghezza(p) * 10) / 10, storta: true }; });
 // Le tratte di un viaggio pronte da disegnare; null se non c'è un tracciato vero
 export function tratteDi(v) {
-  const l = ((v && v.mosse) || []).filter((q) => q.p).map((q) => { const p = decodifica(q.p), volo = q.m === 'aereo'; return { volo, m: q.m, punti: volo && p.length > 2 ? [p[0], p[p.length - 1]] : p }; }).filter((q) => q.punti.length > 1); // un volo è un arco, anche se Google aveva segnato una strada
+  const l = ((v && v.mosse) || []).filter((q) => q.p).map((q) => { const p = decodifica(q.p), volo = q.m === 'aereo'; return { volo, m: q.m, ...(volo && q.vera ? { vera: true } : {}), punti: volo && p.length > 2 && !q.vera ? [p[0], p[p.length - 1]] : p }; }).filter((q) => q.punti.length > 1); // un volo è un arco, anche se Google aveva segnato una strada; vera: la rotta l'ha detta l'aereo
   return l.length ? l : null;
 }
 // Google scambia spesso un volo per un'auto o un treno: lo dicono la velocità in linea d'aria e i salti nel tracciato.

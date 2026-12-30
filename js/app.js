@@ -21,7 +21,7 @@ import { leggiHash } from './link.js';
 import { avviaAggiornamenti, versionePronta, apriNovita } from './aggiornamenti.js';
 import { avviaApp } from './app-android.js';
 import { tieniAccesa } from './preciso.js';
-import { raddrizzaViaggi } from './colma.js';
+import { raddrizzaViaggi, rimettiVoli } from './colma.js';
 import { app, aspettaApp, aggiornaDiario, daConfermare, apriConferma } from './diario.js';
 import { stato as statoCorso, daRispondere, apriCorso, dilloCorso, giornoNumero, situazione } from './corso.js';
 import { leggiPassi, quanti, haPassi } from './passi.js';
@@ -164,7 +164,7 @@ async function avvia() {
   if (leggiLS('gev.posizione', false) && !link) setTimeout(() => import('./cronologia.js').then((m) => m.controllaPosizione()).catch(() => {}), 2500);
   avviaAggiornamenti(); avviaApp(); setTimeout(() => sistemaNomi().catch(() => {}), 4000); setTimeout(() => { rileggiSeServe().then((ok) => { if (ok && novitaDalFile()) avviso('Ho riletto il tuo file di Google e ho trovato qualcosa di nuovo', { azione: 'Vedi', fai: apriNovitaDalFile, ms: 12000 }); }); }, 9000);
   // nell'app Android: i viaggi trovati dal telefono e i passi, a ogni apertura e quando si torna sull'app
-  if (!link) setTimeout(() => raddrizzaViaggi().then((n) => { if (n) avvisa('diario'); }).catch((e) => console.warn('capi', e)), 3500);
+  if (!link) setTimeout(() => raddrizzaViaggi().then(async (n) => { if ((await rimettiVoli()) || n) avvisa('diario'); }).catch((e) => console.warn('capi', e)), 3500);
   aspettaApp().then(async (a) => {
     // una cosa per volta: prima i permessi che mancano, poi la città di casa, poi i mezzi da ricontrollare
     const chiedi = () => { if (!dilloCorso()) import('./voli.js').then((m) => m.dilloVolo()).catch(() => {}); };

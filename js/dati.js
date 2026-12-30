@@ -59,7 +59,7 @@ function pulisciPosto(d, p) {
 const postoValido = (p) => p && p.lat != null && p.lon != null && isFinite(+p.lat) && isFinite(+p.lon) && Math.abs(+p.lat) <= 90 && Math.abs(+p.lon) <= 180;
 // come ci si è mossi: tratte { m mezzo, g giorno, o minuto di partenza se si sa, km, min, p tracciato, c guardata dalla persona }
 export function pulisciMosse(l) {
-  return (Array.isArray(l) ? l : []).filter((q) => q && MEZZI[q.m] && +q.km > 0 && +q.km < 45000).slice(0, MAX_TRATTE).map((q) => ({ m: q.m, g: data(q.g), km: Math.round(+q.km * 10) / 10, min: Math.max(0, Math.min(99999, Math.round(+q.min) || 0)), ...(q.p && tracciatoBuono(q.p) ? { p: q.p } : {}), ...(q.c ? { c: 1 } : {}), ...(q.o != null && +q.o >= 0 && +q.o < 1440 ? { o: Math.round(+q.o) } : {}) }));
+  return (Array.isArray(l) ? l : []).filter((q) => q && MEZZI[q.m] && +q.km > 0 && +q.km < 45000).slice(0, MAX_TRATTE).map((q) => ({ m: q.m, g: data(q.g), km: Math.round(+q.km * 10) / 10, min: Math.max(0, Math.min(99999, Math.round(+q.min) || 0)), ...(q.p && tracciatoBuono(q.p) ? { p: q.p } : {}), ...(q.c ? { c: 1 } : {}), ...(q.o != null && +q.o >= 0 && +q.o < 1440 ? { o: Math.round(+q.o) } : {}), ...(q.vera && q.m === 'aereo' ? { vera: 1 } : {}) }));
 }
 // il tempo che faceva: [giorno, codice, massima, minima, millimetri, città]
 const pulisciMeteo = (l) => (Array.isArray(l) ? l : []).filter((q) => Array.isArray(q) && data(q[0]) && [1, 2, 3, 4].every((i) => typeof q[i] === 'number' && isFinite(q[i]) && Math.abs(q[i]) < 3000)).slice(0, 62).map((q) => [q[0], Math.round(q[1]), Math.round(q[2]), Math.round(q[3]), Math.round(q[4] * 10) / 10, testo(q[5], 80)]);

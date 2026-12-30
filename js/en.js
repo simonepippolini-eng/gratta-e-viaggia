@@ -2109,4 +2109,8 @@ export const EN = {
   'L\'app': 'The app',
   'Hai la {0}': 'You have {0}',
   'Privacy e crediti': 'Privacy and credits',
+  'Mostra anche le giornate fuori': 'Show day trips too',
+  '{0}{1}: ci sei stato in giornata, quindi non sono fra i viaggi': '{0}{1}: you went there for the day, so they aren\'t among your trips',
+  ' e altri {0} posti': ' and {0} more places',
+  '{0} da vedere, {1} a piedi': '{0} to show, {1} on foot',
 };

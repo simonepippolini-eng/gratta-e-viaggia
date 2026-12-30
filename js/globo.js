@@ -253,7 +253,7 @@ export class Globo {
     return vivo;
   }
   // ---------- percorso di un viaggio: archi nel cielo ----------
-  mettiPercorso(punti, tratte = null) { const a = tratte ? tratte.flatMap((q) => (q.volo ? archi(q.punti) : [{ p: q.punti.map((p) => [p[0], p[1], 0.0015]), km: Math.max(0.01, lunghezza(q.punti)), terra: true }])) : punti && punti.length > 1 ? archi(punti) : []; this.percorso = a.length ? { a, t0: performance.now() } : null; this.chiedi(); }
+  mettiPercorso(punti, tratte = null) { const a = tratte ? tratte.flatMap((q) => (q.volo && q.vera ? [{ p: q.punti.map((p, i) => [p[0], p[1], 0.002 + 0.035 * Math.sin((Math.PI * i) / (q.punti.length - 1))]), km: Math.max(0.01, lunghezza(q.punti)) }] : q.volo ? archi(q.punti) : [{ p: q.punti.map((p) => [p[0], p[1], 0.0015]), km: Math.max(0.01, lunghezza(q.punti)), terra: true }])) : punti && punti.length > 1 ? archi(punti) : []; this.percorso = a.length ? { a, t0: performance.now() } : null; this.chiedi(); }
   disegnaPercorso(x, q, ora) {
     const { a, t0 } = this.percorso, tot = a.reduce((s, r) => s + r.km, 0), dur = Math.min(5200, 1000 + a.length * 520), t = movimentoRidotto() ? 1 : Math.min(1, (ora - t0) / dur); let resta = tot * (1 - (1 - t) ** 2), testa = null;
     const aria = new Path2D(), terra = new Path2D(), tratto = (g, col, l, tratti) => { x.lineWidth = l; x.strokeStyle = col; x.setLineDash(tratti || []); x.stroke(g); x.setLineDash([]); };

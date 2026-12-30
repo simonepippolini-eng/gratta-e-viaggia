@@ -236,9 +236,9 @@ export function archiPiatti(punti, proj) {
 // Le tratte vere di un viaggio: i voli sono archi, il resto segue la strada
 export function trattePiatte(tratte, proj) {
   return tratte.flatMap((q) => {
-    if (q.volo) return archiPiatti(q.punti, proj);
+    if (q.volo && !q.vera) return archiPiatti(q.punti, proj);
     const pezzi = [[]]; q.punti.forEach((p, i) => { if (i && Math.abs(p[0] - q.punti[i - 1][0]) > 180) pezzi.push([]); pezzi[pezzi.length - 1].push(proj.p(p[0], p[1])); });
-    return pezzi.filter((l) => l.length > 1).map((l) => ({ p: l, terra: true, lun: Math.max(1e-6, l.reduce((s, b, i) => s + (i ? Math.hypot(b[0] - l[i - 1][0], b[1] - l[i - 1][1]) : 0), 0)) }));
+    return pezzi.filter((l) => l.length > 1).map((l) => ({ p: l, ...(q.vera ? {} : { terra: true }), lun: Math.max(1e-6, l.reduce((s, b, i) => s + (i ? Math.hypot(b[0] - l[i - 1][0], b[1] - l[i - 1][1]) : 0), 0)) }));
   });
 }
 export function percorsoCurvo(pt) {
