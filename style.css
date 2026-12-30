@@ -587,3 +587,6 @@ section.corso .secondario { background: var(--piano-3); }
 .imp > em { flex: 1 1 0; min-width: 0; font-style: normal; font-size: .9rem; color: var(--testo-2); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .imp > span + .ico { margin-left: auto; }
 .imp:active { background: rgba(255, 255, 255, .05); } .imp.alta { display: block; padding: 12px 14px 14px; } .imp.alta > div:first-child { display: flex; align-items: center; gap: 13px; } .imp.alta > div:first-child > span { flex: 1; font-weight: 500; } .imp.alta .testuale { padding: 4px 0; font-size: .9rem; }
 .scatola .livelli { margin-bottom: 0; } .scatola .livelli .piccolo-testo { display: none; }
+.grande-invito.monti { margin-top: 16px; position: relative; overflow: hidden; background: linear-gradient(180deg, #17345f 0, #3f6ea6 46%, #e9a86f 100%); color: #fff; padding-bottom: 44px; text-shadow: 0 1px 8px rgba(0, 0, 0, .35); } .grande-invito.monti .ico { display: block; margin-bottom: 8px; }
+.grande-invito.monti::after { content: ""; position: absolute; inset: auto 0 0 0; height: 46px; background: #0d1a16; clip-path: polygon(0 78%, 9% 44%, 16% 60%, 27% 12%, 36% 50%, 44% 34%, 55% 70%, 67% 22%, 76% 54%, 86% 30%, 100% 66%, 100% 100%, 0 100%); } .grande-invito.monti small { opacity: .95; }
+.storia.sorvolo canvas { cursor: grab; }

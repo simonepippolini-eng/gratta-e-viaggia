@@ -282,14 +282,14 @@ export async function apriFilm(quale) {
   function rifai() { cancelAnimationFrame(raf); s.chiudi(); s = null; if (son) son.zitto(); quale = aggiorna(quale); attesa.textContent = dico('Preparo il film…'); f.corpoEl.replaceChildren(h('div.storia', attesa, h('div.sopra', h('button.tondo', { type: 'button', 'aria-label': 'Chiudi', onclick: () => indietro() }, icona('chiudi'))))); if (son) son.pausa(false); monta(); }
   }
 }
-function apriVideo(s, foto) {
+export function apriVideo(s, foto, { titolo: tit = 'Il video del film', nota = 'Si vede la città dove abiti, non la via. Nelle camminate in viaggio la mappa si avvicina: si può intuire dove dormivi.', nome = 'gratta-e-viaggia-film' } = {}) {
   const T = s.durata; let via = false;
-  apriFoglio({ nome: 'video-film', titolo: 'Il video del film', vivo: false, alChiudere: () => { via = true; }, corpo: (c, f) => {
+  apriFoglio({ nome: 'video-film', titolo: tit, vivo: false, alChiudere: () => { via = true; }, corpo: (c, f) => {
     const box = h('div.anteprima.verticale', { hidden: true }), barra = h('i', { style: 'width:0' }), st = h('p.piccolo-testo', { role: 'status', style: 'margin-top:8px' }, 'Preparo il video…'), az = h('div.righe-bottoni');
-    metti(c, [h('p.testo', tx`${T} secondi in verticale, con la nostra colonna sonora: pronto per storie e reel.`), h('p.piccolo-testo', 'Si vede la città dove abiti, non la via. Nelle camminate in viaggio la mappa si avvicina: si può intuire dove dormivi.'), box, h('div.barretta', { style: 'margin-top:14px' }, barra), st, az]);
+    metti(c, [h('p.testo', tx`${T} secondi in verticale, con la nostra colonna sonora: pronto per storie e reel.`), h('p.piccolo-testo', nota), box, h('div.barretta', { style: 'margin-top:14px' }, barra), st, az]);
     (async () => {
       try {
-        await Promise.race([foto, new Promise((ok) => setTimeout(ok, 60000))]).catch(() => {}); if (via) return; const v = await import('./video.js'), file = await v.codifica({ canvas: s.canvas, disegna: s.disegna }, T, (p) => { if (!via) { barra.style.width = p * 100 + '%'; st.textContent = tx`Creo il video: ${Math.round(p * 100)}%`; } }, 'gratta-e-viaggia-film', () => via, { musica, qualita: 0.16 }); if (via) return;
+        await Promise.race([foto, new Promise((ok) => setTimeout(ok, 60000))]).catch(() => {}); if (via) return; const v = await import('./video.js'), file = await v.codifica({ canvas: s.canvas, disegna: s.disegna }, T, (p) => { if (!via) { barra.style.width = p * 100 + '%'; st.textContent = tx`Creo il video: ${Math.round(p * 100)}%`; } }, nome, () => via, { musica, qualita: 0.16 }); if (via) return;
         f.file = file; box.replaceChildren(h('video', { src: URL.createObjectURL(file), playsInline: true, controls: true })); box.hidden = false; st.textContent = tx`Pronto: ${T} secondi, ${(file.size / 1048576).toLocaleString(LOC, { maximumFractionDigits: 1 })} MB.`;
         metti(az, [bottone('.primario', 'condividi', 'Condividi il video', () => mandaFile(file)), bottone('.secondario', 'scarica', 'Scarica', () => { scarica(file); avviso('Video scaricato'); })]);
       } catch (e) { if (!via) st.textContent = dico('Il video non è riuscito: ') + (e.message || e); }
