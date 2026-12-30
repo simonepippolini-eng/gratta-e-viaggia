@@ -3,7 +3,7 @@
 import { limita } from './base.js';
 
 const RAD = Math.PI / 180, N = 8, ZMAX = 14;
-const RIQUADRI = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/';
+export const RIQUADRI = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/';
 export const vett = (lon, lat) => { const c = Math.cos(lat * RAD); return [c * Math.cos(lon * RAD), c * Math.sin(lon * RAD), Math.sin(lat * RAD)]; };
 export const gradi = (v) => [Math.atan2(v[1], v[0]) / RAD, Math.asin(limita(v[2] / Math.hypot(...v), -1, 1)) / RAD];
 const punto3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

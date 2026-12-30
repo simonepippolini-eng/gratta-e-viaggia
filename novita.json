@@ -1,5 +1,15 @@
 [
   {
+    "v": "2.19.1",
+    "data": "2026-12-30",
+    "it": [
+      "Impostazioni di nuovo in ordine: quattro gruppi, una riga per ogni cosa e a destra com'è adesso. Casa, posizione, passi e messaggi hanno ognuno la sua schermata."
+    ],
+    "en": [
+      "Settings are tidy again: four groups, one line per thing and its current state on the right. Home, location, steps and messages each have their own screen."
+    ]
+  },
+  {
     "v": "2.19",
     "data": "2026-12-30",
     "it": [

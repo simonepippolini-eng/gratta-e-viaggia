@@ -37,13 +37,13 @@ export const FUNZIONI = {
     ['strati', 'Cambia stile: globo, satellite, carta antica', 'Sulla mappa, il pulsante a destra', 'vista mondo 3d terra tema style globe antique', () => { chiudiTutti(); da('vedute', (m) => m.apriVedute())(); }],
     ['monete', 'Gratta un paese o una regione', 'Il pulsante dorato in basso', 'aggiungere paese scratch country add', da('schede', (m) => m.apriCerca())]],
   Impostazioni: [
-    ['percorso', 'Posizione e percorso preciso', 'Profilo', 'gps registrare traccia batteria permessi location tracking battery', da('posizione', (m) => m.apriPosizione())],
-    ['casa', 'La tua città e il lavoro', 'Profilo, Posizione', 'abito vivo trasloco ufficio home work moved', da('posizione', (m) => m.apriPosizione())],
+    ['percorso', 'Posizione e percorso preciso', 'Profilo', 'gps registrare traccia batteria permessi location tracking battery', da('posizione', (m) => m.apriPosizione({ solo: 'segui' }))],
+    ['casa', 'La tua città e il lavoro', 'Profilo, Posizione', 'abito vivo trasloco ufficio home work moved', da('posizione', (m) => m.apriPosizione({ solo: 'casa' }))],
     ['mondo', 'Widget sulla schermata Home', 'Profilo', 'mappamondo mappa tempo reale orologio widget home screen', da('altro', (m) => m.apriWidget())],
-    ['scintille', 'Feste sulla mappa', 'Profilo, Aspetto', 'capodanno fuochi drago cinese holi halloween diwali fireworks new year', da('altro', (m) => m.apriPreferenze())],
+    ['scintille', 'Feste sulla mappa', 'Profilo, Aspetto', 'capodanno fuochi drago cinese holi halloween diwali fireworks new year', da('altro', (m) => m.apriPreferenze('suoni'))],
     ['strati', 'Lingua, sfondo e suoni', 'Profilo, Aspetto', 'inglese italiano tema scuro nome language english theme sound', da('altro', (m) => m.apriPreferenze())],
     ['cronologia', 'Il file degli Spostamenti di Google', 'Profilo, I tuoi dati', 'importare maps timeline takeout caricare import', da('cronologia', (m) => m.apriCronologia())],
-    ['copia', 'Copia, ripristina o cancella i dati', 'Profilo, I tuoi dati', 'backup uscire esportare json export delete sign out', da('altro', (m) => m.apriDati1())],
+    ['copia', 'Copia, ripristina o cancella i dati', 'Profilo, I tuoi dati', 'backup uscire esportare json export delete sign out', da('altro', (m) => m.apriAltro())],
     ['aggiorna', 'Aggiornamenti e novità', 'Profilo, Versione', 'versione aggiornare update version news', da('aggiornamenti', (m) => m.apriNovita())]],
 };
 const tutte = () => Object.entries(FUNZIONI).flatMap(([s, l]) => l.map((q) => ({ s, q })));

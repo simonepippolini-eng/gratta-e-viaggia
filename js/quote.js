@@ -4,13 +4,13 @@ import { distanzaKm } from './geo.js';
 
 const BASE = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium', tenuti = new Map();
 const px = ([lon, lat], z) => { const r = (lat * Math.PI) / 180, N = 2 ** z; return [((lon + 180) / 360) * N * 256, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * N * 256]; };
-function riquadro(x, y, z) {
+export function riquadro(x, y, z) {
   const ch = `${z}/${x}/${y}`; if (tenuti.has(ch)) return tenuti.get(ch);
   const p = (async () => {
     const r = await fetch(`${BASE}/${ch}.png`, { signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined }); if (!r.ok) throw new Error('quote');
     const im = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = document.createElement('canvas'); c.width = c.height = 256; const t = c.getContext('2d', { willReadFrequently: true }); t.drawImage(im, 0, 0); im.close();
     const d = t.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536); for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return o;
-  })(); p.catch(() => tenuti.delete(ch)); tenuti.set(ch, p); if (tenuti.size > 90) tenuti.delete(tenuti.keys().next().value); return p;
+  })(); p.catch(() => tenuti.delete(ch)); tenuti.set(ch, p); if (tenuti.size > 120) tenuti.delete(tenuti.keys().next().value); return p;
 }
 // La quota di ogni punto, in metri. z: 12 per chi cammina, meno per i tragitti lunghi
 export async function quoteDi(pt, z = 12) {
