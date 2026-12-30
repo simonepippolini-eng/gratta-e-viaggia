@@ -1,12 +1,26 @@
 [
   {
+    "v": "2.19",
+    "data": "2026-12-30",
+    "it": [
+      "La rotta vera dei voli arriva da sola: strada, quota, velocità, che aereo era. Nessun account, nessuna chiave e nemmeno il numero del volo.",
+      "Vale per i voli da marzo 2023 a mezz'ora fa. Apri un volo e tocca «Cercala»; quelli degli ultimi giorni li trovo da solo.",
+      "Se quel giorno ne sono passati più di uno, ti mostro gli orari e scegli il tuo."
+    ],
+    "en": [
+      "Your flights' actual path now arrives by itself: route, altitude, speed, which aircraft it was. No account, no key, not even the flight number.",
+      "It works for flights from March 2023 to half an hour ago. Open a flight and tap “Find it”; I find the ones from the last few days by myself.",
+      "If more than one flew that day, I show you the times and you pick yours."
+    ]
+  },
+  {
     "v": "2.18",
     "data": "2026-12-30",
     "it": [
       "Un viaggio finisce quando torni a casa, o quando lo dici tu. Quello che fai dopo resta in Attività e non entra più nel viaggio, nemmeno nei vecchi.",
       "Ogni spostamento ha la sua schermata: solo la sua strada, col grafico della velocità sopra la mappa. Scorri col dito e il punto si muove; tocca la strada e il grafico va lì.",
       "In auto punta, quote e quanto tempo a ogni velocità. A piedi passi, passo, battito e chilometro per chilometro. In treno i posti attraversati.",
-      "Voli: basta il numero per sapere compagnia e tratta. Quando atterri te lo chiedo io, e lo puoi mettere anche nei viaggi di anni fa. Con un account OpenSky gratuito arriva la rotta vera, con decollo, quota e atterraggio.",
+      "Voli: basta il numero per sapere compagnia e tratta. Quando atterri te lo chiedo io, e lo puoi mettere anche nei viaggi di anni fa.",
       "Treni, metro, tram e bus: trovo la corsa da solo negli orari pubblici, in tutto il mondo, con linea, verso, fermate e ritardo. La metro adesso è un mezzo.",
       "Il film: scegli tu gli spostamenti da mettere. I chilometri sono gli stessi dappertutto.",
       "Tutto rimesso in ordine: Viaggi, Attività e Ricordi con poche linguette, e una ricerca in alto che trova anche le funzioni.",
@@ -16,7 +30,7 @@
       "A trip ends when you get home, or when you say so. What you do afterwards stays in Activity and no longer enters the trip, not even in old ones.",
       "Every leg has its own screen: just its route, with the speed chart on top of the map. Slide your finger and the dot moves; tap the road and the chart jumps there.",
       "By car: top speed, altitude and time at each speed. On foot: steps, pace, heart rate and kilometre by kilometre. By train: the places you passed.",
-      "Flights: the number is enough to know the airline and route. I ask when you land, and you can add it to trips from years ago too. With a free OpenSky account you get the actual path, with take-off, altitude and landing.",
+      "Flights: the number is enough to know the airline and route. I ask when you land, and you can add it to trips from years ago too.",
       "Trains, metro, trams and buses: I find the service in public timetables, anywhere in the world, with line, direction, stops and delay. The metro is now a means of transport.",
       "The film: you choose which legs go in. Kilometres are the same everywhere.",
       "Everything tidied up: Trips, Activity and Memories with a few tabs, and a search at the top that finds features too.",

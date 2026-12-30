@@ -11,6 +11,7 @@ import { aeroporti, vicinoA } from './spostamenti.js';
 import { aggiornaGiorno } from './colma.js';
 import { profiloVolo } from './marcia.js';
 import { app } from './diario.js';
+import { cercaStrada, sicuro, PRIMA } from './rotte.js';
 
 const ORA = 36e5, MIN = 6e4, G = 864e5, NUMERI = 'https://api.adsbdb.com/v0/';
 const piu = (g, n) => new Date(Date.parse(g + 'T12:00:00Z') + n * G).toISOString().slice(0, 10);
@@ -62,35 +63,28 @@ export const togliVolo = (w) => salvaVolo({ ...w, via: 1 });
 // Da quello che si sa (il numero, o i due aeroporti) al volo pronto da salvare. t: la tratta che il telefono ha già visto, se c'è
 function componiVolo({ g, o, trovato, da, a, t = null, id = '' }) {
   const D = da || trovato.da, A = a || trovato.a, visto = t && t.m === 'aereo' && t.punti.length > 2, km = visto ? t.km : Math.round(distanzaKm(D.p, A.p) * 10) / 10, sa = t ? t.o : o;
-  return { t: 'aereo', id: id || `volo-${g}-${D.c}-${A.c}`, g, o: Math.round(sa == null ? 720 : sa), min: Math.round(t ? t.min : stima(km)), km, p: codifica(visto ? t.punti : [D.p, A.p]), x: (t && t.x) || {}, ...(visto ? { vera: 2 } : {}), ...(t && !t.circa ? {} : { circa: t || sa == null ? 2 : 1 }), n: trovato ? trovato.n : '', cs: trovato ? trovato.cs : '', ag: trovato ? trovato.ag : '', da: D, a: A };
+  return { t: 'aereo', id: id || `volo-${g}-${D.c}-${A.c}`, g, o: Math.round(sa == null ? 720 : sa), min: Math.round(t ? t.min : stima(km)), km, p: codifica(visto ? t.punti : [D.p, A.p]), x: (t && t.x) || {}, ...(visto ? { vera: 2 } : {}), ...(t && !t.circa ? {} : { circa: t || sa == null ? 2 : 1 }), n: trovato ? trovato.n : '', cs: trovato ? trovato.cs : '', ag: trovato ? trovato.ag : '', da: D, a: A, ...(t ? {} : { mano: 1 }) };
 }
 
 // ---------- La rotta vera ----------
-// La sanno i ricevitori dei volontari di OpenSky: serve un account gratuito della persona, e le chiamate le fa l'app. Il giorno stesso non c'è ancora: si aggiorna di notte
-export const puoCielo = () => { const a = app(); return !!(a && a.cielo); };
-export async function statoCielo() { const a = app(); if (!a || !a.cielo) return null; return a.cielo.stato().catch(() => null); }
-const VECCHIA = 29; // giorni: dopo un mese le rotte non le tengono più
-export const rottaPossibile = (w) => !w.vera && !!w.da.i && !!w.a.i && (Date.now() - Date.parse(w.g + 'T12:00:00')) / G < VECCHIA;
-async function cielo(via) { const r = await app().cielo.prendi(via); if (r.codice === 404) return null; if (r.codice !== 200) { const e = new Error('cielo'); e.codice = r.codice; throw e; } return JSON.parse(r.testo); }
-const cifre = (s) => String(s || '').trim().replace(/^[A-Z]{2,3}(?=\d)/, '');
-// I voli che possono essere quello, dal più probabile. sicuro: il nominativo torna, oppure è l'unico a quell'ora
-export function scegliVolo(l, w, parte) {
-  const v = l.filter((q) => q.icao24 && q.firstSeen).map((q) => { const cs = (q.callsign || '').trim(), dt = Math.abs(q.firstSeen * 1000 - parte) / MIN; let p = 0; if (w.cs && cs === w.cs) p = 100; else if (w.cs && cs.slice(0, 3) === w.cs.slice(0, 3)) p = cifre(cs) === cifre(w.cs) ? 95 : 40; else if (!w.cs) p = 30; if (q.estDepartureAirport && q.estDepartureAirport === w.da.i) p += 8; if (q.estArrivalAirport && q.estArrivalAirport === w.a.i) p += 8; if (w.circa !== 2) p -= Math.min(60, dt / 3); return { q, cs, p, dt }; }).filter((z) => z.p > 0).sort((a, b) => b.p - a.p);
-  const u = v[0], d = v[1], sicuro = !!u && ((w.cs && (u.cs === w.cs || cifre(u.cs) === cifre(w.cs)) && u.p > 50) || (w.circa !== 2 && u.dt <= 35 && (!d || u.p - d.p >= 12))); return { l: v.slice(0, 6).map((z) => z.q), sicuro };
-}
-// { fatto: volo } | { scegli: [voli] } | { no: 'domani' | 'niente' | 'chiave' | 'piano' | 'rete' }
-export async function cercaRotta(w) {
-  const fuso = await fusoDi(w.da), parte = istante(w.g, w.o, fuso), quando = w.circa === 2 ? [istante(w.g, 0, fuso), istante(w.g, 1439, fuso) + 5 * ORA] : [parte - 2 * ORA, parte + w.min * MIN + 3 * ORA], S = (t) => Math.floor(t / 1000); if (Date.now() - quando[1] < 6 * ORA && isoDi(new Date(quando[1])) >= oggi()) return { no: 'domani' };
+// Sta nell'archivio aperto di adsb.lol, dal 2023 a mezz'ora fa: nessun account e nessuna chiave. Le chiamate le fa l'app Android, perché un sito non lo può leggere
+export const puoCielo = () => { const a = app(); return !!(a && a.cielo && a.cielo.aperto); };
+export const rottaPossibile = (w) => w.vera !== 1 && w.vera !== 3 && !!w.da && !!w.a && w.g >= PRIMA;
+// Un volo che ha visto il telefono e di cui non si sa altro: bastano i due aeroporti e l'ora
+export async function daTratta(g, t) { const [da, a] = await Promise.all([portoVicino(t.punti[0], 60), portoVicino(t.punti[t.punti.length - 1], 60)]); return da && a && da.c !== a.c ? componiVolo({ g, da, a, t }) : null; }
+// { fatto: volo } | { scegli: [voli] } | { no: 'presto' | 'niente' | 'rete' }. passo(u): a che punto è, da 0 a 1
+export async function cercaRotta(w, passo = null) {
+  const [fuso, dopo] = await Promise.all([fusoDi(w.da), fusoDi(w.a)]), parte = istante(w.g, w.o, fuso), sera = istante(w.g, 1439, fuso);
+  const f = w.circa === 2 ? { a: istante(w.g, 0, fuso), b: sera + (w.min + 90) * MIN, ultimo: sera, libero: true } : w.circa === 1 ? { a: parte - 30 * MIN, b: parte + w.min * MIN + 4 * ORA, parte } : { a: parte - 15 * MIN, b: parte + w.min * MIN + 15 * MIN }; if (f.a > Date.now()) return { no: 'presto' };
   try {
-    let l = (await cielo(`/flights/arrival?airport=${w.a.i}&begin=${S(quando[0])}&end=${S(quando[1])}`)) || []; l = l.filter((q) => !q.estDepartureAirport || q.estDepartureAirport === w.da.i); if (!l.some((q) => q.estDepartureAirport)) l.push(...((await cielo(`/flights/departure?airport=${w.da.i}&begin=${S(quando[0])}&end=${S(quando[1])}`)) || []).filter((q) => !q.estArrivalAirport || q.estArrivalAirport === w.a.i));
-    const s = scegliVolo(l, w, parte); if (!s.l.length) return { no: piu(w.g, 1) >= oggi() ? 'domani' : 'niente' }; return s.sicuro ? { fatto: await prendiRotta(w, s.l[0]) } : { scegli: s.l };
-  } catch (e) { return { no: e.codice === 401 || e.codice === 403 ? 'chiave' : e.codice === 429 ? 'piano' : 'rete' }; }
+    const r = await cercaStrada(w, f, (via) => app().cielo.prendi(via), passo); if (!r.l.length) return { no: r.no || 'niente' }; const oraLi = (t, z) => oraDi(locale(t, z).o); r.l.forEach((q) => { q.ore = `${oraLi(q.parte, fuso)} – ${oraLi(q.arriva, dopo)}`; });
+    return sicuro(r.l, f) ? { fatto: await prendiRotta(w, r.l[0]) } : { scegli: r.l.slice(0, 8).sort((x, y) => x.parte - y.parte) };
+  } catch (e) { return { no: 'rete' }; }
 }
-// Un volo scelto: la sua strada, e che aereo era
+// Un volo scelto: la sua strada, che aereo era e, dalle prime tre lettere del nominativo, la compagnia
 export async function prendiRotta(w, q) {
-  const T = await cielo(`/tracks/all?icao24=${q.icao24}&time=${q.firstSeen + 600}`), l = ((T && T.path) || []).filter((x) => x[1] != null && x[2] != null).map((x) => ({ t: x[0] * 1000, p: [x[2], x[1]], q: x[3], v: null, terra: !!x[5] })), pr = profiloVolo(l); if (!pr || l.length < 6) { const e = new Error('rotta'); e.codice = 404; throw e; }
-  let ae = {}; try { const r = await fetch(`${NUMERI}aircraft/${encodeURIComponent(q.icao24)}`, { signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined }); if (r.ok) { const z = (await r.json()).response.aircraft; ae = { ae: [z.manufacturer, z.type].filter(Boolean).join(' ').slice(0, 60), rg: String(z.registration || '').slice(0, 12), ag: w.ag || String(z.registered_owner || '').slice(0, 40) }; } } catch (e) { /* si vive anche senza sapere che aereo era */ }
-  return { ...(await conRotta(w, l, pr, q.firstSeen * 1000, q.lastSeen * 1000)), ...ae, vera: 1, cs: w.cs || (q.callsign || '').trim(), hx: q.icao24 };
+  const pr = profiloVolo(q.l); if (!pr) throw new Error('rotta'); pr.dec = q.dec; pr.att = q.att; let ag = w.ag || ''; if (!ag && /^[A-Z]{3}\d/.test(q.cs)) try { const r = await fetch(`${NUMERI}airline/${q.cs.slice(0, 3)}`, { signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined }); if (r.ok) { const z = (await r.json()).response; ag = String((Array.isArray(z) ? z[0] : z).name || '').slice(0, 40); } } catch (e) { /* si vive anche senza */ }
+  return { ...(await conRotta(w, q.l, pr, q.parte, q.arriva)), ag, ae: q.tipo, rg: String(q.r || '').slice(0, 12), vera: 1, cs: q.cs || w.cs || '', hx: q.hx };
 }
 // La strada vera dentro al volo: ore di decollo e atterraggio, chilometri fatti, velocità e quote. primo, ultimo: quando comincia e finisce, se non si vede la pista
 async function conRotta(w, l, pr, primo, ultimo) {
@@ -109,10 +103,11 @@ export async function rottaDaFile(file, w) {
 }
 // La rotta trovata prende il posto del volo; se era partito il giorno prima, si sposta
 export async function mettiRotta(w, v) { if (v.g !== w.g) await togliVolo(w); return salvaVolo(v); }
-// A ogni apertura: i voli dell'ultimo mese che aspettano la rotta vera, quattro prove al massimo e una ogni mezza giornata
+// A ogni apertura: i voli che aspettano la rotta vera, tre alla volta. Chi non sa a che ora è partito si cerca solo quando lo chiede la persona: sono molte più fotografie
 export async function aggiornaVoli() {
-  if (!navigator.onLine) return 0; const s = await statoCielo(); if (!s || !s.collegato) return 0; const prove = leggiLS('gev.voli-prove', {}) || {}; let n = 0;
-  for (const w of (await tuttiVoli()).filter(rottaPossibile).slice(0, 6)) { const p = prove[w.id] || [0, 0]; if (p[0] >= 4 || Date.now() - p[1] < 12 * ORA) continue; const r = await cercaRotta(w); if (r.no === 'chiave' || r.no === 'piano' || r.no === 'rete') break; prove[w.id] = [p[0] + (r.no === 'domani' ? 0 : 1), Date.now()]; if (r.fatto) { await mettiRotta(w, r.fatto); n++; } }
+  if (!navigator.onLine || !puoCielo() || (navigator.connection && navigator.connection.saveData)) return 0; const prove = leggiLS('gev.voli-prove', {}) || {}, l = (await tuttiVoli()).filter((w) => rottaPossibile(w) && w.circa !== 2); let n = 0, fatti = 0;
+  for (let i = 0; i < 10; i++) { const g = piu(oggi(), -i), p = await percorsoDi(g).catch(() => null); if (p) for (const t of tratteDelGiorno(p)) if (t.m === 'aereo' && !t.w && !t.circa && t.punti.length > 1) { const w = await daTratta(g, t); if (w && w.circa !== 2) l.push(w); } }
+  for (const w of l.sort((x, y) => y.g.localeCompare(x.g))) { const p = prove[w.id] || [0, 0]; if (p[0] >= 3 || Date.now() < p[1]) continue; if (fatti++ >= 3) break; const r = await cercaRotta(w); if (r.no === 'rete') break; prove[w.id] = r.no === 'presto' ? [p[0], Date.now() + 40 * MIN] : [p[0] + 1, Date.now() + 20 * ORA]; if (r.fatto) { await mettiRotta(w, r.fatto); n++; } }
   scriviLS('gev.voli-prove', prove); return n;
 }
 
@@ -120,9 +115,9 @@ export async function aggiornaVoli() {
 // Un volo degli ultimi giorni che il telefono ha visto e di cui non si sa ancora il numero: si chiede una volta
 const CHIESTI = 'gev.voli-chiesti', chiave = (g, t) => `${g}|${Math.round(t.o / 30)}`;
 export async function voloDaChiedere() {
-  const chiesti = leggiLS(CHIESTI, []) || []; for (let i = 0; i < 4; i++) { const g = piu(oggi(), -i), p = await percorsoDi(g).catch(() => null); if (!p) continue; const t = tratteDelGiorno(p).filter((q) => q.m === 'aereo' && !q.w && q.punti.length > 1 && !chiesti.includes(chiave(g, q))).pop(); if (t) return { g, t }; } return null;
+  const chiesti = leggiLS(CHIESTI, []) || [], gia = (g, q) => [-1, 0, 1].some((d) => chiesti.includes(`${g}|${Math.round(q.o / 30) + d}`)); for (let i = 0; i < 4; i++) { const g = piu(oggi(), -i), p = await percorsoDi(g).catch(() => null); if (!p) continue; const t = tratteDelGiorno(p).filter((q) => q.m === 'aereo' && (!q.w || (q.w.vera === 1 && !q.w.n && !q.w.mano)) && q.punti.length > 1 && !gia(g, q)).pop(); if (t) return { g, t }; } return null;
 }
-export async function dilloVolo() { if (foglioAperto()) return false; const q = await voloDaChiedere(); if (!q || foglioAperto()) return false; scriviLS(CHIESTI, [...(leggiLS(CHIESTI, []) || []), chiave(q.g, q.t)].slice(-40)); apriVolo({ g: q.g, t: q.t, atterrato: true }); return true; }
+export async function dilloVolo() { if (foglioAperto()) return false; const q = await voloDaChiedere(); if (!q || foglioAperto()) return false; scriviLS(CHIESTI, [...(leggiLS(CHIESTI, []) || []), chiave(q.g, q.t)].slice(-40)); apriVolo({ g: q.g, t: q.t, w: q.t.w || null, atterrato: true }); return true; }
 
 // ---------- Le schermate ----------
 const cerca = (l, s, t) => { const q = semplifica(t); if (q.length < 2) return []; const p = (a) => { const n = semplifica(a[1]); return a[0].toLowerCase() === q ? 0 : n.startsWith(q) ? 1 : n.split(/[^a-z0-9]+/).some((x) => x.startsWith(q)) ? 2 : 9; }; return l.map((a) => [p(a), a]).filter((x) => x[0] < 9).sort((x, y) => x[0] - y[0] || x[1][1].localeCompare(y[1][1])).slice(0, 5).map((x) => daElenco(x[1], s)); };
@@ -161,20 +156,12 @@ export async function apriVoli() {
   let l = null; const f0 = apriFoglio({ nome: 'voli', titolo: 'I tuoi voli', vivo: true, corpo: (c, f) => {
     if (!l) { metti(c, [h('p.vuoto', 'Guardo…')]); return; } const km = l.reduce((s, w) => s + w.km, 0), min = l.reduce((s, w) => s + w.min, 0), cp = new Set(l.map((w) => w.ag).filter(Boolean));
     metti(c, [l.length ? h('div.misure.ferme', h('div', icona('aereo', 20), h('b', String(l.length)), h('span', 'Voli')), h('div', icona('mondo', 20), h('b', `${Math.round(km).toLocaleString(LOC)} km`), h('span', 'In volo')), h('div', icona('cronologia', 20), h('b', `${Math.round(min / 60)} h`), h('span', 'Per aria')), cp.size ? h('div', icona('stella', 20), h('b', String(cp.size)), h('span', 'Compagnie')) : null) : h('p.testo', 'Qui stanno i voli che hai preso: quelli che il telefono ha visto e quelli che aggiungi tu col numero.'),
-      h('div.righe-bottoni', bottone('.primario', 'piu', 'Aggiungi un volo', () => apriVolo({}))), h('div.lista', { style: 'margin-top:14px' }, l.map((w) => h('button.voce', { type: 'button', onclick: () => import('./tratta.js').then((m) => m.apriTratta(w.g, { o: w.o, m: 'aereo' })) }, h('span.segno', icona('aereo')), h('span.testi', h('b', `${w.da.c} – ${w.a.c}`, w.n ? h('em', scriviNumero(w.n)) : null), h('small', [dataLunga(w.g), w.ag, `${Math.round(w.km).toLocaleString(LOC)} km`].filter(Boolean).join(', '))), icona('avanti', 18)))), puoCielo() ? h('div.lista', { style: 'margin-top:14px' }, h('button.voce', { type: 'button', onclick: apriCielo }, h('span.segno', icona('collega')), h('span.testi', h('b', 'La rotta vera dei voli'), h('small', 'Si collega una volta')), icona('avanti', 18))) : null]);
+      h('div.righe-bottoni', bottone('.primario', 'piu', 'Aggiungi un volo', () => apriVolo({}))), h('div.lista', { style: 'margin-top:14px' }, l.map((w) => h('button.voce', { type: 'button', onclick: () => import('./tratta.js').then((m) => m.apriTratta(w.g, { o: w.o, m: 'aereo' })) }, h('span.segno', icona('aereo')), h('span.testi', h('b', `${w.da.c} – ${w.a.c}`, w.n ? h('em', scriviNumero(w.n)) : null), h('small', [dataLunga(w.g), w.ag, `${Math.round(w.km).toLocaleString(LOC)} km`].filter(Boolean).join(', '))), icona('avanti', 18))))]);
   } }); const leggi = async () => { l = await tuttiVoli(); const p = new Set(l.map((w) => `${w.g}|${Math.round(w.o)}`)); for (let i = 0; i < 60; i++) { const g = piu(oggi(), -i), q = await percorsoDi(g).catch(() => null); if (q) for (const t of tratteDelGiorno(q)) if (t.m === 'aereo' && !t.w && !p.has(`${g}|${Math.round(t.o)}`)) { const [x, y] = await Promise.all([portoVicino(t.punti[0], 60), portoVicino(t.punti[t.punti.length - 1], 60)]); if (x && y) l.push({ g, o: t.o, min: t.min, km: t.km, da: x, a: y, n: '', ag: '' }); } } l.sort((x, y) => y.g.localeCompare(x.g) || y.o - x.o); if (!f0.chiuso) f0.ridisegna(); }; leggi(); return f0;
 }
-// Collegare OpenSky: un account gratuito, una volta
-const COSA = { chiave: 'OpenSky non accetta la chiave: creane una nuova e incollala di nuovo.', piano: 'OpenSky mi chiede di rallentare: riprovo da solo più tardi.', rete: 'Non riesco a parlare con OpenSky: riprovo alla prossima apertura.', domani: 'La rotta di oggi arriva domani: i dati si aggiornano di notte. La prendo da solo.', niente: 'Quel giorno i ricevitori non hanno visto questo volo: non tutto il cielo è coperto.' };
+const COSA = { rete: 'Non riesco a leggere l\'archivio dei voli adesso: controlla la connessione e riprova.', presto: 'È ancora presto: la strada di un volo arriva circa mezz\'ora dopo l\'atterraggio. La prendo da solo.', niente: 'Quel giorno i ricevitori non hanno visto questo volo: non tutto il cielo è coperto.' };
 export const cosaDice = (k) => COSA[k] || COSA.rete;
-export function apriCielo(dopo = null) {
-  const a = app(); let s = null; const poi = typeof dopo === 'function' ? dopo : null, rifai = async (f) => { s = await statoCielo(); if (f.chiuso) return; if (s && s.collegato && poi) { chiudiFoglio(f); poi(); } else f.ridisegna(); };
-  apriFoglio({ nome: 'cielo', titolo: 'La rotta vera dei voli', vivo: false, corpo: (c, f) => {
-    if (!a || !a.cielo) { metti(c, [h('p.testo', a ? 'Serve l\'app Android aggiornata, dalla 2.18.' : 'Questa parte la fa l\'app Android. La rotta poi la vedi anche qui, se entri con lo stesso account.'), a && a.cerca ? h('div.righe-bottoni', bottone('.primario', 'aggiorna', 'Aggiorna l\'app', () => a.cerca())) : null]); return; }
-    if (!s) { statoCielo().then((q) => { s = q || { collegato: false }; if (!f.chiuso) f.ridisegna(); }); metti(c, [h('p.vuoto', 'Guardo…')]); return; }
-    if (s.collegato) { metti(c, [h('p.testo', 'Collegato. Quando metti un volo dell\'ultimo mese prendo da solo strada, quota e velocità.'), bottone('.testuale.pericolo', null, 'Scollega', () => a.cielo.togli().then(() => rifai(f)))]); return; }
-    metti(c, [h('p.testo', 'Migliaia di volontari nel mondo ascoltano gli aerei con un\'antenna e mettono tutto su OpenSky, un\'associazione svizzera senza scopo di lucro. Con un account gratuito prendo da lì la strada vera del tuo volo.'),
-      h('ol.passi', h('li', 'Crea l\'account su OpenSky, o entra se ce l\'hai'), h('li', 'Nella pagina «Account» crea un «API client»: ti dà un file, credentials.json'), h('li', 'Torna qui e scegli quel file, o incolla quello che c\'è scritto')), h('div.righe-bottoni', bottone('.primario', 'via', 'Vai su OpenSky', () => a.cielo.accedi().then(() => rifai(f), () => {})), bottone('.secondario', null, 'Ho già la chiave', () => a.cielo.collega().then(() => rifai(f), () => {}))),
-      h('p.piccolo-testo', { style: 'margin-top:16px' }, 'La chiave resta cifrata su questo telefono. A OpenSky chiedo solo i voli arrivati in quell\'aeroporto a quell\'ora: non dico su quale eri. Le rotte si trovano solo per l\'ultimo mese.')]);
-  } });
+// Dal sito non si può: lo fa l'app
+export function serveApp() {
+  const a = app(); apriFoglio({ nome: 'cielo', titolo: 'La rotta vera dei voli', vivo: false, corpo: (c) => metti(c, [h('p.testo', a ? 'Per questo serve l\'app Android aggiornata, dalla 2.19.' : 'Questa parte la fa l\'app Android. La rotta poi la vedi anche qui, se entri con lo stesso account.'), a && a.cerca ? h('div.righe-bottoni', bottone('.primario', 'aggiorna', 'Aggiorna l\'app', () => a.cerca())) : null]) });
 }

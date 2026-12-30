@@ -23,7 +23,7 @@ export const FUNZIONI = {
     ['percorso', 'Gli spostamenti da una città all\'altra', 'Attività, Uscite, Fra città', 'giri anno trasferte trips between cities', da('giri', (m) => m.apriGiri())],
     ['aereo', 'Aggiungi un volo', 'Il pulsante dorato in basso', 'numero volo aereo compagnia ryanair easyjet aeroporto flight number plane airline add', da('voli', (m) => m.apriVolo({}))],
     ['aereo', 'I tuoi voli', 'Attività, Uscite, Voli', 'aereo decollo atterraggio quota rotta flights takeoff landing altitude', da('voli', (m) => m.apriVoli())],
-    ['collega', 'La rotta vera dei voli', 'Attività, Uscite, Voli', 'opensky chiave strada aereo radar flight route key', da('voli', (m) => m.apriCielo())],
+    ['aereo', 'La rotta vera dei voli', 'Attività, Uscite, Voli', 'strada aereo radar quota velocità decollo flight route path altitude', da('voli', (m) => m.apriVoli())],
     ['collega', 'Collega Garmin, Samsung, Strava', 'Attività, il pulsante in alto', 'orologio fitbit xiaomi oura huawei google fit connessione salute watch connect health', da('fonti', (m) => m.apriFonti())]],
   Ricordi: [
     ['ricordi', 'Il racconto dell\'anno', 'Ricordi, Anno per anno', 'wrapped riepilogo storia condividere instagram recap story', () => anno().then((a) => da('riepilogo', (m) => m.apriRiepilogo(a))())],
