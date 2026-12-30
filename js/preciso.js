@@ -9,9 +9,9 @@ import { guardaPermessi, statoPermessi, passo } from './posizione.js';
 export const siPuo = () => { const a = app(); return !!(a && a.preciso); }; // le app prima della 2.9 non lo sanno fare
 // Acceso vuol dire che il telefono sta davvero usando il GPS, non solo che l'hai chiesto
 const va = (s) => !!(s && s.preciso);
-const RESTA = 'Resta accesa finché non la spegni tu. Se la batteria scende sotto il 15% passo a un punto ogni venti minuti, e riparte quando riapri l\'app.';
-const detto = (s) => dico(!va(s) ? 'Spento: il GPS non lo uso. Segno un punto ogni venti minuti circa, e non consuma quasi niente.' : RESTA);
-// Quello che ha scelto la persona, a parte da quello che fa Android: sotto il 15% di batteria, a casa o alle 3 di notte l'app spegne il GPS e da sola non lo riaccende
+const VECCHIA = 'Resta accesa finché non la spegni tu. Se la batteria scende sotto il 15% passo a un punto ogni venti minuti, e riparte quando riapri l\'app.', NUOVA = 'Resta accesa finché non la spegni tu. Vicino a casa e con poca batteria rallenta da sola, e poi torna precisa.', resta = (s) => (s && s.precisoResta ? NUOVA : VECCHIA); // dalla 2.16 l'app non spegne mai da sola, rallenta
+const detto = (s) => dico(!va(s) ? 'Spento: il GPS non lo uso. Segno un punto ogni venti minuti circa, e non consuma quasi niente.' : resta(s));
+// Quello che ha scelto la persona, a parte da quello che fa Android: le app prima della 2.16 sotto il 15% di batteria, a casa o alle 3 di notte spengono il GPS e da sole non lo riaccendono
 const VOLUTA = 'gev.precisa', vuole = (si) => scriviLS(VOLUTA, si), scarico = async () => { try { const b = await navigator.getBattery(); return !b.charging && b.level <= 0.15; } catch (e) { return false; } };
 export async function tieniAccesa() {
   const a = app(); let s = statoPermessi(); if (!a || !s) return;
@@ -38,7 +38,7 @@ export function interruttorePreciso() {
 export const livello = (s) => (va(s) ? 2 : s && s.diario ? 1 : 0);
 const LIVELLI = ['Spenta', 'Normale', 'Precisa'];
 const spiega = (s) => [() => dico('Non segno dove vai: niente viaggi, posti e percorsi automatici.'), () => dico('Un punto ogni venti minuti circa, senza accendere il GPS apposta. I viaggi si segnano da soli e la batteria quasi non se ne accorge.'),
-  () => dico('GPS, un punto ogni mezzo minuto mentre ti muovi: disegno le strade vere, ma consuma di più.') + ' ' + dico(RESTA)][livello(s)]();
+  () => dico('GPS, un punto ogni mezzo minuto mentre ti muovi: disegno le strade vere, ma consuma di più.') + ' ' + dico(resta(s))][livello(s)]();
 async function metti(l) {
   const a = app(); let s = await guardaPermessi(); if (!s) return; const no = (t) => avviso(t, s.bloccato ? { azione: 'Impostazioni', fai: () => a.impostazioni(), ms: 12000 } : { ms: 6000 });
   if (l < 2) vuole(false);

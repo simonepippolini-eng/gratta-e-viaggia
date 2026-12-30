@@ -1365,6 +1365,7 @@ export const EN = {
   'Punti registrati negli ultimi giorni: {0}.': 'Points recorded in the last few days: {0}.',
   'stimato': 'estimated',
   'La posizione precisa si era spenta da sola: l\'ho riaccesa': 'Precise location had turned itself off: I turned it back on',
+  'Resta accesa finché non la spegni tu. Vicino a casa e con poca batteria rallenta da sola, e poi torna precisa.': 'It stays on until you turn it off. Near home and on low battery it slows down by itself, then goes back to precise.',
   'Resta accesa finché non la spegni tu. Se la batteria scende sotto il 15% passo a un punto ogni venti minuti, e riparte quando riapri l\'app.': 'It stays on until you turn it off. If the battery drops below 15% I switch to one point every twenty minutes, and it starts again when you reopen the app.',
   'La registrazione si è fermata': 'Recording has stopped',
   'Recupera dal file di Google': 'Recover from the Google file',

@@ -1,5 +1,21 @@
 [
   {
+    "v": "2.16.1",
+    "data": "2026-12-30",
+    "it": [
+      "App Android nuova: aggiornala da Impostazioni, dentro ci sono tutte e tre le cose qui sotto.",
+      "La posizione precisa non si spegne più da sola: né a casa, né di notte, né con poca batteria. Rallenta, e poi torna precisa. Riparte anche dopo un riavvio del telefono.",
+      "Capodanno sul widget: i fuochi partono dove scocca la mezzanotte e girano con la Terra, dal 31 mattina.",
+      "L'orologio a tabellone non taglia più le cifre."
+    ],
+    "en": [
+      "New Android app: update it from Settings, all three things below are inside.",
+      "Precise location no longer turns itself off: not at home, not at night, not on low battery. It slows down, then goes back to precise. It also restarts after a phone reboot.",
+      "New Year on the widget: fireworks go off where midnight strikes and turn with the Earth, from the morning of the 31st.",
+      "The flip-board clock no longer cuts off digits."
+    ]
+  },
+  {
     "v": "2.16",
     "data": "2026-12-29",
     "it": [
