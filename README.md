@@ -109,6 +109,7 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `dati/citta.json` | Città per la ricerca e per dare un nome alle tappe (si scarica solo quando serve) |
 | `js/poster.js`, `video.js`, `tela.js` | Poster e video |
 | `js/musica.js`, `musica/` | Colonna sonora del riepilogo (120 battiti: le schermate durano un numero pari di secondi) e lettore di Spotify |
+| `js/avvio.js` | Se un file non arriva, la pagina riprova da sola invece di restare ferma sul marchio |
 | `js/aggiornamenti.js`, `novita.json`, `sw.js` | Ricerca, proposta e installazione delle versioni nuove; uso senza rete |
 | `js/app-android.js`, cartella `app/` | Il pulsante per l'app Android, il file da scaricare e il numero della sua versione |
 | `js/lingua.js`, `en.js`, `en-leggende.js` | Traduzione: i testi nel codice sono in italiano, l'inglese è un dizionario |
