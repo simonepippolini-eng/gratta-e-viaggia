@@ -81,7 +81,9 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `js/zona.js` | Casa, lavoro e posti di tutti i giorni: l'ellisse in cui i chilometri contano ma non sono viaggi |
 | `js/giorno.js` | La giornata vista da dentro: mappa, numeri, pezzi in fila |
 | `js/sorvolo.js`, `rilievo.js` | Il percorso in 3D di un'uscita: terreno vero con la foto dal satellite, sole e ombre di quell'ora, la camera che segue la traccia, il profilo che si riempie, il video |
-| `js/viaggio3d.js` | Un viaggio intero in 3D: sceglie i pezzi più belli delle sue strade e li mette in fila, due scene in memoria al massimo; divide anche una tratta lunga in partenza, pezzo più bello e arrivo |
+| `js/viaggio3d.js` | Un viaggio intero in 3D, tutto di fila: ogni spostamento col suo mezzo, strade lunghe dall'alto e pezzi belli da vicino, senza stacchi della camera, e alla fine tutto il viaggio sulla mappa |
+| `js/mezzi-forme.js`, `js/mezzi-luce.js`, `js/mezzi-figura.js` | Aereo, treno, tram, bus, nave e bici del 3D: la forma costruita nel codice, i materiali, come si muovono, le scie e le luci |
+| `js/terreno-conti.js` | I conti pesanti del terreno, in un lavorante a parte: quote, ombre, direzioni |
 | `js/figure.js`, `js/corpo3d.js`, `js/vettori.js` | Chi si muove nel 3D: l'omino, come cammina, le ossa, l'ombra, e quello che alza da terra |
 | `js/auto3d.js`, `js/auto-luce.js` | L'auto del 3D: la forma costruita nel codice e come prende la luce, coi riflessi del paesaggio, i vetri, i fari nell'aria e il fumo |
 | `js/cinema.js` | A quadro finito: il mosso, l'alone delle luci forti, il colore da film |

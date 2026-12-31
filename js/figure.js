@@ -5,13 +5,14 @@ import { GLSL } from './rilievo.js';
 import { punto, unita, croce } from './vettori.js';
 import { Corpo, per, sposta, giraX, giraY, giraZ, attorno, su, FERMA } from './corpo3d.js';
 import { auto, PASSO, RAGGIO } from './auto3d.js';
+import { bici, BB } from './mezzi-forme.js';
 import { AF, SF, LV, LF, GV, GF, OV, OF, FARI, STOP } from './auto-luce.js';
 
 const GR = Math.PI / 180, TAU = Math.PI * 2;
 // Le ossa dell'omino
 const B = { bacino: 0, petto: 1, testa: 2, coscia: [3, 6], stinco: [4, 7], piede: [5, 8], braccio: [9, 11], mano: [10, 12], bastone: [13, 14] };
 const ANCA = 0.95, GIN = 0.5, CAV = 0.09, SPA = 1.415, GOM = 1.145, POL = 0.9;
-function omino({ zaino, bastoni, freddo }) {
+function omino({ zaino, bastoni, freddo, pedala }) {
   const c = new Corpo(), tra = (z, b, a) => limita((z - b) / (a - b), 0, 1);
   // busto: pantaloni sotto, giacca sopra; la vita piega un po' alla volta
   c.su(0, [[0.86, 0, 0, 0.07, 0.10], [0.885, -0.004, 0, 0.10, 0.145], [0.95, -0.006, 0, 0.118, 0.168], [1.02, -0.002, 0, 0.112, 0.158], [1.1, 0.002, 0, 0.108, 0.15], [1.2, 0.006, 0, 0.117, 0.162], [1.3, 0.006, 0, 0.126, 0.178], [1.38, 0, 0, 0.115, 0.178], [1.43, -0.006, 0, 0.092, 0.142], [1.47, -0.008, 0, 0.066, 0.086], [1.5, -0.006, 0, 0.058, 0.064]].map((q) => [...q, [0, 1, tra(q[0], 0.98, 1.2)], 2.3]), 20);
@@ -40,9 +41,17 @@ function omino({ zaino, bastoni, freddo }) {
     c.su(5, [[1.06, -0.31, 0, 0.012, 0.08], [1.08, -0.315, 0, 0.028, 0.105], [1.22, -0.317, 0, 0.032, 0.108], [1.33, -0.31, 0, 0.016, 0.085]].map((q) => [...q, [1, 1, 0], 3.4]), 16);
     c.tubo(8, [-0.2, -0.195, 0.195, 0.2].map((y, i) => ({ c: [-0.225, y, 0.965], u: [i % 3 ? 0.052 : 0.03, 0, 0], v: [0, 0, i % 3 ? 0.052 : 0.03], o: [1, 0, 0.5] })), 14); // il materassino arrotolato
     c.su(11, [[1.06, -0.2, 0.17, 0.026, 0.026], [1.07, -0.2, 0.17, 0.034, 0.034], [1.24, -0.2, 0.17, 0.034, 0.034], [1.27, -0.2, 0.17, 0.018, 0.018], [1.3, -0.2, 0.17, 0.018, 0.018]].map((q) => [...q, [1, 1, 0]]), 12);
-  } return c;
+  } if (pedala) bici(c); return c;
 }
 
+// ---------- Come si pedala ----------
+// f: a che punto del giro dei pedali si è, 0..1. Le gambe trovano da sole l'angolo: il piede sta sul pedale, il ginocchio dove può
+export function pedala(f, { pend = 0, piega = 0 } = {}) {
+  const M = Array.from({ length: 15 }, () => FERMA), tutto = per(giraX(-piega), giraY(-limita(Math.atan(pend), -0.25, 0.25))), A0 = 1.0, chino = 0.70, X0 = -0.02; M[13] = tutto; M[0] = per(tutto, per(sposta(X0, 0, A0 - ANCA), attorno([0, 0, ANCA], giraY(chino * 0.45), giraX(0.025 * Math.sin(TAU * f)))));
+  [1, -1].forEach((s, i) => { const y = 0.094 * s, a = TAU * (f + i * 0.5), px = BB[0] + 0.17 * Math.cos(a), pz = BB[1] - 0.17 * Math.sin(a), H = [X0 + 0.02, A0 - 0.01], K = [px - 0.085, pz + 0.115], dx = K[0] - H[0], dz = K[1] - H[1], u = ANCA - GIN, w = GIN - CAV, d = Math.min(Math.hypot(dx, dz), (u + w) * 0.998), anca = Math.atan2(dx, -dz) + Math.acos(limita((u * u + d * d - w * w) / (2 * u * d), -1, 1)), gin = Math.PI - Math.acos(limita((u * u + w * w - d * d) / (2 * u * w), -1, 1)); M[B.coscia[i]] = per(tutto, per(sposta(H[0], 0, H[1] - ANCA), attorno([0, y, ANCA], giraY(-anca)))); M[B.stinco[i]] = per(M[B.coscia[i]], attorno([0, y, GIN], giraY(gin))); M[B.piede[i]] = per(M[B.stinco[i]], attorno([0, y, CAV], giraY(-(gin - anca) + 0.16 + 0.14 * Math.sin(a)))); });
+  M[1] = per(tutto, per(sposta(X0, 0, A0 - ANCA), attorno([0, 0, 1.0], giraY(chino)))); M[2] = per(M[1], attorno([0, 0, 1.5], giraY(-chino * 0.72)));
+  [1, -1].forEach((s, i) => { M[B.braccio[i]] = per(M[1], attorno([0, 0.186 * s, SPA], giraX(-s * 0.05), giraY(-(chino + 0.66)))); M[B.mano[i]] = per(M[B.braccio[i]], attorno([0, 0.213 * s, GOM], giraX(s * 0.03), giraY(-0.36))); }); return M;
+}
 // ---------- Come si cammina ----------
 const gobba = (p, dove, largo) => { let d = Math.abs(p - dove); d = Math.min(d, 1 - d); return Math.exp(-((d / largo) ** 2)); };
 // f: a che punto del passo si è, 0..1; pend: quanto sale la strada (alto su lungo)
@@ -59,7 +68,7 @@ export function posa(f, { pend = 0, bastoni = false } = {}) {
 }
 
 // ---------- Ombreggiatori ----------
-const FV = `#version 300 es
+export const FV = `#version 300 es
 precision highp float; layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec3 o; layout(location=3) in float m; uniform mat4 uM, uW, uO[15]; uniform vec4 uPiano; uniform vec3 uRaggio; uniform float uPiatto; out vec3 vP, vN, vB, vNb; flat out int vM;
 void main() { mat4 k = uO[int(o.x)] * (1.0 - o.z) + uO[int(o.y)] * o.z; vec4 q = uW * (k * vec4(p, 1.0)); vN = mat3(uW) * (mat3(k) * n); vB = p; vNb = n; vM = int(m + 0.5); if (uPiatto > 0.5) q.xyz -= uRaggio * (dot(q.xyz, uPiano.xyz) + uPiano.w) / max(dot(uRaggio, uPiano.xyz), 0.2); vP = q.xyz; gl_Position = uM * q; }`;
 const FF = `#version 300 es
@@ -96,8 +105,8 @@ const NP = 72, VERNICE = [0.036, 0.185, 0.420];
 export class Figura {
   // tipo: 'piedi' o 'auto'. trek: con zaino e bastoncini; gradi: la temperatura, per vestirlo e per il fumo dello scarico
   constructor(ril, tipo, { trek = false, gradi = 15 } = {}) {
-    const g = ril.g, eAuto = tipo === 'auto'; this.ril = ril; this.tipo = tipo; this.trek = trek; this.gradi = gradi; this.pF = ril.prog(FV, eAuto ? AF : FF); this.pS = ril.prog(SV, SF); this.pO = ril.prog(OV, OF); if (eAuto) { this.pL = ril.prog(LV, LF); this.pG = ril.prog(GV, GF); }
-    const c = eAuto ? auto() : omino({ zaino: trek, bastoni: trek, freddo: gradi < 7 }), v = new Float32Array(c.v.flat()), ix = new Uint32Array(c.ix); this.n = ix.length; this.manica = gradi > 25 ? 2 : gradi > 18 ? 1 : 0; this.va = g.createVertexArray(); g.bindVertexArray(this.va); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, v, g.STATIC_DRAW); [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 1, 36]].forEach(([i, n, o]) => { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, n, g.FLOAT, false, 40, o); }); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, ix, g.STATIC_DRAW);
+    const g = ril.g, eAuto = tipo === 'auto', inBici = tipo === 'bici'; if (inBici) trek = false; this.ril = ril; this.tipo = tipo; this.trek = trek; this.gradi = gradi; this.pF = ril.prog(FV, eAuto ? AF : FF); this.pS = ril.prog(SV, SF); this.pO = ril.prog(OV, OF); if (eAuto) { this.pL = ril.prog(LV, LF); this.pG = ril.prog(GV, GF); }
+    const c = eAuto ? auto() : omino({ zaino: trek, bastoni: trek, freddo: gradi < 7, pedala: inBici }), v = new Float32Array(c.v.flat()), ix = new Uint32Array(c.ix); this.n = ix.length; this.manica = gradi > 25 ? 2 : gradi > 18 ? 1 : 0; this.va = g.createVertexArray(); g.bindVertexArray(this.va); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, v, g.STATIC_DRAW); [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 1, 36]].forEach(([i, n, o]) => { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, n, g.FLOAT, false, 40, o); }); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, ix, g.STATIC_DRAW);
     this.vq = g.createVertexArray(); g.bindVertexArray(this.vq); const quad = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, quad); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
     this.vo = g.createVertexArray(); g.bindVertexArray(this.vo); g.bindBuffer(g.ARRAY_BUFFER, quad); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); this.bo = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, this.bo); g.bufferData(g.ARRAY_BUFFER, NP * 32, g.DYNAMIC_DRAW); [[1, 0], [2, 16]].forEach(([i, o]) => { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, 4, g.FLOAT, false, 32, o); g.vertexAttribDivisor(i, 1); }); g.bindVertexArray(null); this.grani = new Float32Array(NP * 8); this.caso = Array.from({ length: NP * 6 }, () => ril.sorte());
     if (eAuto) this.specchia = ({ s, p }) => [p[0], p[1], ril.terra(p[0], p[1]) + s * 1.1]; // da dove si guarda attorno per i riflessi
@@ -105,7 +114,7 @@ export class Figura {
   // s: quanti metri del paesaggio vale un metro della figura; p dove sta; capo la direzione, in piano; pend la pendenza; v da 0 a 1 quanto corre; dov(t) dov'era; che: 'polvere' 'fango' 'spruzzi' 'neve' o ''; sterza in radianti; frena 0..1
   disegna({ vista, F, cielo, lega, C, t }, { s, p, capo, pend, v = 1, k = 1, dov, lungo1, che = '', quanto = 0, sterza = 0, frena = 0 }) {
     const { ril, tipo } = this, { g } = ril, eAuto = tipo === 'auto', S = ril.S, piano1 = this.piano(p, capo, s * (eAuto ? 1.6 : 0.5)), L = unita(croce(piano1.n, capo)), A = eAuto ? unita(croce(L, piano1.n)) : [...unita([capo[0], capo[1], 0])], Z = eAuto ? piano1.n : [0, 0, 1], lat = eAuto ? L : [-A[1], A[0], 0], pz = [p[0], p[1], piano1.z], W = new Float32Array([A[0] * s, A[1] * s, A[2] * s, 0, lat[0] * s, lat[1] * s, lat[2] * s, 0, Z[0] * s, Z[1] * s, Z[2] * s, 0, ...pz, 1]), nel = (q) => [0, 1, 2].map((i) => pz[i] + (A[i] * q[0] + lat[i] * q[1] + Z[i] * q[2]) * s);
-    const O = new Float32Array(15 * 16), gira = t * 15 * v, ossa = eAuto ? this.ossa(t, quanto * v, che, gira, sterza, frena, v) : posa(t * 0.92, { pend, bastoni: this.trek }); for (let i = 0; i < 15; i++) O.set(ossa[i] || FERMA, i * 16);
+    const O = new Float32Array(15 * 16), gira = t * 15 * v, ossa = eAuto ? this.ossa(t, quanto * v, che, gira, sterza, frena, v) : tipo === 'bici' ? pedala(t * 1.15 * Math.max(v, 0.02), { pend, piega: sterza * 0.5 }) : posa(t * 0.92, { pend, bastoni: this.trek }); for (let i = 0; i < 15; i++) O.set(ossa[i] || FERMA, i * 16);
     const lum = F.chiuso, sole = Math.asin(S[2]), fari = eAuto ? limita(0.40 + 0.5 * F.chiuso + 0.45 * limita((0.42 - sole) / 0.3, 0, 1) + 0.35 * limita(F.cade, 0, 1), 0.4, 1.15) : 0, base = [0.30, 0.235, 0.165].map((c, i) => c * (F.ombra[i] * 0.75 + F.luce[i] * 0.55)), terra = che === 'neve' ? [0.62, 0.68, 0.78] : base, dietro = punto(vista.F, A) > 0, quad = () => { g.bindVertexArray(this.vq); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); };
     // per terra
     g.disable(g.DEPTH_TEST); g.depthMask(false); g.enable(g.BLEND); g.blendFuncSeparate(g.ONE, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE); g.useProgram(this.pS.p); let u = this.pS.u; g.uniformMatrix4fv(u.uM, false, vista.m); g.uniform3fv(u.uPos, pz.map((x, i) => x + piano1.n[i] * s * 0.02)); g.uniform3fv(u.uAvanti, unita(croce(L, piano1.n)).map((x) => x * s)); g.uniform3fv(u.uLato, L.map((x) => x * s)); g.uniform4f(u.uBox, ...(eAuto ? [-5, -5.2, 12, 5.2] : [-1.5, -1.5, 1.5, 1.5])); g.uniform4f(u.uSotto, ...(eAuto ? [2.25, 1.08, 3.0, 1.75] : [0.36, 0.30, 0.62, 0.52])); g.uniform1f(u.uFari, fari); g.uniform1f(u.uStop, frena); g.uniform1f(u.uAuto, eAuto ? 1 : 0); g.uniform1f(u.uK, k); quad();

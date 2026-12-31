@@ -3,7 +3,8 @@ import { GLSL } from './rilievo.js';
 import { M, PASSO, RAGGIO, FARI, STOP } from './auto3d.js';
 
 const n = (v) => v.toFixed(3);
-export const AF = `#version 300 es
+// Il materiale fisico, uguale per tutti i mezzi: dichiarazioni, riflessi e luce. Lo usa anche mezzi-luce.js
+export const FISICO = `#version 300 es
 precision highp float; precision highp samplerCube; in vec3 vP, vN, vB, vNb; flat in int vM; uniform vec3 uLuce, uOmbra, uVernice, uTerra; uniform float uPiatto, uL, uFari, uStop, uFreccia, uNebK, uBagna, uSporco, uVetri, uForzaR; uniform sampler2D uNorm; uniform samplerCube uAmb; uniform vec4 uQui; out vec4 col;
 ${GLSL.ARIA}
 ${GLSL.RUMORE}
@@ -18,7 +19,8 @@ vec3 luce(vec3 N, vec3 Nc, vec3 V, vec3 b, float met, float ru, float cc, float 
   if (cc > 0.0) { float nc = max(dot(Nc, V), 0.0), f = (0.045 + 0.955 * pow(1.0 - nc, 5.0)) * cc, hc = max(dot(Nc, H), 0.0), e = hc * hc * (0.00002 - 1.0) + 1.0; vela = f; o = o * (1.0 - f) + (amb(reflect(-V, Nc), 0.4) * mix(0.55, 1.0, ao) + uLuce * s * min(0.00002 / (3.1416 * e * e), 55.0) * step(0.0, dot(Nc, uS))) * f; }
   return o;
 }
-void main() {
+`;
+export const AF = `${FISICO}void main() {
   if (uPiatto > 0.5) { col = vec4(0.0, 0.0, 0.0, uQui.w); return; }
   vec3 q = vB, nb = normalize(vNb), V = normalize(uC - vP), N = normalize(vN); if (dot(N, V) < 0.0) N = -N; vec3 Nc = N, b = uVernice, em = vec3(0.0); float ay = abs(q.y), met = 0.48, ru = 0.34, cc = 1.0, ao = 1.0, vetro = 0.0; vec2 rq = vec2(q.x - (q.x > 0.0 ? ${n(PASSO[0])} : ${n(PASSO[1])}), q.z - ${n(RAGGIO)}); float rr = length(rq);
   float sotto = smoothstep(0.05, 0.62, q.z);

@@ -2226,7 +2226,6 @@ export const EN = {
   'Preparo la prossima tappa': 'Getting the next stage ready',
   'In viaggio': 'On the move',
   'Per strada': 'On the road',
-  'Scelgo i pezzi più belli…': 'Picking the best stretches…',
   'Di questo viaggio non ho le strade: qui il 3D non si può fare': 'I don’t have the roads for this trip, so 3D isn’t possible here',
   '{0}, verso {1}': '{0}, to {1}',
   'dopo {0} km': 'after {0} km',
@@ -2237,5 +2236,8 @@ export const EN = {
   'la partenza': 'departure',
   'In 3D': 'In 3D',
   'Un viaggio in 3D': 'A trip in 3D',
+  'Metto in fila il viaggio…': 'Putting your trip together…',
+  'Rotta, quota e velocità di quel volo, minuto per minuto': 'That flight’s route, altitude and speed, minute by minute',
+  'fuori': 'outside',
   'Viaggi: apri un viaggio, «In 3D»': 'Trips: open a trip, “In 3D”',
 };
