@@ -5,17 +5,19 @@ import { riquadro } from './quote.js';
 import { RIQUADRI } from './terra3d.js';
 import { fontiQui, prendi } from './foto-aeree.js';
 import { atmosfera, NA, NE } from './atmosfera.js';
+import { meno, punto, croce, unita } from './vettori.js';
+import { Cinema } from './cinema.js';
 
 const RAD = Math.PI / 180, MONDO = 40075016.686;
 const merc = (lat) => (1 - Math.log(Math.tan(lat * RAD) + 1 / Math.cos(lat * RAD)) / Math.PI) / 2;
 export const CAMPO = 50 * RAD; // il campo visivo in altezza
 // ---------- Matrici ----------
-export const meno = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], punto = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], croce = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unita = (a) => { const m = Math.hypot(...a) || 1; return [a[0] / m, a[1] / m, a[2] / m]; };
+export { meno, punto, croce, unita };
+function matrice(C, R, U, F, tx, ty, n, f) { const A = (f + n) / (f - n), B = (-2 * f * n) / (f - n); return new Float32Array([R[0] / tx, U[0] / ty, F[0] * A, F[0], R[1] / tx, U[1] / ty, F[1] * A, F[1], R[2] / tx, U[2] / ty, F[2] * A, F[2], -punto(R, C) / tx, -punto(U, C) / ty, -punto(F, C) * A + B, -punto(F, C)]); }
 // Da dove si guarda (C) e cosa (T): torna la matrice e come passare dal terreno allo schermo
 export function guarda(C, T, W, H, vicino, lontano) {
-  const F = unita(meno(T, C)), R = unita(croce(F, [0, 0, 1])), U = croce(R, F), ty = Math.tan(CAMPO / 2), tx = (ty * W) / H, A = (lontano + vicino) / (lontano - vicino), B = (-2 * lontano * vicino) / (lontano - vicino);
-  const m = new Float32Array([R[0] / tx, U[0] / ty, F[0] * A, F[0], R[1] / tx, U[1] / ty, F[1] * A, F[1], R[2] / tx, U[2] / ty, F[2] * A, F[2], -punto(R, C) / tx, -punto(U, C) / ty, -punto(F, C) * A + B, -punto(F, C)]);
-  return { m, C, F, R, U, tx, ty, W, H, su: (p) => { const d = meno(p, C), z = punto(d, F); return z <= vicino ? null : [(W / 2) * (1 + punto(d, R) / z / tx), (H / 2) * (1 - punto(d, U) / z / ty), z]; } };
+  const F = unita(meno(T, C)), R = unita(croce(F, [0, 0, 1])), U = croce(R, F), ty = Math.tan(CAMPO / 2), tx = (ty * W) / H, m = matrice(C, R, U, F, tx, ty, vicino, lontano);
+  return { m, C, F, R, U, tx, ty, W, H, vicino, lontano, su: (p) => { const d = meno(p, C), z = punto(d, F); return z <= vicino ? null : [(W / 2) * (1 + punto(d, R) / z / tx), (H / 2) * (1 - punto(d, U) / z / ty), z]; } };
 }
 // Dov'è il sole: { alto, verso } in radianti, verso contato da nord in senso orario
 export function sole(t, lat, lon) {
@@ -29,7 +31,9 @@ precision highp float; layout(location=0) in vec3 p; uniform mat4 uM; uniform fl
 void main() { vP = p; vT = vec2(p.x / uL + 0.5, 0.5 - p.y / uL); gl_Position = uM * vec4(p, 1.0); }`;
 // pellicola(): comprime le luci come fa una macchina fotografica, così la neve resta neve e non diventa un buco bianco
 const ARIA = `vec3 pellicola(vec3 o) { o *= 0.86; o = clamp((o * (2.51 * o + 0.03)) / (o * (2.43 * o + 0.59) + 0.14), 0.0, 1.0); float l = dot(o, vec3(0.3, 0.55, 0.15)); return clamp(l + (o - l) * 1.14, 0.0, 1.0); }
-uniform vec3 uC, uS, uCaldo, uGrigio; uniform float uNebbia, uChiuso; uniform sampler2D uCielo;
+uniform vec3 uC, uS, uCaldo, uGrigio; uniform float uNebbia, uChiuso, uGrezzo; uniform sampler2D uCielo;
+// per i riflessi si tiene la luce com'è, senza comprimerla
+vec4 esce(vec3 o) { return vec4(uGrezzo > 0.5 ? sqrt(min(o, vec3(4.0)) * 0.25) : pellicola(o), 1.0); }
 // il cielo calcolato da atmosfera.js; quando è coperto diventa grigio, più chiaro in alto
 vec3 cielo(vec3 d) { float h = max(d.z, 0.0), ca = dot(normalize(d.xy + 1e-4), normalize(uS.xy + 1e-4)); vec3 c = texture(uCielo, vec2(sqrt(max(0.0, 0.5 - 0.5 * ca)) * ${((NA - 1) / NA).toFixed(4)} + ${(0.5 / NA).toFixed(5)}, sqrt(h) * ${((NE - 1) / NE).toFixed(4)} + ${(0.5 / NE).toFixed(5)})).rgb; return mix(c, uGrigio * (0.82 + 0.30 * h), uChiuso * 0.94); }
 vec3 colSole(vec3 d) { float s = max(dot(d, uS), 0.0); return uCaldo * (pow(s, 90.0) * 0.22 + pow(s, 1400.0) * 1.6 + smoothstep(0.99988, 0.99996, s) * 9.0) * (1.0 - uChiuso); }`;
@@ -38,7 +42,6 @@ const RUMORE = `uniform sampler2D uCaso; float rum(vec2 q) { vec2 i = floor(q), 
 const NUVOLE = `uniform float uT, uNuv, uCop; uniform vec2 uVento;
 // da dove passa il sole fra le nuvole: la stessa figura fa le ombre sul terreno e i raggi nell'aria. uCop: quanto cielo era coperto
 float nuvole(vec3 p) { vec2 q = (p.xy - uS.xy / max(uS.z, 0.2) * p.z) / uNuv + uVento * uT; float so = mix(0.20, 0.74, uCop); return smoothstep(so - 0.09, so + 0.11, rum(q) * 0.62 + rum(q * 2.7 + 5.3) * 0.38); }`;
-export const GLSL = { ARIA, RUMORE, NUVOLE };
 const TF = `#version 300 es
 precision highp float; precision highp sampler2DArray; precision highp usampler2D; in vec3 vP; in vec2 vT; uniform sampler2D uFoto, uNorm; uniform sampler2DArray uFini; uniform usampler2D uIndice; uniform vec4 uGriglia; uniform vec3 uGuad, uLuce, uOmbra; uniform vec2 uManto; uniform float uHaFoto, uDentro, uVerde, uZ0, uDett, uEspo; out vec4 col;
 ${ARIA}
@@ -66,7 +69,7 @@ void main() {
   vec3 o = b * (uOmbra * c * (0.70 + 0.30 * N.z) + uLuce * s);
   o += b * b * uLuce * 0.10 * c; // un po' di luce rimbalzata dai versanti
   float neb = 1.0 - exp(-pow(d / uNebbia, 1.35)); neb *= mix(1.0, 0.55, smoothstep(0.0, 2600.0, vP.z)); vec3 a = cielo(normalize(vec3(D.xy, max(D.z, 0.03)))) * 0.92;
-  o = mix(o, a, clamp(neb, 0.0, 1.0)); col = vec4(pellicola(o), 1.0);
+  o = mix(o, a, clamp(neb, 0.0, 1.0)); col = esce(o);
 }`;
 const CV = `#version 300 es
 layout(location=0) in vec2 p; out vec2 v; void main() { v = p; gl_Position = vec4(p, 0.9999, 1.0); }`;
@@ -79,19 +82,22 @@ float batuffoli(vec2 q) { return rum(q) * 0.46 + rum(q * 2.17 + 4.0) * 0.27 + ru
 void main() { vec3 d = normalize(uF + uR * v.x * uCampo.x + uU * v.y * uCampo.y); vec3 o = cielo(d) + colSole(d);
   // le nuvole: un manto piatto in alto, più chiare dalla parte del sole
   if (d.z > 0.012) { vec2 q = d.xy / (d.z + 0.09) * 1.25 + uVento * uT * 2.5; float so = mix(0.70, 0.22, uCop), n = batuffoli(q), k = smoothstep(so, so + 0.26, n); if (k > 0.0) { float n2 = batuffoli(q + normalize(uS.xy + 1e-4) * 0.16), lit = clamp(0.58 + (n - n2) * 3.2 - k * 0.30, 0.0, 1.0); float verso = pow(max(dot(d, uS), 0.0), 8.0); vec3 nu = mix(uGrigio * 0.62, uGrigio * 0.80 + uLuce * (0.26 + 0.5 * verso * (1.0 - k)), lit); nu = mix(nu, uGrigio * (0.70 + 0.25 * lit), uChiuso); o = mix(o, nu, k * smoothstep(0.012, 0.14, d.z) * 0.92); } }
-  col = vec4(pellicola(o), 1.0); }`;
+  col = esce(o); }`;
 // La luce nell'aria: si cammina dall'occhio al terreno e a ogni passo si guarda se lì arriva il sole. uBuio dice, per ogni posto, fino a che altezza l'aria è all'ombra delle creste: sopra è luce, sotto no, e fra una cima e l'altra vengono fuori i raggi
-const VOL = `#version 300 es
-precision highp float; uniform sampler2D uBuioA, uBuioB; uniform vec3 uC, uS, uSole, uAzzurro; uniform vec2 uLati; uniform float uAria, uAlta; out vec4 col;
-${RUMORE}
-${NUVOLE}
+const RAGGI = (n) => `uniform sampler2D uBuioA, uBuioB; uniform vec3 uSole, uAzzurro; uniform vec2 uLati; uniform float uAria, uAlta;
 float buio(vec2 p) { vec2 a = abs(p); return max(a.x, a.y) < uLati.x * 0.49 ? texture(uBuioA, vec2(p.x / uLati.x + 0.5, 0.5 - p.y / uLati.x)).r : texture(uBuioB, clamp(vec2(p.x / uLati.y + 0.5, 0.5 - p.y / uLati.y), 0.002, 0.998)).r; }
 vec4 raggi(vec3 fine) {
   vec3 D = fine - uC; float d = length(D); D /= d; d = min(d, uLati.y * 0.7); float mu = dot(D, uS), fase = 0.30 + 1.4 * pow(max(0.0, 0.5 + 0.5 * mu), 4.0) + 1.7 * pow(max(mu, 0.0), 20.0), g = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), tau = 0.0, somma = 0.0, prima = 0.0;
-  for (int i = 0; i < 30; i++) { float u = (float(i) + g) / 30.0, t = d * pow(u, 1.7), dt = t - prima; prima = t; vec3 p = uC + D * t; float den = exp(-max(p.z, 0.0) / uAlta) * (0.45 + 1.1 * rum(p.xy / (uAlta * 2.6) + vec2(uT * 0.012, p.z / uAlta * 0.8))); float dens = uAria * den * dt; tau += dens; float l = smoothstep(-0.02, 0.09, (p.z - buio(p.xy)) / uAlta) * mix(0.03, 1.2, pow(nuvole(p), 1.7)); somma += dens * l * exp(-tau * 0.8); }
+  for (int i = 0; i < ${n}; i++) { float u = (float(i) + g) / ${n}.0, t = d * pow(u, 1.7), dt = t - prima; prima = t; vec3 p = uC + D * t; float den = exp(-max(p.z, 0.0) / uAlta) * (0.45 + 1.1 * rum(p.xy / (uAlta * 2.6) + vec2(uT * 0.012, p.z / uAlta * 0.8))); float dens = uAria * den * dt; tau += dens; float l = smoothstep(-0.02, 0.09, (p.z - buio(p.xy)) / uAlta) * mix(0.03, 1.2, pow(nuvole(p), 1.7)); somma += dens * l * exp(-tau * 0.8); }
   float passa = exp(-tau * 0.46), L = somma * fase * 1.15; L = L / (1.0 + 0.85 * L); return vec4(uSole * L * 0.92 + uAzzurro * (1.0 - passa), passa); // il colore del sole resta oro anche dove la luce è tanta
-}
+}`;
+const VOL = `#version 300 es
+precision highp float; uniform vec3 uC, uS; out vec4 col;
+${RUMORE}
+${NUVOLE}
+${RAGGI(30)}
 `;
+export const GLSL = { ARIA, RUMORE, NUVOLE, RAGGI };
 // Quello che si muove nell'aria vicino all'occhio: gocce, fiocchi, pulviscolo in controluce. uTipo: 0 pioggia, 1 neve, 2 pulviscolo
 const PV = `#version 300 es
 precision highp float; layout(location=0) in vec2 k; layout(location=1) in vec4 s; uniform mat4 uM; uniform vec3 uC, uDir, uR, uU; uniform float uT, uTipo, uQuanti, uLato; uniform vec2 uSpinta; out vec2 vK; out float vA;
@@ -145,18 +151,20 @@ const piccolo = () => typeof navigator !== 'undefined' && navigator.deviceMemory
 const MB = 256; // quanti quadretti per lato ha il terreno lontano
 export class Rilievo {
   constructor(W, H) {
-    this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H; const g = this.g = this.canvas.getContext('webgl2', { alpha: false, antialias: true, stencil: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }); if (!g) throw new Error('webgl');
+    this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H; const g = this.g = this.canvas.getContext('webgl2', { alpha: false, antialias: false, stencil: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' }); if (!g) throw new Error('webgl');
     const sh = (t, s) => { const q = g.createShader(t); g.shaderSource(q, s); g.compileShader(q); if (!g.getShaderParameter(q, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error('shader ' + g.getShaderInfoLog(q)); return q; };
     const prog = this.prog = (v, f) => { const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, v)); g.attachShader(p, sh(g.FRAGMENT_SHADER, f)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error('programma ' + g.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i++) { const n = g.getActiveUniform(p, i).name; u[n] = g.getUniformLocation(p, n); } return { p, u }; };
-    this.pT = prog(TV, TF); this.pC = prog(CV, CF); this.pL = prog(LV, LF); this.pV = prog(VT, VF); this.pVC = prog(CV, VCF); this.pP = prog(CV, PF); this.pS = prog(PV, PVF); this.pB = prog(BV, BF); this.maxT = g.getParameter(g.MAX_TEXTURE_SIZE); this.lembi = []; this.chiuso = false; this.crediti = []; this.fini = null; this.boschi = []; this.guad = [1, 1, 1]; this.espo = 1.5;
+    this.pT = prog(TV, TF); this.pC = prog(CV, CF); this.pL = prog(LV, LF); this.pV = prog(VT, VF); this.pVC = prog(CV, VCF); this.pP = prog(CV, PF); this.pS = prog(PV, PVF); this.pB = prog(BV, BF); this.maxT = g.getParameter(g.MAX_TEXTURE_SIZE); this.cinema = null; this.base = null; this.livello = 0; this.lembi = []; this.chiuso = false; this.crediti = []; this.fini = null; this.boschi = []; this.guad = [1, 1, 1]; this.espo = 1.5;
     const seme = new Uint8Array(65536); let x = 7; const caso = () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; }; this.sorte = caso; for (let i = 0; i < 65536; i++) seme[i] = caso() * 256; this.caso = g.createTexture(); g.bindTexture(g.TEXTURE_2D, this.caso); g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texImage2D(g.TEXTURE_2D, 0, g.R8, 256, 256, 0, g.RED, g.UNSIGNED_BYTE, seme); g.pixelStorei(g.UNPACK_ALIGNMENT, 4); this.liscia(g.TEXTURE_2D, false, false);
-    this.vC = g.createVertexArray(); g.bindVertexArray(this.vC); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+    this.vC = g.createVertexArray(); g.bindVertexArray(this.vC); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); this.cinema = new Cinema(g, prog, this.vC);
     // gocce e fiocchi: un quadratino solo, ripetuto
     this.vS = g.createVertexArray(); g.bindVertexArray(this.vS); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); this.nS = 2600; g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, Float32Array.from({ length: this.nS * 4 }, caso), g.STATIC_DRAW); g.enableVertexAttribArray(1); g.vertexAttribPointer(1, 4, g.FLOAT, false, 0, 0); g.vertexAttribDivisor(1, 1); g.bindVertexArray(null);
   }
   // Come si legge una figura: morbida, con le copie piccole per la lontananza, e nitida anche di striscio
   liscia(dove, mappe, stretta = true) { const { g } = this; if (mappe) g.generateMipmap(dove); g.texParameteri(dove, g.TEXTURE_MIN_FILTER, mappe ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR); g.texParameteri(dove, g.TEXTURE_MAG_FILTER, g.LINEAR); if (stretta) { g.texParameteri(dove, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(dove, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); } const an = mappe && g.getExtension('EXT_texture_filter_anisotropic'); if (an) g.texParameterf(dove, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, g.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
   misura(W, H) { this.canvas.width = W; this.canvas.height = H; }
+  // Quanto si può chiedere a questo dispositivo: 0 tutto, poi meno punti, poi senza mosso e con bordi più semplici
+  qualita(n) { this.livello = n; this.cinema.campioni = n > 1 ? 2 : 4; this.cinema.spento = n > 1; this.misura(...(n > 2 ? [540, 960] : n ? [720, 1280] : [1080, 1920])); }
   // punti: [lon, lat]; quando: il momento, per la luce. passo(0..1)
   async prepara({ punti, quando }, passo = () => {}, via = () => false) {
     const U = punti.map((p) => p[0] / 360 + 0.5), V = punti.map((p) => merc(p[1])), u0 = (Math.min(...U) + Math.max(...U)) / 2, v0 = (Math.min(...V) + Math.max(...V)) / 2, lat0 = Math.atan(Math.sinh(Math.PI * (1 - 2 * v0))) / RAD, K = MONDO * Math.cos(lat0 * RAD); Object.assign(this, { u0, v0, K, lat0, lon0: (u0 - 0.5) * 360 });
@@ -239,15 +247,17 @@ export class Rilievo {
   }
   quadretto(W, H) {
     const { g } = this, w = Math.max(2, Math.round(W / 4.5)), h = Math.max(2, Math.round(H / 4.5)); if (this.qr && this.qr.w === w && this.qr.h === h) return this.qr; if (this.qr) { g.deleteTexture(this.qr.t); g.deleteRenderbuffer(this.qr.z); g.deleteFramebuffer(this.qr.f); }
-    const t = g.createTexture(), z = g.createRenderbuffer(), f = g.createFramebuffer(); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(([k, v]) => g.texParameteri(g.TEXTURE_2D, k, v)); g.bindRenderbuffer(g.RENDERBUFFER, z); g.renderbufferStorage(g.RENDERBUFFER, g.DEPTH_COMPONENT16, w, h); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, z); g.bindFramebuffer(g.FRAMEBUFFER, null); return (this.qr = { t, z, f, w, h });
+    const t = g.createTexture(), z = g.createRenderbuffer(), f = g.createFramebuffer(); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(([k, v]) => g.texParameteri(g.TEXTURE_2D, k, v)); g.bindRenderbuffer(g.RENDERBUFFER, z); g.renderbufferStorage(g.RENDERBUFFER, g.DEPTH_COMPONENT16, w, h); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, z); g.bindFramebuffer(g.FRAMEBUFFER, this.base); return (this.qr = { t, z, f, w, h });
   }
+  // I numeri della luce nell'aria. dove: da che posto si leggono le due figure dell'ombra
+  luceInAria(u, C, t, F, dove = 0) { const { g, colori: c } = this; g.uniform1i(u.uCaso, 2); g.uniform1f(u.uCop, F.cop); g.uniform2fv(u.uVento, F.vento); g.uniform3fv(u.uAzzurro, c.azzurro.map((v, i) => v + (c.grigio[i] * 0.34 - v) * F.chiuso)); g.uniform3fv(u.uC, C); g.uniform3fv(u.uS, this.S); g.uniform3fv(u.uSole, c.raggi.map((v) => v * (1 - 0.92 * F.chiuso))); g.uniform2f(u.uLati, this.A.L, this.B.L); g.uniform1f(u.uAria, (1.75 * F.aria) / this.L1); g.uniform1f(u.uAlta, this.alta); g.uniform1f(u.uT, t); g.uniform1f(u.uNuv, this.nuv); g.uniform1i(u.uBuioA, dove); g.uniform1i(u.uBuioB, dove + 1); }
   // I raggi: prima nel quadretto, poi sopra l'immagine. Dove c'è sole l'aria si accende, dove c'è ombra si spegne appena
   raggi(C, vista, W, H, t, F) {
-    const { g, colori: c } = this; if (!this.buio || this.forza === 0) return; const q = this.quadretto(W, H), dai = (u) => { g.uniform1i(u.uCaso, 2); g.uniform1f(u.uCop, F.cop); g.uniform2fv(u.uVento, F.vento); g.uniform3fv(u.uAzzurro, c.azzurro.map((v, i) => v + (c.grigio[i] * 0.34 - v) * F.chiuso)); g.uniform3fv(u.uC, C); g.uniform3fv(u.uS, this.S); g.uniform3fv(u.uSole, c.raggi.map((v) => v * (1 - 0.92 * F.chiuso))); g.uniform2f(u.uLati, this.A.L, this.B.L); g.uniform1f(u.uAria, (1.75 * F.aria) / this.L1); g.uniform1f(u.uAlta, this.alta); g.uniform1f(u.uT, t); g.uniform1f(u.uNuv, this.nuv); g.uniform1i(u.uBuioA, 0); g.uniform1i(u.uBuioB, 1); };
+    const { g } = this; if (!this.buio || this.forza === 0) return; const q = this.quadretto(W, H), dai = (u) => this.luceInAria(u, C, t, F);
     g.bindFramebuffer(g.FRAMEBUFFER, q.f); g.viewport(0, 0, q.w, q.h); g.depthMask(true); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, this.buio[0]); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, this.buio[1]);
     g.disable(g.DEPTH_TEST); let u = this.pVC.u; g.useProgram(this.pVC.p); dai(u); g.uniform3fv(u.uR, vista.R); g.uniform3fv(u.uU, vista.U); g.uniform3fv(u.uF, vista.F); g.uniform2f(u.uT2, vista.tx, vista.ty); g.bindVertexArray(this.vC); g.drawArrays(g.TRIANGLES, 0, 3);
     g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); u = this.pV.u; g.useProgram(this.pV.p); dai(u); g.uniformMatrix4fv(u.uM, false, vista.m); this.lembi.slice().reverse().forEach((l) => { g.uniform1f(u.uDentro, l.dentro); g.bindVertexArray(l.rada); g.drawElements(g.TRIANGLES, l.n4, g.UNSIGNED_INT, 0); });
-    g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, W, H); g.disable(g.DEPTH_TEST); g.depthMask(false); g.enable(g.BLEND); g.blendFunc(g.ONE, g.SRC_ALPHA); u = this.pP.u; g.useProgram(this.pP.p); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, q.t); g.uniform1i(u.uRaggi, 0); g.uniform2f(u.uPasso, 1 / q.w, 1 / q.h); g.uniform1f(u.uForza, this.forza ?? 1); g.bindVertexArray(this.vC); g.drawArrays(g.TRIANGLES, 0, 3); g.disable(g.BLEND); g.enable(g.DEPTH_TEST);
+    g.bindFramebuffer(g.FRAMEBUFFER, this.base); g.viewport(0, 0, W, H); g.disable(g.DEPTH_TEST); g.depthMask(false); g.enable(g.BLEND); g.blendFunc(g.ONE, g.SRC_ALPHA); u = this.pP.u; g.useProgram(this.pP.p); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, q.t); g.uniform1i(u.uRaggi, 0); g.uniform2f(u.uPasso, 1 / q.w, 1 / q.h); g.uniform1f(u.uForza, this.forza ?? 1); g.bindVertexArray(this.vC); g.drawArrays(g.TRIANGLES, 0, 3); g.disable(g.BLEND); g.enable(g.DEPTH_TEST);
   }
   // Un pezzo di terreno: griglia, direzioni, ombre e foto. dentro: metà lato del buco in mezzo
   lembo(c, m, foto, dentro, guad) {
@@ -285,13 +295,13 @@ export class Rilievo {
     const va = g.createVertexArray(); g.bindVertexArray(va); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, v, g.STATIC_DRAW); [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 2, 36]].forEach(([i, n, o]) => { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, n, g.FLOAT, false, 44, o); }); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, ix, g.STATIC_DRAW); g.bindVertexArray(null); this.linea = { va, n: ix.length };
   }
   // C: dov'è la camera; T: cosa guarda; u: quanta strada è già fatta; tutto: quanto si vede il resto della traccia; tempo: che tempo fa (tempo-allora.js)
-  disegna(C, T, { u = 1, tutto = 1, spesso = 13, t = 0, tempo = null, quota = null, chi = null } = {}) {
+  disegna(C, T, { u = 1, tutto = 1, spesso = 13, t = 0, tempo = null, quota = null, chi = null, prima = null } = {}) {
     const { g, colori: c } = this, W = this.canvas.width, H = this.canvas.height, dist = Math.hypot(...meno(C, T)), vista = guarda(C, T, W, H, limita(dist * 0.02, 4, 200), this.L2 * 1.6), F = this.fa(tempo, quota == null ? this.z0 : quota), lega = (n, dove, tx1) => { g.activeTexture(g.TEXTURE0 + n); g.bindTexture(dove, tx1); };
-    const cielo = (q) => { lega(2, g.TEXTURE_2D, this.caso); lega(3, g.TEXTURE_2D, this.cielo); g.uniform1i(q.uCaso, 2); g.uniform1i(q.uCielo, 3); g.uniform3fv(q.uC, C); g.uniform3fv(q.uS, this.S); g.uniform3fv(q.uCaldo, c.caldo); g.uniform3fv(q.uGrigio, c.grigio); g.uniform1f(q.uChiuso, F.chiuso); g.uniform1f(q.uCop, F.cop); g.uniform1f(q.uT, t); g.uniform1f(q.uNuv, this.nuv); g.uniform2fv(q.uVento, F.vento); g.uniform1f(q.uNebbia, F.nebbia); g.uniform3fv(q.uLuce, F.luce); g.uniform3fv(q.uOmbra, F.ombra); g.uniform2fv(q.uManto, F.manto); g.uniform1f(q.uZ0, this.z0); g.uniform1f(q.uEspo, this.espo); };
-    g.viewport(0, 0, W, H); g.disable(g.BLEND); g.depthMask(true); g.clearColor(...c.grigio, 1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT | g.STENCIL_BUFFER_BIT); g.disable(g.CULL_FACE);
+    const cielo = (q, C1 = C) => { lega(2, g.TEXTURE_2D, this.caso); lega(3, g.TEXTURE_2D, this.cielo); g.uniform1i(q.uCaso, 2); g.uniform1i(q.uCielo, 3); g.uniform3fv(q.uC, C1); g.uniform3fv(q.uS, this.S); g.uniform3fv(q.uCaldo, c.caldo); g.uniform3fv(q.uGrigio, c.grigio); g.uniform1f(q.uChiuso, F.chiuso); g.uniform1f(q.uCop, F.cop); g.uniform1f(q.uT, t); g.uniform1f(q.uNuv, this.nuv); g.uniform2fv(q.uVento, F.vento); g.uniform1f(q.uNebbia, F.nebbia); g.uniform3fv(q.uLuce, F.luce); g.uniform3fv(q.uOmbra, F.ombra); g.uniform2fv(q.uManto, F.manto); g.uniform1f(q.uZ0, this.z0); g.uniform1f(q.uEspo, this.espo); };
+    const f = chi && this.figura ? chi(vista) : null; if (f && this.figura.specchia) this.ambiente(this.figura.specchia(f), t, cielo, lega);
+    this.base = this.cinema.inizio(W, H); g.viewport(0, 0, W, H); g.disable(g.BLEND); g.depthMask(true); g.clearColor(...c.grigio, 1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT | g.STENCIL_BUFFER_BIT); g.disable(g.CULL_FACE);
     g.disable(g.DEPTH_TEST); g.useProgram(this.pC.p); cielo(this.pC.u); g.uniform3fv(this.pC.u.uR, vista.R); g.uniform3fv(this.pC.u.uU, vista.U); g.uniform3fv(this.pC.u.uF, vista.F); g.uniform2f(this.pC.u.uCampo, vista.tx, vista.ty); g.bindVertexArray(this.vC); g.drawArrays(g.TRIANGLES, 0, 3);
-    const q = this.pT.u, fi = this.fini; g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.useProgram(this.pT.p); cielo(q); g.uniformMatrix4fv(q.uM, false, vista.m); g.uniform1f(q.uVerde, 2500 - Math.abs(Math.abs(this.lat0) - 10) * 18); g.uniform1i(q.uFoto, 0); g.uniform1i(q.uNorm, 1); g.uniform1i(q.uFini, 4); g.uniform1i(q.uIndice, 5); if (fi) { lega(4, g.TEXTURE_2D_ARRAY, fi.t); lega(5, g.TEXTURE_2D, fi.i); }
-    this.lembi.forEach((l) => { g.uniform1f(q.uL, l.L); g.uniform1f(q.uDentro, l.dentro); g.uniform1f(q.uHaFoto, l.foto ? 1 : 0); g.uniform1f(q.uDett, l.dentro ? 0 : 1); g.uniform3fv(q.uGuad, l.guad); if (fi && !l.dentro) g.uniform4fv(q.uGriglia, fi.q); else g.uniform4f(q.uGriglia, 0, 0, 0, 0); lega(0, g.TEXTURE_2D, l.foto || l.norm); lega(1, g.TEXTURE_2D, l.norm); g.bindVertexArray(l.va); g.drawElements(g.TRIANGLES, l.n, g.UNSIGNED_INT, 0); });
+    const q = this.pT.u; g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.useProgram(this.pT.p); cielo(q); g.uniformMatrix4fv(q.uM, false, vista.m); this.terreno(lega);
     if (this.boschi.length) { const b = this.pB.u, l = this.lembi[1]; g.useProgram(this.pB.p); cielo(b); g.uniformMatrix4fv(b.uM, false, vista.m); g.uniform1f(b.uL, l.L); lega(1, g.TEXTURE_2D, l.norm); g.uniform1i(b.uNorm, 1); this.boschi.forEach((x) => { g.bindVertexArray(x.va); g.drawArraysInstanced(g.TRIANGLES, 0, x.n, x.m); }); }
     this.raggi(C, vista, W, H, t, F);
     if (this.linea) { const p = this.pL.u; g.useProgram(this.pL.p); g.uniformMatrix4fv(p.uM, false, vista.m); g.uniform3fv(p.uC, C); g.uniform2f(p.uV, W / 2, H / 2); g.uniform1f(p.uW, (spesso * W) / 1080 * 2); g.uniform1f(p.uU, u); g.uniform1f(p.uTutto, tutto); g.uniform3f(p.uCol, 1.0, 0.45, 0.12); g.uniform3f(p.uCuore, 1.0, 0.93, 0.72); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); g.bindVertexArray(this.linea.va);
@@ -299,8 +309,20 @@ export class Rilievo {
       // la strada che manca: ogni punto dello schermo si colora una volta sola, così nei tornanti non si formano macchie
       if (u < 1 && tutto > 0) { g.uniform1f(p.uFase, 0); g.enable(g.STENCIL_TEST); g.stencilFunc(g.EQUAL, 0, 255); g.stencilOp(g.KEEP, g.KEEP, g.INCR); tira(false); tira(true); g.disable(g.STENCIL_TEST); }
       g.uniform1f(p.uFase, 1); tira(true); tira(false); g.depthFunc(g.LEQUAL); g.depthMask(true); g.disable(g.BLEND); }
-    if (chi && this.figura) this.figura.disegna({ vista, F, cielo, lega, C, t }, chi(vista));
-    this.particelle(C, T, W, H, t, F, vista); g.bindVertexArray(null); return vista;
+    this.cinema.fondo(); if (f) this.figura.disegna({ vista, F, cielo, lega, C, t }, f);
+    this.particelle(C, T, W, H, t, F, vista); this.cinema.fine(vista, prima && guarda(prima[0], prima[1], W, H, vista.vicino, vista.lontano), t); this.base = null; g.bindVertexArray(null); return vista;
+  }
+  // Il paesaggio visto dalla carrozzeria, in tutte le direzioni: serve ai riflessi. Un paio di facce per quadro; tutte se si salta in un altro punto
+  ambiente(P, t, cielo, lega) {
+    const { g } = this, N = 160; let a = this.amb; if (!a) { const x = g.createTexture(), z = g.createRenderbuffer(), f = g.createFramebuffer(); g.bindTexture(g.TEXTURE_CUBE_MAP, x); g.texStorage2D(g.TEXTURE_CUBE_MAP, 8, g.RGBA8, N, N); [[g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]].forEach(([k, v]) => g.texParameteri(g.TEXTURE_CUBE_MAP, k, v)); g.bindRenderbuffer(g.RENDERBUFFER, z); g.renderbufferStorage(g.RENDERBUFFER, g.DEPTH_COMPONENT16, N, N); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, z); a = this.amb = { x, f, t: -99, k: 0 }; }
+    const FACCE = [[[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[-1, 0, 0], [0, 0, 1], [0, -1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]], [[0, -1, 0], [1, 0, 0], [0, 0, -1]], [[0, 0, 1], [1, 0, 0], [0, -1, 0]], [[0, 0, -1], [-1, 0, 0], [0, -1, 0]]], quali = Math.abs(t - a.t) < 0.25 ? (this.livello > 1 ? [a.k % 6] : [a.k % 6, (a.k + 1) % 6]) : [0, 1, 2, 3, 4, 5], pC = this.pC.u, q = this.pT.u; a.t = t; a.k = (a.k + quali.length) % 6; g.bindFramebuffer(g.FRAMEBUFFER, a.f); g.viewport(0, 0, N, N); g.disable(g.BLEND); g.depthMask(true); g.depthFunc(g.LEQUAL);
+    quali.forEach((i) => { const [F, R, U] = FACCE[i]; g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_CUBE_MAP_POSITIVE_X + i, a.x, 0); g.clear(g.DEPTH_BUFFER_BIT); g.disable(g.DEPTH_TEST); g.useProgram(this.pC.p); cielo(pC, P); g.uniform1f(pC.uGrezzo, 1); g.uniform3fv(pC.uR, R); g.uniform3fv(pC.uU, U); g.uniform3fv(pC.uF, F); g.uniform2f(pC.uCampo, 1, 1); g.bindVertexArray(this.vC); g.drawArrays(g.TRIANGLES, 0, 3); g.enable(g.DEPTH_TEST); g.useProgram(this.pT.p); cielo(q, P); g.uniform1f(q.uGrezzo, 1); g.uniformMatrix4fv(q.uM, false, matrice(P, R, U, F, 1, 1, 3, this.L2 * 1.2)); this.terreno(lega, true); });
+    g.uniform1f(q.uGrezzo, 0); g.useProgram(this.pC.p); g.uniform1f(pC.uGrezzo, 0); g.bindTexture(g.TEXTURE_CUBE_MAP, a.x); g.generateMipmap(g.TEXTURE_CUBE_MAP); g.bindFramebuffer(g.FRAMEBUFFER, null);
+  }
+  // I due pezzi di terreno. rada: con la griglia larga, per quello che si vede piccolo
+  terreno(lega, rada = false) {
+    const { g } = this, q = this.pT.u, fi = this.fini; g.uniform1f(q.uVerde, 2500 - Math.abs(Math.abs(this.lat0) - 10) * 18); g.uniform1i(q.uFoto, 0); g.uniform1i(q.uNorm, 1); g.uniform1i(q.uFini, 4); g.uniform1i(q.uIndice, 5); if (fi) { lega(4, g.TEXTURE_2D_ARRAY, fi.t); lega(5, g.TEXTURE_2D, fi.i); }
+    this.lembi.forEach((l) => { g.uniform1f(q.uL, l.L); g.uniform1f(q.uDentro, l.dentro); g.uniform1f(q.uHaFoto, l.foto ? 1 : 0); g.uniform1f(q.uDett, l.dentro ? 0 : 1); g.uniform3fv(q.uGuad, l.guad); if (fi && !l.dentro) g.uniform4fv(q.uGriglia, fi.q); else g.uniform4f(q.uGriglia, 0, 0, 0, 0); lega(0, g.TEXTURE_2D, l.foto || l.norm); lega(1, g.TEXTURE_2D, l.norm); g.bindVertexArray(rada ? l.rada : l.va); g.drawElements(g.TRIANGLES, rada ? l.n4 : l.n, g.UNSIGNED_INT, 0); });
   }
   // Pioggia, neve o pulviscolo, a pochi metri dall'occhio
   particelle(C, T, W, H, t, F, vista) {

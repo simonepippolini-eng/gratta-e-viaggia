@@ -81,7 +81,9 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `js/zona.js` | Casa, lavoro e posti di tutti i giorni: l'ellisse in cui i chilometri contano ma non sono viaggi |
 | `js/giorno.js` | La giornata vista da dentro: mappa, numeri, pezzi in fila |
 | `js/sorvolo.js`, `rilievo.js` | Il percorso in 3D di un'uscita: terreno vero con la foto dal satellite, sole e ombre di quell'ora, la camera che segue la traccia, il profilo che si riempie, il video |
-| `js/figure.js` | Chi si muove nel 3D: l'omino che cammina e l'auto coi fari, costruiti nel codice, e quello che alzano da terra |
+| `js/figure.js`, `js/corpo3d.js`, `js/vettori.js` | Chi si muove nel 3D: l'omino, come cammina, le ossa, l'ombra, e quello che alza da terra |
+| `js/auto3d.js`, `js/auto-luce.js` | L'auto del 3D: la forma costruita nel codice e come prende la luce, coi riflessi del paesaggio, i vetri, i fari nell'aria e il fumo |
+| `js/cinema.js` | A quadro finito: il mosso, l'alone delle luci forti, il colore da film |
 | `js/strade.js` | Asfalto, sterrato e gallerie lungo un percorso, dai riquadri di OpenFreeMap |
 | `js/foto-aeree.js`, `js/tempo-allora.js`, `js/atmosfera.js` | Per il 3D: le foto degli enti pubblici, il tempo che faceva quel giorno, il colore del cielo |
 | `js/trekking.js` | I trekking: riconosciuti dalla salita o scelti dalla persona, la sezione in Viaggi e l'interruttore dentro ogni camminata |
