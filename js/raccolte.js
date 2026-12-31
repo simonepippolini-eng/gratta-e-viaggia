@@ -20,7 +20,7 @@ const deiGiorni = (v) => { const l = dati.viaggi.filter((x) => x.id !== v.id && 
 const raccoglie = (v) => { if (!spoglio(v)) return null; const l = deiGiorni(v); return !l.length || l.some((q) => q.id) ? l : null; };
 
 export const segnoTag = (n, fai, altro = null) => h('button.etichetta.tag', { type: 'button', onclick: fai }, icona('etichetta', 16), h('span', n), altro);
-export function rigaRaccolte() { const l = raccolte(); return l.length ? h('div.etichette.righe-tag', { role: 'group', 'aria-label': 'Le tue etichette' }, l.map((r) => segnoTag(r.n, () => apriRaccolta(r.n), h('span.volte', String(r.l.length))))) : null; }
+export function rigaRaccolte(fatto) { const l = raccolte(); return dati.viaggi.length > 1 ? h('div.etichette.righe-tag', { role: 'group', 'aria-label': 'Le tue etichette' }, l.map((r) => segnoTag(r.n, () => apriRaccolta(r.n), h('span.volte', String(r.l.length)))), h('button.etichetta', { type: 'button', onclick: () => scegliViaggi('', { fatto }) }, icona('piu', 16), l.length ? 'Nuova' : 'Nuova etichetta')) : null; }
 // «Around the world» è vuoto: forse raccoglie altri viaggi
 export function domandaRaccolta(fatto) {
   const no = leggiLS('gev.non-raccolte', []) || [], v = dati.viaggi.length > 2 && dati.viaggi.find((x) => !no.includes(x.id) && raccoglie(x)); if (!v) return null; const suoi = raccoglie(v), gia = [...new Set(suoi.map((q) => q.id).filter(Boolean))];

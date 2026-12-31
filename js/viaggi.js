@@ -147,7 +147,7 @@ export function apriViaggi({ parte = 'fatti' } = {}) {
       c.append(h('section.sezione', h('h3', 'Scambiatevi i viaggi'), h('div.lista', riga('condividi', 'Manda la mia mappa', 'Per confrontarla con quella di un amico', mandaMappa), riga('scarica', 'Apri un viaggio ricevuto', 'Il file che ti ha mandato chi c\'era', apriFileViaggio)))); return;
     }
     c.append(h('div.due-porte', [['calendario', 'Da fare', daFare, 'fare'], ['persone', 'Con chi', dati.persone.length, 'persone']].map(([i, t, n, k]) => h('button', { type: 'button', onclick: () => vai(k) }, icona(i, 20), h('span', t), n ? h('i.quanti', String(n)) : null))));
-    const tg = rigaRaccolte(), dr = domandaRaccolta(() => { if (!f.chiuso) f.ridisegna(); }); if (tg) c.append(tg); if (dr) c.append(dr);
+    const rif = () => { if (!f.chiuso) f.ridisegna(); }, tg = rigaRaccolte(rif), dr = domandaRaccolta(rif); if (tg) c.append(tg); if (dr) c.append(dr);
     const cor = rigaCorso(); if (cor) c.append(h('div', { style: 'margin-top:14px' }, cor));
     if (!fatti.length && !sfusi.length) { metti(c, [h('div.invito', h('img', { src: 'marchio.svg', alt: '', width: 84, height: 84 }), h('h3', 'Il primo viaggio'), h('p', 'Un viaggio tiene insieme le tappe, le foto e chi c\'era.'), bottone('.primario', 'piu', 'Crea un viaggio', () => nuovoViaggio())), ricevuto]); return; }
     const ft = aperto || f.tipo ? filtroTipi(tipi, f.tipo || '', (t) => { f.tipo = t; f.ridisegna(); }) : null;
