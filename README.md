@@ -3,4 +3,7 @@
 - **Sito:** https://simonepippolini-eng.github.io/maparasa/
 - **Codice:** https://github.com/simonepippolini-eng/maparasa
 
-Questo repository resta acceso come ponte. Il vecchio indirizzo porta al nuovo (`js/indirizzo.js`), link già mandati compresi, e in `app/` c'è l'ultima app col nome vecchio, la 19: aggiorna quelle già installate e passa le loro cose a Maparasa. Qui non si sviluppa più niente e non va cancellato, altrimenti quei link e quelle app smettono di funzionare.
+Questo repository resta acceso come ponte. Qui non si sviluppa più niente e non va cancellato, altrimenti i link già mandati e le app già installate smettono di funzionare.
+
+- **Dal browser** il vecchio indirizzo porta al nuovo, con tutto quello che c'era dopo (`js/indirizzo.js`).
+- **Dalla vecchia app Android** si apre un avviso, «Aggiornamento importante», con un pulsante solo: aggiorna la vecchia alla 20 (`app/Gratta-e-Viaggia.apk`), che installa Maparasa e le passa tutto.

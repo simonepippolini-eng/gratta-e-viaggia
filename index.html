@@ -2,57 +2,42 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com https://gibs.earthdata.nasa.gov https://tile.openstreetmap.org https://tiles.maps.eox.at; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob: https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com/gsi/ https://nominatim.openstreetmap.org https://api.open-meteo.com https://archive-api.open-meteo.com https://s3.amazonaws.com/elevation-tiles-prod/ https://api.github.com https://api.adsbdb.com/v0/ https://api.transitous.org/api/ https://tiles.maps.eox.at https://tiles.mapterhorn.com https://tiles.openfreemap.org https://geoportale.agea.gov.it https://mapsneu.wien.gv.at https://wmts.geo.admin.ch https://data.geopf.fr https://www.ign.es https://service.pdok.nl https://wmtsod1.bayernwolke.de https://basemap.nationalmap.gov; frame-src 'self' https://accounts.google.com https://open.spotify.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#060607">
-<meta name="description" content="La mappa del mondo da grattare, con i tuoi viaggi e chi c'era.">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <script src="js/indirizzo.js"></script>
 <title>Maparasa</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="marchio.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preload" href="caratteri/onest.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="dati/mondo.json" as="fetch" crossorigin>
-<link rel="preload" href="dati/paesi.json" as="fetch" crossorigin>
-<link rel="modulepreload" href="js/app.js">
-<link rel="modulepreload" href="js/lingua.js">
-<link rel="modulepreload" href="js/base.js">
-<link rel="modulepreload" href="js/geo.js">
-<link rel="modulepreload" href="js/motore.js">
-<link rel="modulepreload" href="js/dettagli.js">
-<link rel="modulepreload" href="js/scene.js">
-<link rel="modulepreload" href="js/metalli.js">
-<link rel="modulepreload" href="js/dati.js">
-<link rel="modulepreload" href="js/fogli.js">
-<link rel="stylesheet" href="style.css">
+<style>
+@font-face { font-family: Onest; src: url(caratteri/onest.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #060607; color: #f3f1ec; font: 17px/1.5 Onest, system-ui, sans-serif; }
+main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; max-width: 440px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 28px calc(28px + env(safe-area-inset-bottom)); }
+img { width: 112px; height: 112px; }
+h1 { font-size: 1.55rem; line-height: 1.2; margin: 24px 0 12px; color: #fbeec6; }
+p { margin: 0; }
+#passa { width: 100%; min-height: 54px; margin: 28px 0 0; border: 0; border-radius: 999px; background: linear-gradient(#f3d48e, #d9b160); color: #17120a; font: 700 1.06rem Onest, system-ui, sans-serif; cursor: pointer; }
+#passa:disabled { opacity: .6; }
+#passa:focus-visible, #browser:focus-visible { outline: 3px solid #fbeec6; outline-offset: 3px; }
+#esito { min-height: 1.5em; margin-top: 12px; color: #fbeec6; }
+#nota { font-size: .88rem; color: #aaa69d; }
+#browser { display: inline-block; margin-top: 22px; padding: 10px; font-size: .92rem; color: #d9b160; }
+body:not(.pronta) .poi { visibility: hidden; }
+</style>
 </head>
-<body data-stile="lamina">
-<div id="app">
-  <main id="mappa" tabindex="0" aria-label="Mappa del mondo da grattare. Usa le frecce per spostarti, più e meno per lo zoom, Invio per aprire il paese al centro."></main>
-  <div id="globo" tabindex="0" role="application" aria-label="Il mondo come globo. Usa le frecce per girarlo, più e meno per lo zoom, Invio per aprire il paese al centro." hidden></div>
-  <header id="cima">
-    <button type="button" id="cerca" aria-label="Cerca un posto, un viaggio o una funzione"><img src="marchio.svg" alt="" width="30" height="30"><span>Cerca, o cosa vuoi fare?</span></button>
-    <button type="button" id="conto" aria-label="Accesso e salvataggio"></button>
-    <div id="pillole"></div>
-  </header>
-  <div id="testa-paese" hidden></div>
-  <div id="lato"></div>
-  <div id="basso"></div>
-  <nav id="barra" aria-label="Comandi"></nav>
-</div>
-<div id="velo" hidden></div>
-<div id="fogli"></div>
-<div id="avviso" role="status" aria-live="polite"></div>
-<div id="stampa"></div>
-<div id="avvio"><img src="marchio.svg" alt="" width="96" height="96"><p id="avvio-testo" role="status">Srotolo la mappa…</p></div>
-<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#060607;color:#f3f1ec;z-index:99;padding:2rem;text-align:center">Maparasa ha bisogno di JavaScript.</p></noscript>
-<script src="js/avvio.js"></script>
-<script type="module" src="js/app.js"></script>
+<body>
+<main>
+  <img src="marchio.svg" alt="" width="112" height="112">
+  <h1 id="titolo" class="poi">Aggiornamento importante</h1>
+  <p id="testo" class="poi"></p>
+  <button type="button" id="passa" class="poi">Passa a Maparasa</button>
+  <p id="esito" class="poi" role="status"></p>
+  <p id="nota" class="poi"></p>
+  <a id="browser" class="poi" href="../maparasa/">Apri nel browser</a>
+</main>
+<noscript><p style="padding:2rem;text-align:center"><a style="color:#d9b160" href="../maparasa/">Maparasa è qui</a></p></noscript>
 </body>
 </html>
