@@ -22,6 +22,7 @@ export const FUNZIONI = {
     ['vetta', 'I trekking', 'Viaggi, Trekking', 'montagna escursioni camminate hiking trek mountains hikes', da('viaggi', (m) => m.apriViaggi({ parte: 'trekking' }))],
     ['etichetta', 'Etichette per i viaggi', 'Viaggi, Ricordi di un viaggio', 'raccolta contenitore gruppo label tag collection cartella danubio', da('raccolte', (m) => m.scegliViaggi(''))],
     ['percorso', 'Le giornate fuori', 'Viaggi, In giornata', 'gite in giornata toccata e fuga andata ritorno day trip giornaliere', da('viaggi', (m) => m.apriViaggi({ parte: 'giornata' }))],
+    ['vetta', 'Un viaggio in 3D', 'Viaggi: apri un viaggio, «In 3D»', 'volo animazione auto macchina strada treno film video flyover drive trip car', da('viaggi', (m) => m.apriViaggi())],
     ['vetta', 'Il percorso in 3D', 'Attività, Uscite: apri un\'uscita', 'volo animazione montagne trekking video strava relive flyover terrain mountains', da('attivita', (m) => m.apriAttivita({ parte: 'uscite' }))],
     ['cuore', 'Battito, sonno e recupero', 'Attività, Salute', 'salute hrv body battery stress health sleep heart', da('attivita', (m) => m.apriAttivita({ parte: 'salute' }))],
     ['percorso', 'Gli spostamenti da una città all\'altra', 'Attività, Uscite, Fra città', 'giri anno trasferte trips between cities', da('giri', (m) => m.apriGiri())],

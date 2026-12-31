@@ -289,7 +289,7 @@ export function apriVideo(s, foto, { titolo: tit = 'Il video del film', nota = '
     metti(c, [h('p.testo', tx`${T} secondi in verticale, con la nostra colonna sonora: pronto per storie e reel.`), h('p.piccolo-testo', nota), box, h('div.barretta', { style: 'margin-top:14px' }, barra), st, az]);
     (async () => {
       try {
-        await Promise.race([foto, new Promise((ok) => setTimeout(ok, 60000))]).catch(() => {}); if (via) return; const v = await import('./video.js'), file = await v.codifica({ canvas: s.canvas, disegna: s.disegna }, T, (p) => { if (!via) { barra.style.width = p * 100 + '%'; st.textContent = tx`Creo il video: ${Math.round(p * 100)}%`; } }, nome, () => via, { musica, qualita: 0.16 }); if (via) return;
+        await Promise.race([foto, new Promise((ok) => setTimeout(ok, 60000))]).catch(() => {}); if (via) return; const v = await import('./video.js'), file = await v.codifica({ canvas: s.canvas, disegna: s.disegna, attendi: s.attendi }, T, (p) => { if (!via) { barra.style.width = p * 100 + '%'; st.textContent = tx`Creo il video: ${Math.round(p * 100)}%`; } }, nome, () => via, { musica, qualita: T > 60 ? 0.11 : 0.16 }); if (via) return;
         f.file = file; box.replaceChildren(h('video', { src: URL.createObjectURL(file), playsInline: true, controls: true })); box.hidden = false; st.textContent = tx`Pronto: ${T} secondi, ${(file.size / 1048576).toLocaleString(LOC, { maximumFractionDigits: 1 })} MB.`;
         metti(az, [bottone('.primario', 'condividi', 'Condividi il video', () => mandaFile(file)), bottone('.secondario', 'scarica', 'Scarica', () => { scarica(file); avviso('Video scaricato'); })]);
       } catch (e) { if (!via) st.textContent = dico('Il video non è riuscito: ') + (e.message || e); }

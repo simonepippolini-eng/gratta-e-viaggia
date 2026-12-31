@@ -166,10 +166,10 @@ export class Rilievo {
   // Quanto si può chiedere a questo dispositivo: 0 tutto, poi meno punti, poi senza mosso e con bordi più semplici
   qualita(n) { this.livello = n; this.cinema.campioni = n > 1 ? 2 : 4; this.cinema.spento = n > 1; this.misura(...(n > 2 ? [540, 960] : n ? [720, 1280] : [1080, 1920])); }
   // punti: [lon, lat]; quando: il momento, per la luce. passo(0..1)
-  async prepara({ punti, quando }, passo = () => {}, via = () => false) {
+  async prepara({ punti, quando, leggera = false }, passo = () => {}, via = () => false) {
     const U = punti.map((p) => p[0] / 360 + 0.5), V = punti.map((p) => merc(p[1])), u0 = (Math.min(...U) + Math.max(...U)) / 2, v0 = (Math.min(...V) + Math.max(...V)) / 2, lat0 = Math.atan(Math.sinh(Math.PI * (1 - 2 * v0))) / RAD, K = MONDO * Math.cos(lat0 * RAD); Object.assign(this, { u0, v0, K, lat0, lon0: (u0 - 0.5) * 360 });
     this.locale = ([lon, lat]) => [(lon / 360 + 0.5 - u0) * K, (v0 - merc(lat)) * K]; const P = punti.map(this.locale), largo = Math.max(Math.max(...P.map((p) => p[0])) - Math.min(...P.map((p) => p[0])), Math.max(...P.map((p) => p[1])) - Math.min(...P.map((p) => p[1])));
-    const L1 = limita(largo * 1.7 + 3400, 5600, 95000), L2 = Math.max(L1 * 3.4, 42000), poca = piccolo(); this.largo = largo; this.L1 = L1; this.L2 = L2; const risparmia = typeof navigator !== 'undefined' && navigator.connection && navigator.connection.saveData, fonti = risparmia ? [] : fontiQui(this.lon0, this.lat0, L1 / 1000 + 4);
+    const L1 = limita(largo * 1.7 + 3400, 5600, 95000), L2 = Math.max(L1 * 3.4, 42000), poca = piccolo() || leggera; this.largo = largo; this.L1 = L1; this.L2 = L2; const risparmia = typeof navigator !== 'undefined' && navigator.connection && navigator.connection.saveData, fonti = risparmia ? [] : fontiQui(this.lon0, this.lat0, L1 / 1000 + 4);
     let fatti = 0, tot = 1; const conta = (n) => { tot += n; }, fatto = () => { fatti++; passo(Math.min(1, fatti / tot)); };
     const [A, B, fa, fb, aer] = await Promise.all([this.campo(L1, 1024, 15, conta, fatto, via), this.campo(L2, 384, 12, conta, fatto, via), this.foto(L1, 2048, 14, conta, fatto, via), this.foto(L2, 2048, 12, conta, fatto, via), fonti.length ? this.aereo(L1, poca ? 1024 : 2048, fonti, conta, fatto, via) : null, fonti.length ? this.corridoio(P, fonti, poca ? 140 : 256, conta, fatto, via) : null]); if (via()) return this;
     // il minimo e il massimo della zona dicono quanto «tirare su» le altezze: in montagna quasi niente, in pianura un po' di più, o non si vede nulla

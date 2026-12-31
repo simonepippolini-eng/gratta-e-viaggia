@@ -30,7 +30,7 @@ export async function codifica(scena, durata, passo, nome, annulla = () => false
     try {
       for (let i = 0; i < tot; i++) {
         if (errore) throw errore; if (annulla()) throw new Error(ANNULLATO);
-        scena.disegna(i / fps); suona((i * 1e6) / fps);
+        if (scena.attendi) await scena.attendi(i / fps); scena.disegna(i / fps); suona((i * 1e6) / fps);
         const f = new VideoFrame(scena.canvas, { timestamp: Math.round((i * 1e6) / fps), duration: Math.round(1e6 / fps) }); enc.encode(f, { keyFrame: i % 60 === 0 }); f.close();
         while (enc.encodeQueueSize > 6) await pausa(4);
         if (i % 4 === 0) { passo(i / tot); await pausa(0); }

@@ -25,7 +25,7 @@ const passoAlKm = (min, km) => { if (!(km > 0.05)) return '–'; const s = Math.
 const provate = new Set(); // i voli già cercati da soli, da quando l'app è aperta
 const PERCHE = { coda: 'Traffico', ritardo: 'Ritardo', pausa: 'Una pausa', cambio: 'Ho cambiato mezzo', niente: 'Niente di strano' };
 export const nomeDi = (p, m = '') => { const st = m === 'metro' ? fermataMetro(p, 0.6) : m === 'tram' ? null : stazione(p, 0.5); if (st) return st.n; const c = luogo(p, paeseDi(p[0], p[1], 15)); return c ? c.n : ''; };
-const nomeCitta = (p) => { const c = luogo(p, paeseDi(p[0], p[1], 15)); return c ? c.n : ''; };
+export const nomeCitta = (p) => { const c = luogo(p, paeseDi(p[0], p[1], 15)); return c ? c.n : ''; };
 const viaggiDel = (g) => dati.viaggi.filter((w) => { const d = dateViaggio(w); return viaggioVero(w) && d.dal && d.dal <= g && (d.al || d.dal) >= g; });
 
 // ---------- La strada e il tempo ----------
@@ -45,7 +45,7 @@ function tinteDi(t, c, l) { const max = Math.max(...l), min = t.m === 'aereo' ? 
 // Un volo in linea retta sulla mappa diventa l'arco più corto sulla sfera
 function arco(a, b, n = 48) { const R = Math.PI / 180, v = ([lon, lat]) => [Math.cos(lat * R) * Math.cos(lon * R), Math.cos(lat * R) * Math.sin(lon * R), Math.sin(lat * R)], x = v(a), y = v(b), w = Math.acos(limita(x[0] * y[0] + x[1] * y[1] + x[2] * y[2], -1, 1)); if (w < 1e-4) return [a, b]; return Array.from({ length: n + 1 }, (_, i) => { const p = Math.sin((1 - i / n) * w) / Math.sin(w), q = Math.sin((i / n) * w) / Math.sin(w), z = [0, 1, 2].map((k) => p * x[k] + q * y[k]); return [Math.atan2(z[1], z[0]) / R, Math.atan2(z[2], Math.hypot(z[0], z[1])) / R]; }); }
 // Più pezzi di una stessa uscita (il trekking con la pausa pranzo in mezzo) visti come uno solo
-function insieme(l) {
+export function insieme(l) {
   if (l.length === 1) return l[0]; const o = l[0].o, fine = Math.max(...l.map((t) => t.o + t.min)), min = fine - o, n = Math.min(120, Math.max(12, Math.round(min / 3))), con = l.every((t) => t.x && t.x.v), v = con ? Array.from({ length: n }, (_, i) => { const m = o + (min * (i + 0.5)) / n, t = l.find((q) => m >= q.o && m <= q.o + q.min); return t ? t.x.v[Math.min(t.x.v.length - 1, Math.floor(((m - t.o) / Math.max(1, t.min)) * t.x.v.length))] : 0; }) : null;
   return { m: l[0].m, o, min, km: Math.round(l.reduce((s, t) => s + t.km, 0) * 10) / 10, punti: l.flatMap((t) => t.punti), x: v ? { v } : null, w: (l.filter((t) => t.w).sort((a, b) => b.km - a.km)[0] || {}).w, pezzi: l };
 }
@@ -171,7 +171,7 @@ export function apriTratta(g, chi, { v: viaggio = null, fatto = null, correggi: 
   // Il volo sopra il percorso, con le montagne vere
   function in3D() {
     if (!siPuo3D(t)) return null; const w = t.w || {}, u = cercato.uscita, tipo = USCITE[(u && u.t) || w.t], su = w.su || (alte && alte.su) || 0, cima = alte && alte.max - alte.min > 250 ? c1.punto((alte.l.indexOf(Math.max(...alte.l)) + 0.5) / alte.l.length) : t.punti[0], dove1 = nomeCitta(cima) || nomeCitta(t.punti[0]), nome1 = (u && u.n) || (tipo ? dico(tipo[0]) : dico(TITOLI[t.m]));
-    return h('button.grande-invito.monti', { type: 'button', onclick: () => { if (ferma) ferma(); import('./sorvolo.js').then((m) => m.apriSorvolo({ punti: t.punti, trek: eTrek(g, t), km: t.km, min: t.min, o: t.o, g, m: t.m, titolo: dove1 && !nome1.includes(dove1) ? `${nome1}, ${dove1}` : nome1, sotto: dataLunga(g), tempo: c1.tempo, v: v(), vm: puntaDi(t), b: t.x && t.x.b, salita: su, passi: passi && t.m === 'piedi' ? passi.n : 0 })).catch(() => avviso('Non riesco a caricare questa parte: controlla la connessione')); } }, icona('vetta', 26), 'Rivivilo in 3D', h('small', 'Voli sopra il tuo percorso, con le montagne vere'));
+    return h('button.grande-invito.monti', { type: 'button', onclick: () => { if (ferma) ferma(); (t.km > 90 && !aPiedi() ? import('./viaggio3d.js').then((m) => m.apriLunga(g, t)) : import('./sorvolo.js').then((m) => m.apriSorvolo({ punti: t.punti, trek: eTrek(g, t), km: t.km, min: t.min, o: t.o, g, m: t.m, titolo: dove1 && !nome1.includes(dove1) ? `${nome1}, ${dove1}` : nome1, sotto: dataLunga(g), tempo: c1.tempo, v: v(), vm: puntaDi(t), b: t.x && t.x.b, salita: su, passi: passi && t.m === 'piedi' ? passi.n : 0 }))).catch(() => avviso('Non riesco a caricare questa parte: controlla la connessione')); } }, icona('vetta', 26), 'Rivivilo in 3D', h('small', 'Voli sopra il tuo percorso, con le montagne vere'));
   }
   // Chilometro per chilometro
   function alKm() {
