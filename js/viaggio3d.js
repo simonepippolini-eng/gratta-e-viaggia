@@ -48,7 +48,7 @@ export function catena(parti0) {
 const lontano = (d) => (d.larga ? vistaPer((d.vistaKm || d.km) * 1000) : limita(640 + (d.vistaKm || d.km) * 125, 850, 5200)), verso = (p, fine) => { const c = cammino({ punti: p }), a = c.punto(fine ? 0.82 : 0), b = c.punto(fine ? 1 : 0.18); return Math.atan2((b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180), b[1] - a[1]); };
 // Mette i passaggi fra una scena e l'altra. Se la seconda comincia lontano da dove finisce la prima, in mezzo ci va un raccordo: solo la camera che ci va
 function unisci(parti) {
-  parti.forEach((p) => { if (p.senzaCasa) return; if (p.m !== 'aereo' && !p.raccordo) p.punti = lontanoDaCasa(p.punti); p.senzaCasa = true; }); // la camera non deve puntare la porta di casa
+  parti.forEach((p) => { if (p.senzaCasa) return; if (p.m !== 'aereo' && !p.raccordo) p.punti = lontanoDaCasa(p.punti, p.capi); p.senzaCasa = true; }); // la camera non deve puntare la porta di casa
   for (let i = parti.length - 1; i > 0; i--) {
     const A = parti[i - 1], B = parti[i]; if (B.riepilogo) continue; const a = A.punti[A.punti.length - 1], b = B.punti[0], km = distanzaKm(a, b), dm = Math.sqrt(lontano(A) * lontano(B)) * 1.35; if (km * 1000 < dm * 0.9) continue;
     parti.splice(i, 0, { raccordo: true, larga: km > 30, punti: arco(a, b, 40), km: 0, vistaKm: km, m: 'vuoto', g: B.g, o: B.o, min: 0, daKm: B.kmPrima == null ? B.daKm : B.kmPrima, corsa: limita(1.6 + km / 90, 2, 4.2), titolo: '', sotto: '' });
@@ -75,7 +75,7 @@ const base = (g, t) => ({ g, m: t.m, vm: puntaDi(t), salita: 0, passi: 0, trek: 
 const corsaDi = (km, m, larga) => (m === 'aereo' ? limita(8 + km / 420, 8.5, 12.5) : larga ? limita(6 + km / 130, 6.4, 10) : m === 'piedi' ? limita(7.5 + km * 0.5, 8, 12) : limita(6.4 + km * 0.16, 7, 9.5));
 const arrivo = (t) => (t.w && t.w.a && t.m === 'aereo' ? t.w.a.n : nomeCitta(t.punti[t.punti.length - 1])), partenza = (t) => (t.w && t.w.da && t.m === 'aereo' ? t.w.da.n : nomeCitta(t.punti[0])), meta = (p) => nomeCitta(p[Math.floor(p.length / 2)]), nome = (t) => dico(NOMI[t.m] || NOMI.altro);
 // Un pezzo di una tratta come scena. prima: i chilometri del viaggio fatti fino all'inizio della tratta
-function pezzo(g, t, a, b, prima, titolo, sotto, vicino = false) { const f = fetta(t, a, b), larga = !vicino && (t.m === 'aereo' || f.km > 30); return { ...base(g, t), ...f, larga, daKm: Math.round((prima + t.km * a) * 10) / 10, titolo, sotto, corsa: corsaDi(f.km, t.m, larga) }; }
+function pezzo(g, t, a, b, prima, titolo, sotto, vicino = false) { const f = fetta(t, a, b), larga = !vicino && (t.m === 'aereo' || f.km > 30); return { ...base(g, t), ...f, larga, capi: [a < 1e-6, b > 1 - 1e-6], daKm: Math.round((prima + t.km * a) * 10) / 10, titolo, sotto, corsa: corsaDi(f.km, t.m, larga) }; }
 // Una tratta intera, divisa dove si scende a guardare da vicino. dove: ['parte', 'bello', 'arriva']
 async function dividi(g, t, prima, dove, titolo, sotto) {
   const k = FETTA / t.km, tagli = []; if (dove.includes('parte')) tagli.push([0, k]); if (dove.includes('bello')) { const m = await piuBello(t, FETTA + 2); const q = (FETTA + 2) / t.km; if ((!dove.includes('parte') || m > k * 2.5) && (!dove.includes('arriva') || m + q < 1 - k * 2.5)) tagli.push([m, m + q]); } if (dove.includes('arriva')) tagli.push([1 - k, 1]);
@@ -88,7 +88,7 @@ export async function apriLunga(g, t) {
 }
 // L'ultima scena: la camera sale e si vede tutto il viaggio disegnato
 function riepilogo(parti, ult) {
-  const punti = parti.flatMap((p) => (p.m === 'aereo' ? p.punti : lontanoDaCasa(p.punti))), lon = punti.map((p) => p[0]), lat = punti.map((p) => p[1]), largo = Math.max(distanzaKm([Math.min(...lon), lat[0]], [Math.max(...lon), lat[0]]), distanzaKm([lon[0], Math.min(...lat)], [lon[0], Math.max(...lat)]));
+  const punti = parti.flatMap((p) => (p.m === 'aereo' ? p.punti : lontanoDaCasa(p.punti, p.capi))), lon = punti.map((p) => p[0]), lat = punti.map((p) => p[1]), largo = Math.max(distanzaKm([Math.min(...lon), lat[0]], [Math.max(...lon), lat[0]]), distanzaKm([lon[0], Math.min(...lat)], [lon[0], Math.max(...lat)]));
   return { ...ult, raccordo: true, riepilogo: true, larga: largo > 30, punti, km: 0, vistaKm: Math.max(1, largo * 0.8), daKm: ult.daKm + ult.km, min: 0, o: ult.o + ult.min, v: null, b: null, q: null, m: 'vuoto', titolo: '', sotto: '', corsa: 0.6 };
 }
 // Un viaggio intero. tempo: quanti secondi si hanno, finale escluso

@@ -22,8 +22,9 @@ export const chiSiMuove = (m) => (MISURE[m] ? m : 'auto');
 // Una media pesata lungo una fila di valori: la campana è larga s passi
 function sfuma(l, s) { const r = Math.ceil(s * 2.5), p = Array.from({ length: 2 * r + 1 }, (_, i) => Math.exp(-((i - r) ** 2) / (2 * s * s))), n = l.length; return Array.from({ length: n }, (_, i) => { let a = 0, w = 0; for (let k = -r; k <= r; k++) { const j = i + k; if (j < 0 || j >= n) continue; a += l[j] * p[k + r]; w += p[k + r]; } return a / w; }); }
 // Vicino a casa la traccia comincia dopo e finisce prima: si vede il paese, non la porta
-export function lontanoDaCasa(p) {
-  const z = dati.zona; if (!z) return p; const casa = [z.lon, z.lat], togli = (l) => { if (distanzaKm(l[0], casa) > 4) return l; let k = 0, i = 1; for (; i < l.length - 6 && k < 0.3; i++) k += distanzaKm(l[i - 1], l[i]); return l.slice(i - 1); }; let tot = 0; for (let i = 1; i < p.length; i++) tot += distanzaKm(p[i - 1], p[i]); return tot < 1.5 ? p : togli(togli(p).slice().reverse()).reverse();
+// capi: se il primo e l'ultimo punto sono davvero una partenza e un arrivo, o solo il punto dove una strada è stata divisa in due scene
+export function lontanoDaCasa(p, capi = [true, true]) {
+  const z = dati.zona; if (!z) return p; const casa = [z.lon, z.lat], togli = (l) => { if (distanzaKm(l[0], casa) > 4) return l; let k = 0; for (let i = 1; i < l.length; i++) { const d = distanzaKm(l[i - 1], l[i]); if (k + d >= 0.3) { const u = (0.3 - k) / Math.max(1e-9, d); return [[l[i - 1][0] + (l[i][0] - l[i - 1][0]) * u, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * u], ...l.slice(i)]; } k += d; } return l; }; let tot = 0; for (let i = 1; i < p.length; i++) tot += distanzaKm(p[i - 1], p[i]); if (tot < 1.5) return p; const q = capi[0] ? togli(p) : p; return capi[1] ? togli(q.slice().reverse()).reverse() : q;
 }
 
 // Gli stessi punti, ma a distanza sempre uguale
