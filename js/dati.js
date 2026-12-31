@@ -82,6 +82,7 @@ function pulisciViaggio(v) {
   if (TIPO.test(v.tipo)) o.tipo = v.tipo;
   if ((v.circa === 'a' || v.circa === 'm') && o.dal) o.circa = v.circa; // si ricorda solo l'anno, o il mese
   for (const k of ['parte', 'torna']) { const q = pulisciOra(v[k]); if (q) o[k] = q; }
+  const tag = [...new Set((Array.isArray(v.tag) ? v.tag : []).map((q) => testo(q, 40).trim()).filter(Boolean))].slice(0, 12); if (tag.length) o.tag = tag; // le etichette: vedi raccolte.js
   if (v.mano) o.mano = true; // spostamenti corretti a mano: un nuovo file di Google non li tocca
   return o;
 }
@@ -176,7 +177,7 @@ function applica(d, op) {
     case 'capi': d.tragitti = d.tragitti.map((t) => { const q = op.l[t.id]; return q ? pulisciTragitto({ ...t, da: { ...t.da, ...(q.da || {}) }, a: { ...t.a, ...(q.a || {}) } }) || t : t; }); break; // nomi corretti
     case 'scartati': if (Array.isArray(op.via)) d.scartati = d.scartati.filter((x) => !op.via.includes(x)); scarta(d, Array.isArray(op.l) ? op.l : []); break;
     case 'fatto': if (!d.fatti.includes(op.cosa)) d.fatti = [...d.fatti, testo(op.cosa, 30)]; break; // una cosa da controllare è stata controllata
-    case 'togli': { const p = d.posti.find((q) => q.id === op.id); if (p) scarta(d, [segnoPosto(p)]); d.posti = d.posti.filter((q) => q.id !== op.id); break; }
+    case 'togli': { const p = d.posti.find((q) => q.id === op.id); if (p && !op.doppio) scarta(d, [segnoPosto(p)]); d.posti = d.posti.filter((q) => q.id !== op.id); break; }
     case 'viaggio': metti(d.viaggi, pulisciViaggio(op.v)); break;
     case 'meteo': { const v = d.viaggi.find((q) => q.id === op.id); if (!v) break; const nuovi = pulisciMeteo(op.l), g = new Set(nuovi.map((q) => q[0])), l = [...(v.meteo || []).filter((q) => !g.has(q[0])), ...nuovi].sort((a, b) => a[0].localeCompare(b[0])).slice(0, 62); metti(d.viaggi, pulisciViaggio({ ...v, meteo: l, ...(op.quota ? { quota: op.quota } : {}) })); break; }
     case 'viaggio-paese': { const v = d.viaggi.find((q) => q.id === op.id); if (v && paeseEsiste(op.k) && !v.paesi.includes(op.k)) v.paesi.push(op.k); break; }

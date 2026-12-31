@@ -8,7 +8,7 @@ import { distanzaKm } from './geo.js';
 import { decodifica } from './mosse.js';
 import { percorsoDi, tratteDelGiorno, tuttiVoli, mettiOrologio } from './percorsi.js';
 import { mettiVolo } from './colma.js';
-import { salvaVolo, togliVolo, componiVolo } from './voli.js';
+import { salvaVolo, togliVolo, componiVolo, vistoIl } from './voli.js';
 
 const G = 864e5, piu = (g, n) => new Date(Date.parse(g + 'T12:00:00Z') + n * G).toISOString().slice(0, 10), giorni = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / G);
 const capi = (q) => { const p = q.p ? decodifica(q.p) : q.punti; return p && p.length > 1 ? [p[0], p[p.length - 1]] : null; }, stessa = (c, w) => !!c && distanzaKm(c[0], w.da.p) < 90 && distanzaKm(c[1], w.a.p) < 90;
@@ -19,7 +19,7 @@ function blocco(v, dal, al) { const l = [...new Set((v.mosse || []).map((q) => q
 
 // Lo stesso volo, già visto dal telefono o da Google un altro giorno: { g, t }. null se non c'è, o se quel giorno c'è già
 export async function gemello(w, entro = 10) {
-  const guarda = async (g) => { const p = await percorsoDi(g).catch(() => null); return p ? tratteDelGiorno(p).find((t) => t.m === 'aereo' && !(t.w && t.w.mano) && t.punti.length > 1 && stessa([t.punti[0], t.punti[t.punti.length - 1]], w)) : null; };
+  const guarda = (g) => vistoIl(g, w, w.circa === 2 ? null : w.o);
   for (let i = 0; i <= entro; i++) for (const g of i ? [piu(w.g, -i), piu(w.g, i)] : [w.g]) { const t = await guarda(g); if (t) return { g, t }; } return null;
 }
 const firma = (l) => { let n = 7; for (const c of l.slice().sort().join('|')) n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0; return `ab|${n.toString(36)}`; };
@@ -43,7 +43,7 @@ export async function proposta(v) {
 
 // «Sì, è questo»: i giorni passano di qua, e ai voli che il telefono ha visto va il numero scritto a mano. Restituisce come tornare indietro
 export async function accetta(id, r) {
-  const prima = r.voli.slice(), nuovi = []; for (const { w, g, t } of r.visti) { await togliVolo(w); if (w.n && !(t.w && t.w.n)) nuovi.push(componiVolo({ g, trovato: { n: w.n, cs: w.cs, ag: w.ag }, da: w.da, a: w.a, t })); }
+  const prima = r.voli.slice(), nuovi = []; for (const { w, g, t } of r.visti) { if (g !== w.g) await togliVolo(w); if (w.n) nuovi.push(componiVolo({ g, trovato: { n: w.n, cs: w.cs, ag: w.ag }, da: w.da, a: w.a, t })); }
   const v = viaggioDi(id), da = r.da && viaggioDi(r.da.id), dentro = (g) => !!g && g >= r.dal && g <= r.al, ops = [], sue = da ? (da.mosse || []).filter((q) => dentro(q.g)) : [], capo = (x, k) => (x && x[k] && dentro(x[k].g) ? { [k]: x[k] } : {}), via = new Set(r.visti.map((q) => q.w.id));
   const nuovo = { ...v, mosse: [...(v.mosse || []).filter((q) => !r.visti.some(({ w }) => q.m === 'aereo' && q.g === w.g && stessa(capi(q), w))), ...sue].sort((a, b) => String(a.g).localeCompare(String(b.g))), ...capo(da, 'parte'), ...capo(da, 'torna'), ...(da && da.tipo && !v.tipo ? { tipo: da.tipo } : {}), ...(da && da.mano ? { mano: true } : {}), ...(v.con.length || !da ? {} : { con: da.con }), meteo: [...(da ? da.meteo || [] : []).filter((q) => dentro(q[0]))], ...(da && da.quota && !v.quota ? { quota: da.quota } : {}) };
   if (v.dal) { if (r.dal < v.dal) nuovo.dal = r.dal; if ((v.al || v.dal) < r.al) nuovo.al = r.al; } ops.push({ t: 'viaggio', v: nuovo });

@@ -10,6 +10,7 @@ import { percorsoDi, tratteDelGiorno } from './percorsi.js';
 import { caricaLuoghi, luogo } from './luoghi.js';
 import { mappina, TINTE } from './mappina.js';
 import { quanti, passiDi, salitaDi, salitaStimata, kmPiedi, kmStimati } from './passi.js';
+import { eTrek } from './trekking.js';
 import { apriTratta, domandaFermata, conRisposta, salvaTratte, puntaDi } from './tratta.js';
 
 export const piu = (g, n) => new Date(Date.parse(g + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -92,7 +93,7 @@ export function apriGiorno(g, { v = null, giorni = null } = {}) {
     const R = vede(), righe = [...R.l.map((t) => ({ o: t.o, t, i: r.l.indexOf(t) })), ...R.soste.map((q) => ({ o: q.da, q }))].sort((x, y) => x.o - y.o || (x.q ? -1 : 1));
     return h('ol.fila-giorno', righe.map(({ t, i, q }, k) => (q ? h('li.sosta', h('b', q.n || dico('Una sosta')), h('span', q.da <= 5 && q.al >= 1435 ? dico('tutto il giorno') : q.da <= 5 ? tx`fino alle ${ora(q.al)}` : q.al >= 1435 || (g === oggi() && k === righe.length - 1) ? tx`dalle ${ora(q.da)}` : `${ora(q.da)} – ${ora(q.al)}`))
       : h('li.pezzo', { style: `--c:${TINTE[t.m] || TINTE.altro}` }, h('button.testa-pezzo', { type: 'button', onclick: () => apri(t) },
-        h('span.segno', segnoMezzo(t.m)), h('span.testi', h('b', dico(t.m === 'altro' ? 'Spostamento' : MEZZI[t.m]), h('em', `${uno(t.km)} km`)), h('small', [t.circa || (t.w && t.w.circa === 2) ? '' : `${ora(t.o)} – ${ora(t.o + t.min)}`, detta(t) || dura(t.min)].filter(Boolean).join(', '))), icona('avanti', 18)), domanda(t, i)))));
+        h('span.segno', eTrek(g, t) ? icona('vetta') : segnoMezzo(t.m)), h('span.testi', h('b', dico(eTrek(g, t) ? 'Trekking' : t.m === 'altro' ? 'Spostamento' : MEZZI[t.m]), h('em', `${uno(t.km)} km`)), h('small', [t.circa || (t.w && t.w.circa === 2) ? '' : `${ora(t.o)} – ${ora(t.o + t.min)}`, detta(t) || dura(t.min)].filter(Boolean).join(', '))), icona('avanti', 18)), domanda(t, i)))));
   }
   // Quella più lunga si chiede subito, senza aprire niente
   function domanda(t, i) {

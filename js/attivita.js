@@ -24,6 +24,7 @@ import { interruttorePreciso } from './preciso.js';
 import { rigaAltezza } from './altezza.js';
 import { haSalute, caricaSalute, quando } from './salute.js';
 import { appCheMandano } from './collega.js';
+import { eTrek } from './trekking.js';
 
 const G = 864e5, T = (g) => Date.parse(g + 'T12:00:00Z'), piu = (g, n) => new Date(T(g) + n * G).toISOString().slice(0, 10), nome = (g, f) => new Date(g + 'T12:00:00').toLocaleDateString(LOC, f);
 const ora = (m) => `${Math.floor((m % 1440) / 60)}:${String(m % 60).padStart(2, '0')}`, uno = (v) => (v < 100 ? v.toLocaleString(LOC, { maximumFractionDigits: 1 }) : quanti(v));
@@ -133,7 +134,7 @@ export function apriAttivita({ periodo = '', giorno = '', parte = '' } = {}) {
   async function caricaGiorno(q) {
     const v = await percorsoDi(q); if (!v || !(v.s.length || (v.w || []).length)) return { g: q }; await caricaLuoghi(); const l = tratteDelGiorno(v).filter((t) => t.punti.length > 1), z = dati.zona;
     const chiama = (p) => { const k = paeseDi(p[0], p[1], 15), c = luogo(p, k); return c ? c.n : z ? z.n : ''; }, soste = v.f.map(([lat, lon, da, al]) => ({ p: [lon, lat], da, al, n: chiama([lon, lat]) }));
-    const righe = [...l.filter((t) => t.km >= 0.3).map((t) => ({ o: t.o, m: t.m, km: t.km, min: t.min, lunga: t, t: dico(t.m === 'altro' ? 'Spostamento' : MEZZI[t.m]) })), ...soste.map((t, i) => ({ o: t.da, t: t.n, q: t.da <= 5 && t.al >= 1435 ? dico('tutto il giorno') : t.da <= 5 ? tx`fino alle ${ora(t.al)}` : t.al >= 1435 || (q === oggi() && i === soste.length - 1) ? tx`dalle ${ora(t.da)}` : `${ora(t.da)} – ${ora(t.al)}` }))].sort((x, y) => x.o - y.o), unite = []; righe.forEach((t) => { const p = unite[unite.length - 1]; if (t.m && p && p.m === t.m) { p.km += t.km; p.min += t.min; if (t.lunga.km > p.lunga.km) p.lunga = t.lunga; } else unite.push(t); }); // due tratte in auto di fila sono un viaggio solo
+    const righe = [...l.filter((t) => t.km >= 0.3).map((t) => ({ o: t.o, m: t.m, km: t.km, min: t.min, lunga: t, t: dico(eTrek(q, t) ? 'Trekking' : t.m === 'altro' ? 'Spostamento' : MEZZI[t.m]) })), ...soste.map((t, i) => ({ o: t.da, t: t.n, q: t.da <= 5 && t.al >= 1435 ? dico('tutto il giorno') : t.da <= 5 ? tx`fino alle ${ora(t.al)}` : t.al >= 1435 || (q === oggi() && i === soste.length - 1) ? tx`dalle ${ora(t.da)}` : `${ora(t.da)} – ${ora(t.al)}` }))].sort((x, y) => x.o - y.o), unite = []; righe.forEach((t) => { const p = unite[unite.length - 1]; if (t.m && p && p.m === t.m && p.t === t.t) { p.km += t.km; p.min += t.min; if (t.lunga.km > p.lunga.km) p.lunga = t.lunga; } else unite.push(t); }); // due tratte in auto di fila sono un viaggio solo
     unite.forEach((t) => { if (t.m) t.q = [`${uno(t.km)} km`, t.min ? tempo(t.min) : ''].filter(Boolean).join(', '); });
     const u = dati.uscite.filter((x) => x.g === q && !x.x).sort((x, y) => y.km - x.km)[0], pt = u ? puntiDi(u, l) : [], fuoco = pt.length > 3 ? pt : null, mappa = mappina({ linee: l, punti: soste.map((t) => [...t.p, t.n]), fuoco }), r = { g: q, linee: l, righe: unite, mappa, graf: null, scelta: null };
     if (fuoco) { const b = [[USCITE[u.t][0], pt], ['Tutto il giorno', null]].map(([t, p], i) => h('button.etichetta', { type: 'button', 'aria-pressed': String(!i), onclick: (e) => { mappa.inquadra(p); b.forEach((x) => x.setAttribute('aria-pressed', String(x === e.currentTarget))); } }, t)); r.scelta = h('div.etichette', { role: 'group', 'aria-label': 'Cosa guardare sulla mappa' }, b); }
@@ -157,7 +158,7 @@ async function forma(u) {
   if (!forme.has(u.id)) forme.set(u.id, percorsoDi(u.g).then((v) => { const pt = v ? puntiDi(u, tratteDelGiorno(v)) : []; if (pt.length < 6) return ''; const c = Math.cos((pt[0][1] * Math.PI) / 180), X = pt.map((p) => p[0] * c), Y = pt.map((p) => -p[1]), a = Math.min(...X), b = Math.min(...Y), l = Math.max(Math.max(...X) - a, Math.max(...Y) - b) || 1, ox = (l - (Math.max(...X) - a)) / 2, oy = (l - (Math.max(...Y) - b)) / 2, k = Math.max(1, Math.floor(pt.length / 90)); return pt.filter((_, i) => i % k === 0 || i === pt.length - 1).map((p, i) => `${i ? 'L' : 'M'}${(((p[0] * c - a + ox) / l) * 34 + 5).toFixed(1)} ${(((-p[1] - b + oy) / l) * 34 + 5).toFixed(1)}`).join(''); }).catch(() => ''));
   return forme.get(u.id);
 }
-function segnoUscita(u) { const e = h('span.segno', icona(USCITE[u.t][1])); e.disegna = () => forma(u).then((d) => { if (!d) return; const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 44 44'); s.setAttribute('class', 'traccia'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); e.classList.add('con-traccia'); e.replaceChildren(s); }); if (guardiano) guardiano.observe(e); else e.disegna(); return e; }
+export function segnoUscita(u) { const e = h('span.segno', icona(USCITE[u.t][1])); e.disegna = () => forma(u).then((d) => { if (!d) return; const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 44 44'); s.setAttribute('class', 'traccia'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); e.classList.add('con-traccia'); e.replaceChildren(s); }); if (guardiano) guardiano.observe(e); else e.disegna(); return e; }
 export const rigaUscita = (u, fai) => h('button.voce', { type: 'button', onclick: fai }, segnoUscita(u), h('span.testi', h('b', `${dico(USCITE[u.t][0])}${u.n ? ', ' + u.n : ''}`), h('small', sottoUscita(u))), icona('avanti', 18));
 // Tutte le uscite, o di un tipo solo, da sempre: i totali in cima e poi anno per anno
 function elencoUscite(t, { tutte, mostra, apri }) {
@@ -188,9 +189,9 @@ export async function calcolaSalite(avanti = () => {}) {
   const salva = () => { if (buone.length) cambia({ t: 'uscite', l: buone }); buone = []; };
   try {
     for (const u of l) {
-      const v = await percorsoDi(u.g); if (v) { const pt = puntiDi(u, tratteDelGiorno(v)); if (pt.length > 1) { try { const p = await profilo(pt), ora2 = dati.uscite.find((x) => x.id === u.id); if (ora2) buone.push({ ...ora2, su: p.su, ...(ora2.t === 'camminata' && !ora2.c && p.su >= 300 ? { t: 'trekking' } : {}) }); errori = 0; } catch (e) { if (++errori > 2) break; } } else buone.push({ ...u, su: 0 }); }
+      const v = await percorsoDi(u.g); if (v) { const pt = puntiDi(u, tratteDelGiorno(v)); if (pt.length > 1) { try { const p = await profilo(pt), ora2 = dati.uscite.find((x) => x.id === u.id); if (ora2) buone.push({ ...ora2, su: p.su, }); errori = 0; } catch (e) { if (++errori > 2) break; } } else buone.push({ ...u, su: 0 }); }
       fatte++; if (buone.length >= 25) salva(); avanti(fatte, l.length);
     }
-  } finally { salva(); lavora = false; avanti(l.length, l.length); } return fatte;
+  } finally { salva(); lavora = false; await import('./trekking.js').then((m) => m.riconosci()).catch(() => {}); avanti(l.length, l.length); } return fatte;
 }
 ascolta('percorsi', () => { calcolaSalite().catch(() => {}); });

@@ -60,6 +60,7 @@ const T = {
   grandi: '<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/>',
   piccoli: '<rect x="4" y="4" width="7" height="7" rx="1.800"/><rect x="13" y="4" width="7" height="7" rx="1.800"/><rect x="4" y="13" width="7" height="7" rx="1.800"/><rect x="13" y="13" width="7" height="7" rx="1.800"/>',
   righe: '<path d="M9.500 6.500H20M9.500 12H20M9.500 17.500H20M4.500 6.500h.6M4.500 12h.6M4.500 17.500h.6"/>',
+  etichetta: '<path d="M4 5.500A1.500 1.500 0 0 1 5.500 4h6.200a2 2 0 0 1 1.400.600l6.400 6.400a2 2 0 0 1 0 2.800l-5.700 5.700a2 2 0 0 1-2.800 0L4.600 13.100A2 2 0 0 1 4 11.700z"/><circle cx="8.500" cy="8.500" r="1.200"/>',
   bandiera: '<path d="M6 21V4M6 5c4-2 7 2 12 0v8.500c-5 2-8-2-12 0"/>',
   aggiorna: '<path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400L19.500 9M19.500 4.500V9H15"/>',
   altro_mezzo: '<path d="M4 12h15M13 6l6 6-6 6"/>',

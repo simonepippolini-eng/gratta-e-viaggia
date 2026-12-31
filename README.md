@@ -81,6 +81,8 @@ Sito statico, moduli ES, nessuna compilazione. `python3 -m http.server` nella ca
 | `js/zona.js` | Casa, lavoro e posti di tutti i giorni: l'ellisse in cui i chilometri contano ma non sono viaggi |
 | `js/giorno.js` | La giornata vista da dentro: mappa, numeri, pezzi in fila |
 | `js/sorvolo.js`, `rilievo.js` | Il percorso in 3D di un'uscita: terreno vero con la foto dal satellite, sole e ombre di quell'ora, la camera che segue la traccia, il profilo che si riempie, il video |
+| `js/trekking.js` | I trekking: riconosciuti dalla salita o scelti dalla persona, la sezione in Viaggi e l'interruttore dentro ogni camminata |
+| `js/raccolte.js` | Le etichette, che raccolgono più viaggi sotto un nome solo, e i viaggi-contenitore che lo diventano |
 | `js/abbina.js` | I voli messi a mano e il viaggio a cui appartengono: se il telefono li ha visti in un altro giorno, una domanda sola |
 | `js/tratta.js` | Uno spostamento solo a tutta schermata: grafico sopra la mappa, numeri secondo il mezzo, momenti, correzioni (mezzo, dividere, unire, togliere) |
 | `js/marcia.js` | Velocità e quota misurate dal telefono: punta vera, volo visto dal finestrino, decollo e atterraggio |
