@@ -131,7 +131,7 @@ export async function apriVideoGrattata({ k, r }) {
     const genera = async () => {
       const mio = ++turno, via = () => mio !== turno || f.chiuso, [w, hh] = form.split('x').map(Number); file = null; az.replaceChildren(); barra.style.width = '0'; box.classList.toggle('scacchi', sfondo.startsWith('trasparente'));
       if (sfondo === 'foto' && !foto) { box.replaceChildren(bottone('.secondario', 'foto', 'Scegli la foto', () => cf.click())); st.textContent = dico('La grattata va sopra la foto che scegli.'); return; }
-      const fermo = sfondo === 'trasparente-png', base = `gratta-e-viaggia-${nomeFilePulito(nome)}-${oggi()}`;
+      const fermo = sfondo === 'trasparente-png', base = `maparasa-${nomeFilePulito(nome)}-${oggi()}`;
       box.replaceChildren(h('p.piccolo-testo', { style: 'padding:40px 20px;text-align:center' }, fermo ? 'Preparo l\'adesivo…' : 'Creo il video…')); st.textContent = '';
       try {
         const s = scenaGrattata(w, hh, { k, r }, { sfondo: sfondo.startsWith('trasparente') ? 'trasparente' : sfondo, foto: sfondo === 'foto' ? foto : null });
@@ -178,7 +178,7 @@ export function apriVideoGiro() {
     const crea = async (e) => {
       const b = e.currentTarget, mio = ++turno, via = () => mio !== turno || f.chiuso; b.disabled = true; az.replaceChildren(b); box.hidden = true; st.textContent = dico('Preparo la mappa…');
       try {
-        const [w, hh] = form.split('x').map(Number), s = await scenaGiro(w, hh, dur), file = await codifica(s, dur, (p) => { if (!via()) { barra.style.width = p * 100 + '%'; st.textContent = tx`Creo il video: ${Math.round(p * 100)}%`; } }, `gratta-e-viaggia-giro-${oggi()}`, via); if (via()) return;
+        const [w, hh] = form.split('x').map(Number), s = await scenaGiro(w, hh, dur), file = await codifica(s, dur, (p) => { if (!via()) { barra.style.width = p * 100 + '%'; st.textContent = tx`Creo il video: ${Math.round(p * 100)}%`; } }, `maparasa-giro-${oggi()}`, via); if (via()) return;
         box.replaceChildren(h('video', { src: URL.createObjectURL(file), autoplay: true, loop: true, muted: true, playsInline: true, controls: true })); box.hidden = false; st.textContent = tx`Pronto: ${dur} secondi, ${(file.size / 1048576).toLocaleString(LOC, { maximumFractionDigits: 1 })} MB.`;
         az.replaceChildren(...[puoMandare(file) ? bottone('.primario', 'condividi', 'Manda alla cornice', () => mandaFile(file)) : null, bottone('.secondario', 'scarica', 'Scarica il video', () => scarica(file)), b].filter(Boolean));
       } catch (er) { if (!via() && er.message !== ANNULLATO) st.textContent = dico('Il video non è riuscito: ') + (er.message || er); } b.disabled = false;

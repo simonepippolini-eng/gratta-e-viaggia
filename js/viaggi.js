@@ -320,7 +320,7 @@ async function mandaFile(id, note, strada) {
   avviso('Preparo il file…');
   const v = viaggioDi(id), o = pacchettoViaggio(id, { note, strada }); o.f = [];
   for (const q of v.foto || []) { const b = await blobFoto(q); if (b) o.f.push(await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); })); }
-  const nome = nomeFilePulito(v.nome) + '-gratta-e-viaggia', testo = JSON.stringify(o);
+  const nome = nomeFilePulito(v.nome) + '-maparasa', testo = JSON.stringify(o);
   for (const [est, tipo] of [['json', 'application/json'], ['txt', 'text/plain']]) {
     const f = new File([testo], `${nome}.${est}`, { type: tipo });
     let ok = false; try { ok = !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) { /* tipo non accettato */ }
@@ -330,7 +330,7 @@ async function mandaFile(id, note, strada) {
 }
 export function apriFileViaggio() {
   const i = h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain' });
-  i.addEventListener('change', async () => { const f = i.files[0]; if (!f) return; try { if (f.size > 25e6) throw new Error('grande'); viaggioRicevuto(controllaViaggio(JSON.parse(await f.text()))); } catch (e) { avviso('Questo file non è un viaggio di Gratta & Viaggia'); } });
+  i.addEventListener('change', async () => { const f = i.files[0]; if (!f) return; try { if (f.size > 25e6) throw new Error('grande'); viaggioRicevuto(controllaViaggio(JSON.parse(await f.text()))); } catch (e) { avviso('Questo file non è un viaggio di Maparasa'); } });
   i.click();
 }
 // Un viaggio arrivato da un'altra persona: si guarda, poi si decide

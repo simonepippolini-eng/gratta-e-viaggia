@@ -1,5 +1,21 @@
 [
   {
+    "v": "3.0",
+    "data": "2026-12-31",
+    "it": [
+      "Gratta & Viaggia adesso si chiama Maparasa: nome nuovo, icona nuova, stessa mappa. I tuoi viaggi sono tutti al loro posto.",
+      "C'è anche un indirizzo nuovo, simonepippolini-eng.github.io/maparasa. Quello vecchio continua a portarti qui, e i link che hai già mandato funzionano ancora.",
+      "L'app Android ha un nome nuovo anche per il telefono, quindi si installa come un'app nuova: si porta dietro da sola viaggi, spostamenti, passi e impostazioni dalla vecchia. Restano da rimettere i permessi e i widget.",
+      "Nel viaggio in 3D adesso scegli tu cosa si vede: da quanti chilometri in su, con o senza le camminate, e pezzo per pezzo. Il pulsante è «Scegli cosa mettere», come nel film. Se non tocchi niente sceglie l'app."
+    ],
+    "en": [
+      "Gratta & Viaggia is now called Maparasa: new name, new icon, same map. All your trips are right where you left them.",
+      "There’s a new address too, simonepippolini-eng.github.io/maparasa. The old one still brings you here, and the links you’ve already sent keep working.",
+      "The Android app has a new name for the phone as well, so it installs as a new app: it brings over trips, movements, steps and settings from the old one by itself. You’ll need to allow permissions and place the widgets again.",
+      "In the 3D trip you now choose what’s shown: from how many kilometres up, with or without walks, and piece by piece. The button is “Choose what goes in”, as in the film. If you leave it alone, the app picks."
+    ]
+  },
+  {
     "v": "2.26",
     "data": "2026-12-31",
     "it": [

@@ -124,11 +124,11 @@ export async function posterPdf(formato, opz) {
   const foto = opz.stile === 'antica', { testo, wmm, hmm } = foto ? { wmm: F[formato][3] || Math.round((F[formato][1] * 25.4) / 96), hmm: F[formato][4] || Math.round((F[formato][2] * 25.4) / 96) } : posterVettoriale(formato, opz);
   if (!stampaPronta) stampaPronta = script('lib/stampa.js', 'GVS').catch((e) => { stampaPronta = null; throw e; });
   const S = await stampaPronta;
-  if (foto) { const d = new S.jsPDF({ orientation: wmm > hmm ? 'landscape' : 'portrait', unit: 'mm', format: [wmm, hmm] }); d.addImage(posterTela(formato, opz).toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, wmm, hmm); d.setProperties({ title: opz.titolo || titoloMappa(), creator: 'Gratta & Viaggia' }); return d.output('blob'); }
+  if (foto) { const d = new S.jsPDF({ orientation: wmm > hmm ? 'landscape' : 'portrait', unit: 'mm', format: [wmm, hmm] }); d.addImage(posterTela(formato, opz).toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, wmm, hmm); d.setProperties({ title: opz.titolo || titoloMappa(), creator: 'Maparasa' }); return d.output('blob'); }
   const el = new DOMParser().parseFromString(testo, 'image/svg+xml').documentElement;
   const doc = new S.jsPDF({ orientation: wmm > hmm ? 'landscape' : 'portrait', unit: 'mm', format: [wmm, hmm], compress: true }), box = h('div', { style: 'position:fixed;left:-99999px;top:0;width:1px;height:1px;overflow:hidden' }, el);
   document.body.append(box); try { await doc.svg(el, { x: 0, y: 0, width: wmm, height: hmm }); } finally { box.remove(); }
-  doc.setProperties({ title: opz.titolo || titoloMappa(), creator: 'Gratta & Viaggia' });
+  doc.setProperties({ title: opz.titolo || titoloMappa(), creator: 'Maparasa' });
   return doc.output('blob');
 }
 const png = (c) => new Promise((ok, ko) => c.toBlob((b) => (b ? ok(b) : ko(new Error('Immagine troppo grande per questo dispositivo: scegli un formato più piccolo.'))), 'image/png'));
@@ -138,7 +138,7 @@ export function apriPoster() {
   let titolo = titoloMappa(), pronto = null, turno = 0;
   apriFoglio({ nome: 'poster', titolo: 'Poster', vivo: false, corpo: (c, f) => {
     const ant = h('img', { alt: 'Anteprima del poster' }), box = h('div.anteprima', h('p.piccolo-testo', 'Preparo l\'anteprima…')), azioni = h('div.righe-bottoni');
-    const opz = () => ({ stile: sc.stile, vista: sc.vista, titolo: titolo.trim() || titoloMappa() }), nome = (e) => `gratta-e-viaggia-${sc.formato}-${oggi()}.${e}`;
+    const opz = () => ({ stile: sc.stile, vista: sc.vista, titolo: titolo.trim() || titoloMappa() }), nome = (e) => `maparasa-${sc.formato}-${oggi()}.${e}`;
     const lavora = async (b, fai) => { b.disabled = true; avviso('Preparo il file…', { ms: 20000 }); await pausa(40); try { await fai(); } catch (e) { avviso(tx`Non sono riuscito: ${e.message || e}`, { ms: 5000 }); } b.disabled = false; };
     const pieno = async () => pronto || (pronto = new File([await png(posterTela(sc.formato, opz()))], nome('png'), { type: 'image/png' }));
     const disegnaAzioni = () => {

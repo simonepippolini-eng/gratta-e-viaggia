@@ -156,6 +156,8 @@ async function avvia() {
   avviaDrive();
   if (CORNICE) { import('./cornice.js').then((m) => m.avviaCornice()); avviaAggiornamenti({ cornice: true }); return; }
   window.addEventListener('hashchange', () => { if (location.hash === '#cornice') location.reload(); else if (!daIcona()) daLink(); });
+  // Appena arrivati da Gratta & Viaggia (lo dice l'app): per Android è un'app nuova, quindi i permessi si richiedono anche se erano già stati dati
+  if (new URLSearchParams(location.search).has('trasloco')) { history.replaceState(history.state, '', location.pathname); scriviLS('gev.permessi', null); scriviLS('gev.esatta', null); if (haDati()) setTimeout(() => avviso('Eccoti in Maparasa: c\'è tutto. Restano i permessi e i widget.', { ms: 9000 }), 1200); }
   const link = daIcona() || await daLink();
   if (!link && !cfg && !haDati()) {
     // nell'app, la prima volta: prima di entrare si danno i permessi, poi si sceglie dove salvare

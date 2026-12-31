@@ -34,6 +34,7 @@ export const FUNZIONI = {
     ['ricordi', 'Il racconto dell\'anno', 'Ricordi, Anno per anno', 'wrapped riepilogo storia condividere instagram recap story', () => anno().then((a) => da('riepilogo', (m) => m.apriRiepilogo(a))())],
     ['video', 'Il film dell\'anno', 'Ricordi, Anno per anno', 'video reel spostamenti satellite movie', () => anno().then((a) => da('film', (m) => m.apriFilm({ anno: a }))())],
     ['filtro', 'Scegli cosa mettere nel film', 'Ricordi, sotto il film', 'togliere escludere selezionare spostamenti choose exclude select movie', () => anno().then((a) => da('montaggio', (m) => m.apriMontaggio({ anno: a }, () => import('./film.js').then((q) => q.apriFilm({ anno: a })), true))())],
+    ['filtro', 'Scegli cosa mettere nel 3D', 'Viaggi, apri un viaggio, In 3D', 'togliere escludere selezionare chilometri spostamenti video choose exclude select kilometres trip', da('viaggi', (m) => m.apriViaggi())],
     ['stella', 'Traguardi e continenti', 'Ricordi, Traguardi', 'obiettivi premi medaglie goals achievements', da('ricordi', (m) => m.apriRicordi({ parte: 'traguardi' }))],
     ['monete', 'La collezione di metalli', 'Ricordi, Collezione', 'oro argento platino legenda gold silver metals legend', da('ricordi', (m) => m.apriRicordi({ parte: 'collezione' }))],
     ['quadro', 'Poster da stampare', 'Ricordi, Da stampare e condividere', 'stampa quadro cornice print frame', da('poster', (m) => m.apriPoster())],

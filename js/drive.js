@@ -129,10 +129,17 @@ function corpoMisto(meta, contenuto, tipo) {
 }
 let ids = leggiLS(LD, {}) || {};
 const tieniIds = () => scriviLS(LD, ids);
+// Chi c'era già ha la cartella col nome vecchio: si rinomina una volta sola, se non le ha dato un nome suo
+async function rinomina() {
+  if (ids.nome || !ids.cartella) return;
+  const m = await drive(`${API}/files/${ids.cartella}?fields=name`).then(j);
+  if (m.name === 'Gratta & Viaggia') await drive(`${API}/files/${ids.cartella}?fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Maparasa' }) });
+  ids.nome = 1; tieniIds();
+}
 async function cartella() {
   if (ids.cartella) return ids.cartella;
   const [c] = await cerca('cartella');
-  ids.cartella = c ? c.id : (await drive(`${API}/files?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Gratta & Viaggia', mimeType: 'application/vnd.google-apps.folder', appProperties: { gev: 'cartella' } }) }).then(j)).id;
+  ids.cartella = c ? c.id : (await drive(`${API}/files?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Maparasa', mimeType: 'application/vnd.google-apps.folder', appProperties: { gev: 'cartella' } }) }).then(j)).id;
   tieniIds();
   return ids.cartella;
 }
@@ -212,7 +219,7 @@ export function sincronizza() {
       } while (daRifare || coda.length);
       ultima = Date.now();
       metti('ok', 'Salvato nel tuo Drive');
-      avvisa('sincronizzato');
+      avvisa('sincronizzato'); if (!ids.nome) cartella().then(rinomina).catch(() => {});
       return true;
     } catch (e) { spiega(e); return false; }
   })().finally(() => { inCorso = null; });

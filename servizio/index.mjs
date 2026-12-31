@@ -1,4 +1,4 @@
-// Servizio facoltativo di Gratta & Viaggia: rinnova il permesso di Google senza riaprire la finestra.
+// Servizio facoltativo di Maparasa: rinnova il permesso di Google senza riaprire la finestra.
 // Non conserva niente: la chiave di rinnovo torna al browser cifrata e solo questo servizio sa riaprirla.
 // Variabili: CLIENT_ID, CLIENT_SECRET, CHIAVE (una frase lunga a caso), ORIGINE (es. https://nome.github.io)
 import http from 'node:http';

@@ -50,7 +50,7 @@ export const avvisa = (nome, x) => { (ascoltatori.get(nome) || []).forEach((fn) 
 export function scarica(file, nome) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
-  a.download = nome || file.name || 'gratta-e-viaggia';
+  a.download = nome || file.name || 'maparasa';
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
