@@ -77,6 +77,11 @@ export function aggiornaGiorno(v, g, prima, dopo) {
   nuove.forEach((b) => { if (b.m === 'aereo') mosse = mosse.filter((q) => { if (q.m !== 'aereo' || !q.p || Math.abs(Date.parse(q.g || g) - Date.parse(g)) > 864e5) return true; const p = decodifica(q.p); return distanzaKm(p[0], b.punti[0]) > 90 || distanzaKm(p[p.length - 1], b.punti[b.punti.length - 1]) > 90; }); const z = tratta(b, g, ''); if (z) mosse = alSuoPosto(mosse, { ...z, c: 1 }); }); // lo stesso volo c'era già, visto da Google o messo a mano
   percorsoDi(g).then((p) => { if (p) segnaMesse(v.id, g, p, v); }).catch(() => {}); cambia({ t: 'viaggio', v: { ...v, mosse: mosse.sort((x, y) => String(x.g).localeCompare(String(y.g))).slice(0, MAX_TRATTE) } }); return true;
 }
+// Un volo in un viaggio che quel giorno non copre: entra lo stesso, perché l'ha detto la persona. Se il viaggio ha date sue si allungano, fino a dieci giorni
+export function mettiVolo(v, w) {
+  const z = tratta({ m: 'aereo', o: w.o, km: w.km, min: w.min, punti: decodifica(w.p), w }, w.g, ''); if (!z) return; const c = capiDi(z), senza = (v.mosse || []).filter((q) => { if (q.m !== 'aereo' || !q.p || Math.abs(Date.parse(q.g || w.g) - Date.parse(w.g)) > G) return true; const p = capiDi(q); return distanzaKm(p[0], c[0]) > 90 || distanzaKm(p[1], c[1]) > 90; }), n = { ...v, mosse: alSuoPosto(senza, { ...z, c: 1 }).slice(0, MAX_TRATTE) };
+  if (v.dal && w.g < v.dal && Date.parse(v.dal) - Date.parse(w.g) <= 10 * G) n.dal = w.g; const fine = v.al || v.dal; if (fine && w.g > fine && Date.parse(w.g) - Date.parse(fine) <= 10 * G) n.al = w.g; cambia({ t: 'viaggio', v: n });
+}
 export async function colmaViaggi() {
   const tutte = leggiLS(LS, {}) || {}, corso = leggiLS('gev.corso', null), dalGiorno = piu(oggi(), -GIORNI), ora = new Date().getHours() * 60 + new Date().getMinutes(), ops = []; let daSalvare = false;
   for (const v of dati.viaggi) {

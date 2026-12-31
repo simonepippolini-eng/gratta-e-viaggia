@@ -3,12 +3,12 @@ import { dico, tx, LOC } from './lingua.js';
 import { oggi, isoDi, leggiLS, scriviLS, dataLunga, semplifica, avvisa } from './base.js';
 import { h, metti, bottone, apriFoglio, chiudiFoglio, avviso, foglioAperto } from './fogli.js';
 import { icona } from './icone.js';
-import { dati, cambia, dateViaggio, viaggioVero } from './dati.js';
+import { dati, cambia, dateViaggio, viaggioVero, viaggioDi } from './dati.js';
 import { distanzaKm, paeseDi } from './geo.js';
 import { codifica, decodifica, lunghezza, snellisci } from './mosse.js';
 import { percorsoDi, tratteDelGiorno, mettiOrologio, tuttiVoli } from './percorsi.js';
 import { aeroporti, vicinoA } from './spostamenti.js';
-import { aggiornaGiorno } from './colma.js';
+import { aggiornaGiorno, mettiVolo } from './colma.js';
 import { profiloVolo } from './marcia.js';
 import { app } from './diario.js';
 import { cercaStrada, sicuro, PRIMA } from './rotte.js';
@@ -49,19 +49,21 @@ export async function cercaNumero(n, g = oggi()) {
 const stima = (km) => Math.round(km / 13 + 28); // rullaggio, salita e discesa, poi ottocento all'ora
 
 // ---------- Salvare ----------
-// Il volo sta nel percorso di quel giorno, al posto della tratta che copre; i viaggi di quel giorno si aggiornano
+// Il volo sta nel percorso di quel giorno, al posto della tratta che copre; i viaggi di quel giorno si aggiornano. w.vg: il viaggio da cui è stato messo, che vale anche se le date non tornano
 export async function salvaVolo(w) {
   const prima = await percorsoDi(w.g).catch(() => null), era = prima ? tratteDelGiorno(prima) : []; await mettiOrologio([{ ...w, t: 'aereo', i: Date.now() }]);
-  const dopo = await percorsoDi(w.g), ora = tratteDelGiorno(dopo), suoi = dati.viaggi.filter((v) => { const d = dateViaggio(v); return viaggioVero(v) && d.dal && d.dal <= w.g && (d.al || d.dal) >= w.g; }); suoi.forEach((v) => aggiornaGiorno(v, w.g, era, ora));
+  const dopo = await percorsoDi(w.g), ora = tratteDelGiorno(dopo), suoi = dati.viaggi.filter((v) => { const d = dateViaggio(v); return viaggioVero(v) && d.dal && d.dal <= w.g && (d.al || d.dal) >= w.g; }); suoi.forEach((v) => aggiornaGiorno(v, w.g, era, ora)); const vg = w.vg && viaggioDi(w.vg);
+  if (vg && !suoi.includes(vg)) { if (w.via) { const q = voloIn(vg, w); if (q) cambia({ t: 'viaggio', v: { ...vg, mosse: vg.mosse.filter((x) => x !== q) } }); } else mettiVolo(vg, w); suoi.unshift(vg); }
   if (!suoi.length) { const t = await perAnno(w); if (t) cambia({ t: 'tragitti', l: w.via ? [] : [t], via: w.via ? [t.id] : [] }); } avvisa('percorsi'); return suoi[0] || null;
 }
+const voloIn = (v, w) => (v.mosse || []).find((q) => { if (q.m !== 'aereo' || !q.p || q.g !== w.g) return false; const p = decodifica(q.p); return distanzaKm(p[0], w.da.p) < 90 && distanzaKm(p[p.length - 1], w.a.p) < 90; });
 // Quello che si sa di un volo di un viaggio: lo stesso giorno (o quello accanto), gli stessi due posti
 export async function voloDi(g, q) { const p = decodifica(q.p); for (const d of [g, piu(g, -1), piu(g, 1)]) { const v = await percorsoDi(d).catch(() => null), w = v && (v.w || []).find((a) => a.t === 'aereo' && !a.via && distanzaKm(a.da.p, p[0]) < 90 && distanzaKm(a.a.p, p[p.length - 1]) < 90); if (w) return w; } return null; }
 // Un volo fuori dai viaggi conta comunque nell'anno
 async function perAnno(w) { if (dati.tragitti.some((t) => t.m === 'aereo' && !t.x && Math.abs(Date.parse(t.g) - Date.parse(w.g)) <= G && distanzaKm([t.da.lon, t.da.lat], w.da.p) < 80 && distanzaKm([t.a.lon, t.a.lat], w.a.p) < 80 && t.id !== w.id)) return null; const c = (z) => ({ n: z.n, lat: z.p[1], lon: z.p[0], k: paeseDi(z.p[0], z.p[1], 15) }); return { id: w.id, g: w.g, o: Math.round(w.o), m: 'aereo', km: w.km, min: Math.round(w.min), da: c(w.da), a: c(w.a), f: 'd' }; }
 export const togliVolo = (w) => salvaVolo({ ...w, via: 1 });
 // Da quello che si sa (il numero, o i due aeroporti) al volo pronto da salvare. t: la tratta che il telefono ha già visto, se c'è
-function componiVolo({ g, o, trovato, da, a, t = null, id = '' }) {
+export function componiVolo({ g, o, trovato, da, a, t = null, id = '' }) {
   const D = da || trovato.da, A = a || trovato.a, visto = t && t.m === 'aereo' && t.punti.length > 2, km = visto ? t.km : Math.round(distanzaKm(D.p, A.p) * 10) / 10, sa = t ? t.o : o;
   return { t: 'aereo', id: id || `volo-${g}-${D.c}-${A.c}`, g, o: Math.round(sa == null ? 720 : sa), min: Math.round(t ? t.min : stima(km)), km, p: codifica(visto ? t.punti : [D.p, A.p]), x: (t && t.x) || {}, ...(visto ? { vera: 2 } : {}), ...(t && !t.circa ? {} : { circa: t || sa == null ? 2 : 1 }), n: trovato ? trovato.n : '', cs: trovato ? trovato.cs : '', ag: trovato ? trovato.ag : '', da: D, a: A, ...(t ? {} : { mano: 1 }) };
 }
@@ -124,7 +126,7 @@ const cerca = (l, s, t) => { const q = semplifica(t); if (q.length < 2) return [
 // La carta d'imbarco: da dove a dove, con chi
 export const biglietto = (w, sotto = '') => h('div.biglietto', h('div', h('b', w.da.c), h('span', w.da.n)), h('div.rotta', icona('aereo', 22), sotto ? h('small', sotto) : null), h('div', h('b', w.a.c), h('span', w.a.n)));
 // Mettere un volo, o dire il numero di uno che il telefono ha visto. t: la tratta già vista; w: un volo già salvato da completare; atterrato: è la domanda all'arrivo
-export async function apriVolo({ g = oggi(), t = null, w = null, atterrato = false, fatto = null } = {}) {
+export async function apriVolo({ g = oggi(), t = null, w = null, atterrato = false, fatto = null, viaggio: del = '' } = {}) { // del: il viaggio da cui si mette
   const [l, s] = await Promise.all([aeroporti(), caricaSigle()]), capi = t ? await Promise.all([portoVicino(t.punti[0], 60), portoVicino(t.punti[t.punti.length - 1], 60)]) : [null, null];
   let num = (w && w.n) || '', giorno = g, ora = w && w.circa !== 2 ? oraDi(w.o) : '', trovato = null, cercato = '', da = capi[0] || (w && w.da), a = capi[1] || (w && w.a), aMano = false, gira = false, errore = '';
   const f0 = apriFoglio({ nome: 'volo', titolo: atterrato ? 'Ah, bello: stavi in aereo quindi, eh?' : t || w ? 'Che volo era?' : 'Un volo che hai preso', vivo: false, corpo: (c, f) => {
@@ -133,7 +135,7 @@ export async function apriVolo({ g = oggi(), t = null, w = null, atterrato = fal
     const quando = t ? null : h('div.due-campi', h('label.campo', h('span', 'Giorno'), h('input', { type: 'date', max: oggi(), min: '1970-01-01', value: giorno, onchange: (e) => { if (e.target.value) giorno = e.target.value; } })), h('label.campo', h('span', 'Ora di partenza, se la sai'), h('input', { type: 'time', value: ora, onchange: (e) => { ora = e.target.value; } })));
     const scegliPorto = (nome, z, metti1) => { const lista = h('div.lista'), i = h('input', { type: 'search', value: z ? `${z.c} ${z.n}` : '', placeholder: 'Città o sigla', autocomplete: 'off', 'aria-label': nome, oninput: () => { metti((lista.replaceChildren(), lista), cerca(l, s, i.value).map((p) => h('button.voce', { type: 'button', onclick: () => { metti1(p); f.ridisegna(); } }, h('span.segno', p.c), h('span.testi', h('b', p.n))))); } }); return h('label.campo', h('span', nome), i, lista); };
     metti(c, [
-      atterrato ? h('p.testo', da && a ? tx`Partito da ${da.n} alle ${oraDi(t.o)}, atterrato a ${a.n} dopo ${duraDi(t.min)}. Ti ricordi il numero del volo?` : tx`Partito alle ${oraDi(t.o)}, a terra dopo ${duraDi(t.min)}. Ti ricordi il numero del volo?`) : h('p.testo', 'Il numero sta sulla carta d\'imbarco: due lettere e qualche cifra. Da lì so la compagnia e la tratta.'),
+      atterrato ? h('p.testo', da && a ? tx`Partito da ${da.n} alle ${oraDi(t.o)}, atterrato a ${a.n} dopo ${duraDi(t.min)}. Ti ricordi il numero del volo?` : tx`Partito alle ${oraDi(t.o)}, a terra dopo ${duraDi(t.min)}. Ti ricordi il numero del volo?`) : h('p.testo', 'Il numero sta sulla carta d\'imbarco: due lettere e qualche cifra. Da lì so la compagnia e la tratta.', del && viaggioDi(del) ? ` ${tx`Lo metto in «${viaggioDi(del).nome}».`}` : ''),
       h('div.campo-numero', campo, bottone('.primario', 'cerca', gira ? 'Cerco…' : 'Cerca', () => trova(f), gira ? { disabled: true } : {})), errore ? h('p.testo.attenzione', { role: 'status' }, errore) : null, quando,
       trovato ? h('section.sezione', biglietto(trovato, trovato.ag || scriviNumero(trovato.n)), lontano ? h('p.testo.attenzione', tx`Oggi quel numero fa ${trovato.da.n} – ${trovato.a.n}, ma il telefono ti ha visto da ${da.n} a ${a.n}. Se il numero è giusto tengo la tua tratta.`) : null) : aMano || (!t && !w && errore && cercato) ? h('section.sezione', h('h3', 'Da dove a dove?'), scegliPorto('Partenza', da, (p) => { da = p; }), scegliPorto('Arrivo', a, (p) => { a = p; })) : null,
       h('div.righe-bottoni', W && (trovato || aMano || errore) ? bottone('.primario', 'aereo', t || w ? 'Salva il volo' : 'Aggiungi il volo', () => salva(W, f)) : null, atterrato && !trovato ? bottone('.secondario', null, 'Non me lo ricordo', () => { avviso('Va bene: il volo resta, e il numero lo puoi mettere quando vuoi', { ms: 5000 }); chiudiFoglio(f); }) : null, !t && !w && !aMano && !trovato ? bottone('.testuale', null, 'Non ricordo il numero', () => { aMano = true; f.ridisegna(); }) : null),
@@ -146,8 +148,8 @@ export async function apriVolo({ g = oggi(), t = null, w = null, atterrato = fal
   }
   async function salva(W, f) {
     const n = numeroVolo(num), m = /^(\d\d):(\d\d)$/.exec(ora), tr = trovato || (n ? { n, cs: '', ag: '' } : null); let v;
-    if (w) v = { ...w, ...(tr ? { n: tr.n, cs: tr.cs, ag: tr.ag || w.ag } : {}), da: W.da, a: W.a, ...(w.vera ? {} : { p: codifica([W.da.p, W.a.p]), km: Math.round(distanzaKm(W.da.p, W.a.p) * 10) / 10, ...(t ? {} : { g: giorno, ...(m ? { o: +m[1] * 60 + +m[2], circa: 1 } : {}) }) }) }; else v = componiVolo({ g: giorno, o: m ? +m[1] * 60 + +m[2] : null, trovato: tr, da: W.da, a: W.a, t });
-    const viaggio = w ? await mettiRotta(w, v) : await salvaVolo(v); chiudiFoglio(f); avviso(viaggio ? tx`Volo salvato in «${viaggio.nome}»` : 'Volo salvato', { ms: 4000 }); if (fatto) fatto(v); else import('./tratta.js').then((q) => q.apriTratta(v.g, { o: v.o, m: 'aereo' }));
+    if (w) v = { ...w, ...(tr ? { n: tr.n, cs: tr.cs, ag: tr.ag || w.ag } : {}), da: W.da, a: W.a, ...(w.vera ? {} : { p: codifica([W.da.p, W.a.p]), km: Math.round(distanzaKm(W.da.p, W.a.p) * 10) / 10, ...(t ? {} : { g: giorno, ...(m ? { o: +m[1] * 60 + +m[2], circa: 1 } : {}) }) }) }; else { v = componiVolo({ g: giorno, o: m ? +m[1] * 60 + +m[2] : null, trovato: tr, da: W.da, a: W.a, t }); if (del) v.vg = del; }
+    const viaggio = w ? await mettiRotta(w, v) : await salvaVolo(v); chiudiFoglio(f); avviso(viaggio ? tx`Volo salvato in «${viaggio.nome}»` : 'Volo salvato. Quel giorno non eri in viaggio: lo trovi in Attività, «I tuoi voli»', { ms: viaggio ? 4000 : 7000 }); if (fatto) fatto(v); else import('./tratta.js').then((q) => q.apriTratta(v.g, { o: v.o, m: 'aereo' }));
   }
   return f0;
 }

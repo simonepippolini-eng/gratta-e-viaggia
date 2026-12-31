@@ -19,6 +19,7 @@ export const FUNZIONI = {
     ['attivita', 'La giornata di oggi', 'Attività, Giorno', 'oggi strada percorso mappa passi today route steps', da('attivita', (m) => m.apriAttivita({ periodo: 'giorno', giorno: oggi() }))],
     ['scarpa', 'Passi e chilometri, settimana per settimana', 'Attività, Andamento', 'mese anno grafico media camminare statistiche week month year chart average', da('attivita', (m) => m.apriAttivita({ periodo: 'settimana' }))],
     ['vetta', 'Trekking, corse e camminate', 'Attività, Uscite', 'allenamenti sport bici montagna strava hike run walk ride workout', da('attivita', (m) => m.apriAttivita({ parte: 'uscite' }))],
+    ['percorso', 'Le giornate fuori', 'Viaggi, In giornata', 'gite in giornata toccata e fuga andata ritorno day trip giornaliere', da('viaggi', (m) => m.apriViaggi({ parte: 'giornata' }))],
     ['vetta', 'Il percorso in 3D', 'Attività, Uscite: apri un\'uscita', 'volo animazione montagne trekking video strava relive flyover terrain mountains', da('attivita', (m) => m.apriAttivita({ parte: 'uscite' }))],
     ['cuore', 'Battito, sonno e recupero', 'Attività, Salute', 'salute hrv body battery stress health sleep heart', da('attivita', (m) => m.apriAttivita({ parte: 'salute' }))],
     ['percorso', 'Gli spostamenti da una città all\'altra', 'Attività, Uscite, Fra città', 'giri anno trasferte trips between cities', da('giri', (m) => m.apriGiri())],

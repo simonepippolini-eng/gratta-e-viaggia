@@ -1,5 +1,17 @@
 [
   {
+    "v": "2.21",
+    "data": "2026-12-31",
+    "it": [
+      "Un volo messo da dentro un viaggio resta in quel viaggio, anche se le date non tornano. Se il telefono quel volo l'ha già visto un altro giorno te lo chiede, e con un tocco porta lì giorni, passi e voli.",
+      "Viaggi, «In giornata»: le andate e ritorno a più di 60 km da casa, anno per anno, senza il giro casa e lavoro."
+    ],
+    "en": [
+      "A flight added from inside a trip stays in that trip, even if the dates don't match. If your phone already saw it on another day it asks, and one tap brings days, steps and flights there.",
+      "Trips, “Day trips”: there-and-back days more than 60 km from home, year by year, without your commute."
+    ]
+  },
+  {
     "v": "2.20",
     "data": "2026-12-30",
     "it": [

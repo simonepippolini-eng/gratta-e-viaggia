@@ -21,6 +21,7 @@ import { stimaSalite } from './altezza.js';
 import { tipoViaggio, sceltaTipo, filtroTipi, segnoTipo } from './tipi.js';
 import { rigaCorso, finito1 } from './corso.js';
 import { detto as confini, apriConfini } from './confini.js';
+import { inGiornata, rigaGiro, tipoGiro } from './giri.js';
 
 const giorni = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
 export const tra = (d) => giorni(oggi(), d);
@@ -119,15 +120,21 @@ export function apriViaggi({ parte = 'fatti' } = {}) {
   let aperto = false;
   apriFoglio({ nome: 'viaggi', classe: 'alto', titolo: 'Viaggi', parte, corpo: (c, f) => {
     const l = inOrdine(), futuri = l.filter((q) => q.d.dal && q.d.dal > oggi()).reverse(), fatti = l.filter((q) => !futuri.includes(q)), sfusi = dati.posti.filter((p) => !p.viaggio).sort((a, b) => String(b.data).localeCompare(String(a.data))), daFare = futuri.length + dati.mete.length;
-    const s = vista(), metti2 = (x) => { scriviLS('gev.elenco', { ...s, ...x }); f.ridisegna(); }, tipi = fatti.map((q) => tipoViaggio(q.v)); if (f.tipo && !tipi.includes(f.tipo)) f.tipo = '';
+    const s = vista(), metti2 = (x) => { scriviLS('gev.elenco', { ...s, ...x }); f.ridisegna(); }, tipi = fatti.map((q) => tipoViaggio(q.v)), brevi = inGiornata(); if (f.tipo && !tipi.includes(f.tipo)) f.tipo = '';
     f.azioni(f.parte === 'fatti' && fatti.length > 3 ? h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Ordina e filtra', 'aria-expanded': String(aperto), 'data-acceso': f.tipo || s.ordine !== 'recenti' ? '' : null, onclick: () => { aperto = !aperto; f.ridisegna(); } }, icona('filtro', 20)) : null, h('button.tondo.chiaro', { type: 'button', 'aria-label': 'Nuovo viaggio', onclick: () => nuovoViaggio() }, icona('piu')));
-    c.append(linguette({ fatti: ['Fatti', fatti.length], fare: ['Da fare', daFare], persone: ['Con chi', dati.persone.length] }, f.parte, (k) => { f.parte = k; f.ridisegna(); f.corpoEl.scrollTop = 0; }));
+    c.append(linguette({ fatti: ['Fatti', fatti.length], ...(brevi.length || f.parte === 'giornata' ? { giornata: ['In giornata', brevi.length] } : {}), fare: ['Da fare', daFare], persone: ['Con chi', dati.persone.length] }, f.parte, (k) => { f.parte = k; f.ridisegna(); f.corpoEl.scrollTop = 0; }));
     const ricevuto = bottone('.testuale', 'scarica', 'Apri un viaggio ricevuto', apriFileViaggio);
     if (f.parte === 'fare') {
       const [pr] = futuri; if (pr) c.append(contoRovescia(pr)); if (futuri.length > 1) c.append(h('div.lista', futuri.slice(1).map((q) => rigaViaggio(q.v))));
       if (dati.mete.length) c.append(h('section.sezione', h('h3', 'Dove vuoi andare', h('small', String(dati.mete.length))), h('div.lista', dati.mete.map(rigaMeta))));
       if (!daFare) c.append(h('div.invito', icona('calendario', 40), h('h3', 'Il prossimo viaggio'), h('p', 'Segna le date e parte il conto alla rovescia, o tieni da parte le città dove vuoi andare.')));
       c.append(h('div.righe-bottoni', bottone('.primario', 'calendario', 'Un viaggio da fare', () => modificaViaggio(null)), bottone('.secondario', 'bandiera', 'Una città da vedere', () => apriCerca()))); return;
+    }
+    // andata e ritorno in giornata: non sono viaggi, ma nemmeno la vita di tutti i giorni
+    if (f.parte === 'giornata') {
+      const tb = brevi.map(tipoGiro), sc = f.breve && tb.includes(f.breve) ? f.breve : '', l1 = brevi.filter((g, i) => !sc || tb[i] === sc), anni = [...new Set(l1.map((g) => g.dal.slice(0, 4)))];
+      c.append(h('p.testo', { style: 'margin-top:14px' }, 'Toccata e fuga: andata e ritorno in giornata, a più di 60 km da casa. Il giro casa e lavoro non c\'è.')); const ft = filtroTipi(tb, sc, (t) => { f.breve = t; f.ridisegna(); }); if (ft) c.append(ft);
+      if (!brevi.length) c.append(h('p.vuoto', 'Ancora nessuna.')); anni.forEach((a) => { const q = l1.filter((g) => g.dal.startsWith(a)); c.append(h('h3.anno', a, h('small', `${q.length}, ${quanti(q.reduce((s, g) => s + g.km, 0))} km`)), h('ol.giri', q.map((g) => rigaGiro(g, true)))); }); return;
     }
     if (f.parte === 'persone') {
       if (dati.persone.length) c.append(h('div.lista', { style: 'margin-top:12px' }, dati.persone.map((q) => { const n = dati.viaggi.filter((v) => v.con.includes(q.id)).length; return riga(faccia(q), q.nome, n ? plurale(n, 'viaggio insieme', 'viaggi insieme') : 'Nessun viaggio insieme', () => apriPersona(q.id)); })));
@@ -160,6 +167,7 @@ export function apriViaggio(id, { scheda = '' } = {}) {
     if (futuro) c.append(h('div.conto-rovescia', h('b', tra(d.dal)), h('span', tra(d.dal) === 1 ? 'giorno alla partenza' : 'giorni alla partenza')));
     else c.append(h('div.testa-viaggio', copertina(v, true), film ? h('button.fai-film', { type: 'button', onclick: () => apriIlFilm({ viaggio: id }) }, icona('video', 22), h('span', 'Guarda il film')) : null));
     const quali = Object.keys(SCHEDE).filter((k) => (k === 'giorni' ? vero : k === 'percorso' ? !futuro && (vero || tratteDi(v) || t.length > 1) : true)); if (!quali.includes(f.scheda)) [f.scheda] = quali;
+    if (!futuro) { const q = h('div'); c.append(q); import('./abbina.js').then((m) => { if (q.isConnected) q.append(m.domandaVoli(viaggioDi(id), () => { if (!f.chiuso) f.ridisegna(); })); }).catch(() => {}); }
     if (vero) c.append(rigaConfini(v));
     c.append(linguette(Object.fromEntries(quali.map((k) => [k, SCHEDE[k]])), f.scheda, (k) => { f.scheda = k; f.ridisegna(); }));
     if (f.scheda === 'giorni') {
@@ -195,7 +203,7 @@ export function apriViaggio(id, { scheda = '' } = {}) {
 }
 // I voli del viaggio, anche di anni fa: si toccano per mettere il numero e vedere la loro schermata
 function voliDelViaggio(v, d, f) {
-  const l = (v.mosse || []).filter((q) => q.m === 'aereo' && q.p), box = h('div.lista'), el = h('section.sezione', h('h3', l.length === 1 ? 'Il volo' : 'I voli'), l.length ? box : h('p.testo', 'Se sei andato in aereo, metti il numero del volo: so la compagnia, la tratta e, se è dell\'ultimo mese, la strada vera.'), h('div.righe-bottoni', bottone('.secondario', 'aereo', 'Aggiungi un volo', () => import('./voli.js').then((m) => m.apriVolo({ g: d.dal, fatto: () => f.ridisegna() })))));
+  const l = (v.mosse || []).filter((q) => q.m === 'aereo' && q.p), box = h('div.lista'), el = h('section.sezione', h('h3', l.length === 1 ? 'Il volo' : 'I voli'), l.length ? box : h('p.testo', 'Se sei andato in aereo, metti il numero del volo: so la compagnia, la tratta e, dal 2023 in poi, la strada vera.'), h('div.righe-bottoni', bottone('.secondario', 'aereo', 'Aggiungi un volo', () => import('./voli.js').then((m) => m.apriVolo({ g: d.dal, viaggio: v.id, fatto: () => f.ridisegna() })))));
   import('./voli.js').then(async (m) => { for (const q of l) { const p = decodifica(q.p), g = q.g || d.dal, [a, b] = await Promise.all([m.portoVicino(p[0], 60), m.portoVicino(p[p.length - 1], 60)]), w = await m.voloDi(g, q), n = w && w.n; box.append(riga('aereo', a && b ? `${a.n} – ${b.n}` : dico('In aereo'), [dataLunga(g), n ? [w.ag, m.scriviNumero(n)].filter(Boolean).join(' ') : dico('tocca per mettere il numero')].join(', '), () => import('./tratta.js').then((t) => t.apriTratta(w ? w.g : g, w ? { o: w.o, m: 'aereo', km: w.km } : { o: q.o, m: 'aereo', km: q.km, mossa: q }, { v: viaggioDi(v.id), fatto: () => f.ridisegna() })))); } }).catch((e) => console.warn('voli', e)); return el;
 }
 // Quando comincia e quando finisce, sempre in vista: se è ancora aperto si chiude da qui
